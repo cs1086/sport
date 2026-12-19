@@ -1,9 +1,11 @@
-import {switchCamera,movement,reversed} from './ballpark.js';
+import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport3';
+import {updateAudio,resetAudio} from './audio.js?v=sport3';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>$(s).hidden=!v;
 const keys=new Set(), move=[0,0];
-let audio,wire,tip,roles,mode='',g,me,player,aim=[0,0],power=.45,pitchType='fast',glove=false,lastActive=false;
+let wire,tip,roles,mode='',g,me,player,aim=[0,0],power=.45,pitchType='fast',glove=false,lastActive=false;
 const isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
+let buntPointer=null,buntKey=false,buntSent=false,buntAim=null;
 let glovePointer=null,stickPointer=null,feedbackTimer,lastRadar=0;
 const buttons={bat:'揮棒',pitch:'投球',def:'接球',run:'滑壘'};
 const pitchLabel={fast:'直球',curve:'曲球',change:'變速球'};
@@ -14,26 +16,22 @@ function setGlove(on){
   $('#act').classList.toggle('down',on);
 }
 export function reset(){
-  cancelInput();
+  cancelInput();resetAudio();
   clearTimeout(feedbackTimer);$('#feedback').textContent='';
   g=null;mode='';aim=[0,0];lastActive=false;lastRadar=0;
   $('#banner').hidden=true;
   $('#say').hidden=true;$('#chatLog').replaceChildren();$('#stick i').style.transform='';
 }
-export function playSound(kind){
-  if(!window.AudioContext)return;
-  audio??=new AudioContext();
-  if(audio.state==='suspended')audio.resume().catch(()=>{});
-  const at=audio.currentTime;
-  const notes={tap:[500,750],hit:[252,86,640],pitch:[280,155],catch:[155,90],end:[392,494,587,784],out:[330,247]}[kind];
-  notes.forEach((hz,i)=>{
-    const tone=audio.createOscillator(),volume=audio.createGain();
-    const t=at+i*(kind==='end'?.13:kind==='hit'?.008:.045);
-    tone.type=kind==='hit'?'triangle':'sine';
-    tone.frequency.setValueAtTime(hz,t);tone.frequency.exponentialRampToValueAtTime(hz*(kind==='hit'?.24:1),t+.07);
-    volume.gain.setValueAtTime(kind==='hit'?.28:.055,t);volume.gain.exponentialRampToValueAtTime(.0001,t+(kind==='end'?.4:.14));
-    tone.connect(volume);volume.connect(audio.destination);tone.start(t);tone.stop(t+.51);
-  });
+function syncBunt(){
+  const held=!!(buntKey||buntPointer!==null);
+  if(held===buntSent&&(!held||buntAim===aim))return;
+  buntSent=held;buntAim=aim;
+  if(mode==='bat'&&g&&!g.swung)wire({type:'input',act:'bunt',held,aim});
+  $('#bunt').setAttribute('aria-pressed',held);
+  sight();
+}
+function releaseBunt(){
+  buntKey=false;buntPointer=null;syncBunt();
 }
 function action(act,base){
   if(!g||g.phase==='over')return;
@@ -42,7 +40,7 @@ function action(act,base){
 function mainAction(){
   if(!g||$('#modal').open||!$('#say').hidden)return;
   if(mode==='def'){setGlove(true);action('catch');}
-  if(mode==='bat'&&g.phase==='pitch'&&!g.swung)action('swing');
+  if(mode==='bat'&&!buntSent&&beginSwing())action('swing');
   if(mode==='pitch'&&g.phase==='ready'&&!g.winding)action('pitch');
   if(mode==='run')action('slide');
 }
@@ -55,12 +53,13 @@ function stopStick(){
   stickPointer=null;move.fill(0);$('#stick i').style.transform='';outgoing();
 }
 export function cancelInput(){
-  keys.clear();glovePointer=null;release();stopStick();
+  keys.clear();releaseBunt();glovePointer=null;release();stopStick();
 }
 function sight(){
   const ret=$('#reticle');
   ret.style.left=(1+aim[0])*50+'%';ret.style.top=(1-aim[1])*50+'%';
-  ret.style.width=(mode==='pitch'?18:(1.28-power*.6)*78)+'%';
+  ret.style.width=(mode==='pitch'?18:buntSent?86:(1.28-power*.6)*78)+'%';
+  ret.classList.toggle('square',buntSent);
 }
 function point(e){
   const b=$('#zone').getBoundingClientRect();
@@ -79,6 +78,7 @@ function choosePitch(type){
   }
 }
 function outgoing(){
+  if(buntSent)syncBunt();
   if(!g||mode!=='def'&&mode!=='hold')return;
   const x=move[0]+Number(keys.has('d'))-Number(keys.has('a'));
   const y=move[1]+Number(keys.has('w'))-Number(keys.has('s'));
@@ -94,6 +94,13 @@ export function installGame(send,notice,names){
   $('#power input').oninput=e=>{power=e.target.value/100;$('#power b').textContent=e.target.value+'%';sight()};
   all('[data-pitch]').forEach(el=>el.onclick=()=>choosePitch(el.dataset.pitch));
   all('[data-base]').forEach(el=>el.onclick=()=>action('throw',+el.dataset.base));
+  const bunt=$('#bunt');
+  bunt.onpointerdown=e=>{
+    if(mode!=='bat'||e.button!==0||buntPointer!==null||!$('#say').hidden||g.swung)return;
+    e.preventDefault();
+    buntPointer=e.pointerId;bunt.setPointerCapture(e.pointerId);syncBunt();
+  };
+  bunt.onlostpointercapture=e=>{if(e.pointerId===buntPointer){buntPointer=null;syncBunt()}};
   $('#act').onpointerdown=e=>{
     if(e.button!==0||glovePointer!==null)return;
     if(mode==='def')glovePointer=e.pointerId;
@@ -146,6 +153,7 @@ export function installGame(send,notice,names){
     if(key==='enter'){e.preventDefault();say();return;}
     if(key===' '||e.code.startsWith('Arrow'))e.preventDefault();
     if(key===' '&&!e.repeat)mainAction();
+    if(e.code==='KeyB'&&!e.repeat&&mode==='bat'&&!g.swung){e.preventDefault();buntKey=true;syncBunt()}
     if(key==='v'&&!e.repeat)$('#camera').click();
     if(['w','a','s','d'].includes(key)){
       keys.add(key);if(!e.repeat)outgoing();
@@ -159,10 +167,11 @@ export function installGame(send,notice,names){
       if(mode==='pitch'&&key!=='4')choosePitch(['fast','curve','change'][+key-1]);
     }
   });
-  addEventListener('keyup',e=>{keys.delete(code(e));if(e.code==='Space'&&glovePointer===null)release();outgoing()});
+  addEventListener('keyup',e=>{keys.delete(code(e));if(e.code==='KeyB'){buntKey=false;syncBunt()}if(e.code==='Space'&&glovePointer===null)release();outgoing()});
   addEventListener('blur',cancelInput);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelInput()});
   const finishPointer=e=>{
+    if(e.pointerId===buntPointer){buntPointer=null;syncBunt()}
     if(e.pointerId===stickPointer)stopStick();
     if(e.pointerId===glovePointer){glovePointer=null;release();}
   };
@@ -187,7 +196,7 @@ function radar(){
   if(g.landing)dot(g.landing.x,g.landing.y,10,'#ff8730');
   dot(g.ball.x,g.ball.y,5,'white');
 }
-export function paint(state,id,sound){
+export function paint(state,id){
   const prev=g;g=state;me=id;
   player=g.players.find(p=>p.id===me);
   if(!player)return;
@@ -197,7 +206,11 @@ export function paint(state,id,sound){
   const ended=g.phase==='over'||g.phase==='result';
   const nextMode=ended?'result':defense?g.pitcher===id&&!active?'pitch':g.holder===id?'hold':'def':runner?'run':g.batter===id&&!active?'bat':'watch';
   if(nextMode!==mode){
-    if(mode==='def'||mode==='hold')cancelInput();
+    if(mode==='bat')releaseBunt();
+    if(mode==='def'||mode==='hold'){
+      if(nextMode==='def'||nextMode==='hold'){glovePointer=null;release()}
+      else cancelInput();
+    }
     mode=nextMode;
     $('#hud').dataset.mode=mode;
     if(mode==='pitch'||mode==='bat')aim=[0,0];
@@ -209,16 +222,14 @@ export function paint(state,id,sound){
     const timing=Math.abs(offset)<=42?'時機準確':offset<0?'早了 '+Math.abs(offset)+' ms':'晚了 '+Math.abs(offset)+' ms';
     const report=$('#feedback');
     const impact=quality>72?'扎實擊球':quality>10?'擊中來球':quality>-14?'擦棒':'未擊中';
-    report.textContent=timing+'　·　'+impact;
+    report.textContent=g.contactReport.bunt?
+      (quality>10?'短打成功':quality>-14?'短打界外':'短打落空'):timing+'　·　'+impact;
     report.classList.toggle('good',quality>55);
     clearTimeout(feedbackTimer);
     feedbackTimer=setTimeout(()=>report.textContent='',1050);
   }
   if(g.phase==='ready'&&prev?.phase!=='ready')$('#feedback').textContent='';
-  if(sound&&prev?.phase!==g.phase){
-    const cue={over:'end',play:'hit',pitch:'pitch',held:'catch',result:g.message.includes('全壘打')?'end':'out'}[g.phase];
-    if(cue)playSound(cue);
-  }
+  updateAudio(g);
   all('#runs>div').forEach((el,i)=>{changed(el.querySelector('b'),g.score[i]);el.classList.toggle('up',i===g.batting)});
   changed($('#diamond b'),g.inning+(g.batting?' ▼':' ▲'));
   all('#diamond i').forEach((el,i)=>el.classList.toggle('occupied',!!g.bases[i]));
@@ -228,30 +239,31 @@ export function paint(state,id,sound){
   changed($('#identity b'),defense?player.pos:runner?'RUN':'BAT');
   changed($('#identity strong'),player.name+' · '+role);
   changed($('#identity small'),(player.team?'港灣藍隊':'烈日橘隊')+'　'+g.innings+' 局賽');
-  changed($('#gameLog'),active?g.message:'打者　'+batter.name+(batter.bot?'  AI':'')+'　·　'+(defense?'守備':'進攻'));
+  const speed=g.pitch?pitchLabel[g.pitch.type]+'　'+g.pitch.speed+' km/h':'';
+  changed($('#gameLog'),active?g.message:speed||'打者　'+batter.name+(batter.bot?'  AI':'')+'　·　'+(defense?'守備':'進攻'));
   const selectable=mode==='bat'||mode==='pitch';
   $('#hud').classList.toggle('aiming',selectable);
   visible('#options',selectable);visible('#pitches',mode==='pitch');
   visible('#act',!!buttons[mode]);visible('#fieldActions',mode==='hold');visible('#baseActions',mode==='run'&&active);
   visible('#stick',isTouch&&['def','hold'].includes(mode));
-  visible('#zone',selectable);visible('#beat',mode==='bat');
-  visible('#target',g.phase==='pitch'&&g.pitch.progress>.28);
+  visible('#zone',selectable);visible('#beat',mode==='bat'&&!buntSent);
+  visible('#target',g.phase==='pitch');
+  visible('#throwKeys',mode==='def');
+  visible('#bunt',mode==='bat');
+  $('#bunt').disabled=g.swung;
+  changed($('#bunt'),buntSent?'短打中':isTouch?'按住短打':'短打 B');
+  $('#power input').disabled=buntSent;
   visible('#radar',!selectable&&!ended);
   if(!selectable&&!ended&&performance.now()-lastRadar>65){radar();lastRadar=performance.now();}
   $('#banner').classList.toggle('hr',ended&&/^(場內)?全壘打/.test(g.message));
   visible('#banner',ended);if(ended)changed($('#banner'),g.message);
   if(buttons[mode])changed($('#act'),buttons[mode]+(isTouch?'':'  ␣'));
-  $('#act').disabled=mode==='pitch'&&(g.phase!=='ready'||g.winding)||mode==='bat'&&(g.phase!=='pitch'||g.swung)||mode==='run'&&!active;
-  if(g.phase==='pitch'){
-    const {where}=g.pitch;
-    $('#target').style.cssText='left:'+(1+where[0])*50+'%;top:'+(1-where[1])*50+'%;opacity:'+Math.min(1,(g.pitch.progress-.28)*2.1);
-    $('#beat i').style.left=Math.min(100,g.elapsed/g.duration*84)+'%';
-  }else $('#beat i').style.left='0';
+  $('#act').disabled=mode==='pitch'&&(g.phase!=='ready'||g.winding)||mode==='bat'&&(g.phase!=='pitch'||g.swung||buntSent)||mode==='run'&&!active;
   const seconds=Math.max(0,Math.ceil(g.duration-g.elapsed));
   const hint={
     pitch:g.winding?'投手準備出手！':g.phase==='ready'?'點選九宮格瞄準後投球　'+seconds+' 秒':pitchLabel[g.pitch?.type]+'  ·  投球中',
-    bat:g.swung?'揮棒！':g.winding?'投手準備出手！':g.phase==='ready'?'瞄準來球，指針進入黃區時揮棒　'+seconds:'看準黃區揮棒！',
-    def:isTouch?'搖桿移動　按住接球':'WASD 移動　按住空白鍵接球　1–4 傳壘',
+    bat:buntSent?'對準來球，放開可取消短打':g.swung?'揮棒！':g.winding?'投手準備出手！':g.phase==='ready'?'瞄準來球，指針進入黃區時揮棒　'+seconds:'看準黃區揮棒！',
+    def:isTouch?'搖桿移動　按住接球':'WASD 移動　按住空白鍵接球',
     hold:'持球中！選擇傳球壘包　'+Math.max(0,g.duration-g.elapsed).toFixed(1),
     run:active?'前往'+(['本壘','一壘','二壘','三壘','本壘'][runner?.target])+'　·　接近壘包時滑壘':'觀察來球，準備跑壘',
     watch:'隊友打擊中　·　可切換視角觀戰'

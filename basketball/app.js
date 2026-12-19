@@ -1,9 +1,9 @@
-import { roster, cleanName } from './game/roster.js?v=sport2'
-import { unlock, play, setSound } from './game/sound.js?v=sport2'
-import { createGame } from './game/sim.js?v=sport2'
-import { $, icon, title, square, escape, toast } from './ui.js?v=sport2'
-import { staticSite, roomServer } from './pages.js?v=sport2'
-import { pagesChannel } from './peer.js?v=sport2'
+import { roster, cleanName } from './game/roster.js?v=sport3'
+import { unlock, play, setSound } from './game/sound.js?v=sport3'
+import { createGame } from './game/sim.js?v=sport3'
+import { $, icon, title, square, escape, toast } from './ui.js?v=sport3'
+import { staticSite, roomServer } from './pages.js?v=sport3'
+import { pagesChannel } from './peer.js?v=sport3'
 
 const main = $('main'), modal = $('dialog')
 const invite = new URL(location.href).searchParams.get('room')?.toUpperCase()
@@ -160,7 +160,7 @@ function lobby(){
     <button class="cta dark" data-action="join">${icon('join')}加入房間${icon('arrow')}</button>
     <button class="practice" data-action="practice">${icon('cpu')}單人練習 <b>1 VS 1</b></button>
   </div>`)
-  import('./match.js?v=sport2').catch(()=>{})
+  import('./match.js?v=sport3').catch(()=>{})
 }
 function waitingRoom() {
   const {slots,index,host,code}=room, captain=host===index
@@ -272,11 +272,11 @@ function controls() {
   return `<div class="layouts"><button aria-pressed="${!layout}" data-layout="0">方向鍵移動</button>
     <button aria-pressed="${!!layout}" data-layout="1">WASD 移動</button></div>
     <table><thead><tr><th>按鍵</th><th>進攻</th><th>防守</th></tr></thead><tbody>
-    ${[['移動','移動'],['突破 / 衝刺','衝刺'],['傳球 / 要球','抄球'],['放開投籃 / 籃板','蓋火鍋 / 籃板'],['—','按住張手防守'],['近框灌籃','—']].map(([a,b],i)=>`<tr><td><kbd>${k[i]}</kbd></td><td>${a}</td><td>${b}</td></tr>`).join('')}
-    </tbody></table><p>輕點投籃，按住可延後出手。命中率依職業和位置固定，後衛投三分每球都是 33%。靠近籃框可按 F 灌籃。</p>
+    ${[['移動','移動'],['突破 / 衝刺','衝刺'],['傳球 / 要球','抄球'],['按住投籃 / 籃板','蓋火鍋 / 籃板'],['—','按住張手防守'],['近框灌籃','—']].map(([a,b],i)=>`<tr><td><kbd>${k[i]}</kbd></td><td>${a}</td><td>${b}</td></tr>`).join('')}
+    </tbody></table><p>按住投籃鍵自動出手，起跳前放開會做假動作，可以接著突破、傳球或再投。命中率依職業和位置固定，後衛投三分每球都是 33%。靠近籃框可按 F 灌籃。</p>
     <p>按住張手防守鍵擋住突破路線，對方撞上會掉球。看準出手時機起跳封阻，也可貼身抄球。換手後先帶球或傳球到三分線外。</p>
     <p>3 對 3 時，搭配移動方向指定傳球對象。沒有持球時按傳球鍵，可向隊友要球。</p>
-    <p class="touch-help">左手拖曳搖桿，右手輕點投籃或按住防守鍵。建議橫向遊玩。</p>
+    <p class="touch-help">左手拖曳搖桿，右手按住投籃，輕點做假動作。防守時按住張手鍵。建議橫向遊玩。</p>
     <p>每次進攻限時 14 秒，先拿到 11 分獲勝。</p>`
 }
 function help(){
@@ -301,7 +301,7 @@ async function begin(team,index,state,onlineGame) {
   $('#match').innerHTML='<div class="loading" role="status">準備上場…</div>'
   const ticket=pendingMatch=waiting={state}
   try {
-    const {playMatch}=await import('./match.js?v=sport2')
+    const {playMatch}=await import('./match.js?v=sport3')
     if(pendingMatch!==ticket)return
     match=playMatch({team,index,state:ticket.state,network:onlineGame?input=>send('input',input):null,
       pause, end, keys})

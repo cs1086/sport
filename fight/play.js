@@ -2,7 +2,7 @@ import { createGame, step, MAX_HP, MAX_METER } from './sim.js'
 import { createArena } from './arena.js'
 import { play, unlock, setSound } from './sound.js'
 
-const names=['炎岱','霓羽','岳鋼','阿鏡']
+const names=['炎岱','霓羽','岳鋼','最後希望']
 const finishers=['焚天烈拳','霓光裂空','金剛震地','宇宙終結式']
 const elements=['#ff7437','#46ffdc','#ffcf2d','#6df3ff']
 const layouts=[
@@ -11,6 +11,7 @@ const layouts=[
 ]
 const icon=(d)=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>`
 const pauseIcon=icon('M8 5v14m8-14v14')
+const menuIcon=icon('M4 6h16M4 12h16M4 18h16')
 const cameraIcon=icon('M3 9V4h5M21 9V4h-5M3 15v5h5m13-5v5h-5M8 12h8')
 function profile(id,i,tag){
   return `<div class="combatant side${i}" data-player="${i}">
@@ -49,20 +50,23 @@ function controller(index) {
       `<button type="button" data-action="${type}">${['拳','踢','必殺','超必殺','衝刺'][i]}</button>`).join('')}</div>
     </div>`
 }
-function controls(index) {
+function controls(index,tag='P'+(index+1)) {
   const keys=index?['← →','↑','↓','J','K','L','I','右 Shift']:['A D','W','S','F','G','H','R','左 Shift']
-  return `<div class="command-row"><strong>P${index+1}</strong>${keys.map((key,i)=>
+  return `<div class="command-row"><strong>${tag}</strong>${keys.map((key,i)=>
     `<span><kbd>${key}</kbd>${['移動','跳躍','蹲下','拳','踢','必殺','超必殺','衝刺'][i]}</span>`).join('')}</div>`
 }
-function layout(ids,versus) {
-  const tags=['P1',versus?'P2':'CPU']
+function layout(ids,versus,local) {
+  const remote=local!==null
+  const tags=['P1',versus||remote?'P2':'CPU']
+  if(remote)tags[local]='YOU'
+  const menu=remote?'對戰選單':'暫停'
   return `<div class="stage">
     <div class="rooftop"></div>
     <canvas class="actors" aria-label="屋頂擂台"></canvas>
     <canvas class="effects" aria-hidden="true"></canvas>
     <div class="impact-text" aria-live="polite"><strong></strong><small></small></div>
     <div class="bell"><strong></strong><small></small></div>
-    <div class="combo side0"></div><div class="combo side1"></div>
+    ${[0,1].map(i=>`<div class="combo side${i}" hidden><b></b> HITS<small></small></div>`).join('')}
   </div>
   <div class="battle-hud">
     ${profile(ids[0],0,tags[0])}
@@ -72,30 +76,33 @@ function layout(ids,versus) {
   <div class="power-strip">${panel(0,tags[0])}${panel(1,tags[1])}</div>
   <div class="fight-tools">
     <button id="cinema" title="隱藏介面（V）" aria-label="隱藏介面">${cameraIcon}</button>
-    <button id="pause" aria-label="暫停" title="暫停（Esc）">${pauseIcon}</button>
+    <button id="pause" aria-label="${menu}" title="${menu}（Esc）">${remote?menuIcon:pauseIcon}</button>
   </div>
-  <div class="fight-input">${controller(0)}${versus?controller(1):''}</div>
+  <div class="fight-input">${controller(local??0)}${versus?controller(1):''}</div>
   <dialog class="hold" aria-labelledby="pause-title">
-    <span>TIME OUT</span><h2 id="pause-title">暫停對戰</h2>
-    <div class="command-list">${controls(0)}${versus?controls(1):''}</div>
+    <span>${remote?'ONLINE · P'+(local+1):'TIME OUT'}</span><h2 id="pause-title">${remote?'連線對戰進行中':'暫停對戰'}</h2>
+    ${remote?'<p class="live-notice">開啟選單時對戰仍會繼續。</p>':''}
+    <div class="command-list">${remote?controls(0,'YOU')+controls(1,'或'):controls(0)+(versus?controls(1):'')}</div>
     <p>後退防禦，蹲著後退可擋低踢。連按兩次方向鍵可衝刺。<br>命中後接招，依序按拳、踢、必殺、超必殺。</p>
     <button id="resume">繼續對戰</button>
-    <div><button id="restart">重新開始</button><button id="quit">返回選角</button></div>
+    <div>${remote?'':'<button id="restart">重新開始</button>'}<button id="quit">${remote?'離開房間':'返回選角'}</button></div>
   </dialog>`
 }
 
 // All press edges survive at least one fixed step, including quick mobile taps.
-function inputFor(root,versus,signal,togglePause,toggleHud) {
+function inputFor(root,versus,signal,togglePause,toggleHud,local,onChange) {
   const held=new Map()
   const taps=[new Set(),new Set()]
   const pads=[...root.querySelectorAll('.fight-pad')]
   function sync(){
-    for(const [i,pad] of pads.entries()){
+    for(const pad of pads){
+      const i=Number(pad.dataset.pad)
       for(const b of pad.querySelectorAll('button')) {
         const key=b.dataset.dir || b.dataset.action
         b.classList.toggle('pressed',[...held.values()].some(q=>q.i===i&&q.key===key))
       }
     }
+    if(local!==null)onChange(read(local))
   }
   function clear(){held.clear();for(const t of taps)t.clear();sync()}
   function set(source,i,key){
@@ -105,7 +112,8 @@ function inputFor(root,versus,signal,togglePause,toggleHud) {
     sync()
   }
   const listens={signal}
-  for(const [i,pad] of pads.entries()){
+  for(const pad of pads){
+    const i=Number(pad.dataset.pad)
     pad.addEventListener('pointerdown',e=>{
       const button=e.target.closest('button')
       if(e.button!==0||!button)return
@@ -114,7 +122,7 @@ function inputFor(root,versus,signal,togglePause,toggleHud) {
       set(e.pointerId,i,button.dataset.dir||button.dataset.action)
     },listens)
     pad.addEventListener('pointermove',e=>{
-      if(!pad.hasPointerCapture(e.pointerId))return
+      if(!held.has(e.pointerId)||!pad.hasPointerCapture(e.pointerId))return
       const button=document.elementFromPoint(e.clientX,e.clientY)?.closest('button')
       if(button&&pad.contains(button))set(e.pointerId,i,button.dataset.dir||button.dataset.action)
     },listens)
@@ -133,23 +141,22 @@ function inputFor(root,versus,signal,togglePause,toggleHud) {
     if(root.querySelector('dialog[open]'))return
     if(e.code==='KeyV'){toggleHud();return}
     const second=layouts[1][e.code]
-    const key=layouts[0][e.code]||((versus||e.code.startsWith('Arrow'))&&second)
+    const key=layouts[0][e.code]||((versus||local!==null||e.code.startsWith('Arrow'))&&second)
     if(!key)return
     e.preventDefault()
     unlock()
-    set(e.code,versus&&second?1:0,key)
+    set(e.code,local??(versus&&second?1:0),key)
   },listens)
   window.addEventListener('keyup',e=>{if(held.has(e.code))set(e.code)},listens)
-  return {clear,sample(){
-    return taps.map((batched,i)=>{
-      const state={}
-      for(const key of batched)state[key]=true
-      batched.clear()
-      for(const q of held.values())if(q.i===i)state[q.key]=true
-      state.x=Number(!!state.right)-Number(!!state.left)
-      return state
-    })
-  }}
+  function read(i){
+    const state={}
+    for(const key of taps[i])state[key]=true
+    taps[i].clear()
+    for(const q of held.values())if(q.i===i)state[q.key]=true
+    state.x=Number(!!state.right)-Number(!!state.left)
+    return state
+  }
+  return {clear,sample:()=>[read(0),read(1)]}
 }
 
 function display(root,ids) {
@@ -240,7 +247,8 @@ function display(root,ids) {
       const key=p.combo+'-'+p.chainDamage
       if(!view.combo.hidden&&view.combo.dataset.n!==key){
         view.combo.dataset.n=key
-        view.combo.innerHTML='<b>'+p.combo+'</b> HITS<small>'+p.chainDamage+' 傷害</small>'
+        view.combo.querySelector('b').textContent=p.combo
+        view.combo.querySelector('small').textContent=p.chainDamage+' 傷害'
       }
       root.dataset['p'+(i+1)]=p.action
     }
@@ -258,14 +266,55 @@ function soundEvent(e,ids){
   }
 }
 
-export function startFight(root,{p1,p2,mode,difficulty,onExit,onFinish}) {
-  const ids=[p1,p2], versus=mode==='versus'
-  const settings={characters:ids,bots:[false,!versus],difficulty}
-  let g=createGame(settings)
+// Only numeric roster indices can enter the portrait URLs and HUD template.
+// Text from a peer (e.g. the KO announcement) goes through textContent.
+function validSnapshot(g){
+  const pair=a=>Array.isArray(a)&&a.length===2
+  const position=p=>Number.isFinite(p?.x)&&Number.isFinite(p.y)
+  return ['ready','play','point','over'].includes(g?.phase)&&
+    Number.isInteger(g.frame)&&Number.isInteger(g.serial)&&Number.isInteger(g.round)&&
+    Number.isFinite(g.time)&&Number.isFinite(g.hitstop)&&
+    (g.phase==='over'?[0,1]:[-1,0,1]).includes(g.winner)&&
+    pair(g.score)&&g.score.every(n=>Number.isInteger(n)&&n>=0&&n<=2)&&
+    pair(g.players)&&g.players.every(p=>position(p)&&[0,1,2,3].includes(p.id)&&
+      typeof p.action==='string'&&Number.isFinite(p.anim)&&Number.isFinite(p.hp)&&Number.isFinite(p.meter))&&
+    Array.isArray(g.projectiles)&&g.projectiles.length<=32&&g.projectiles.every(b=>position(b)&&[0,1].includes(b.owner))&&
+    Array.isArray(g.events)&&g.events.length<=12&&g.events.every(e=>Number.isInteger(e?.id)&&
+      typeof e.kind==='string'&&(e.player===0||e.player===1||e.player===-1&&['ko','start'].includes(e.kind)))
+}
+
+// Smooth just the displayed poses between authoritative frames. Actions,
+// gauges, impact freezes and the round clock always come from the host.
+function between(previous,next,fraction){
+  if(!previous||fraction>=1)return next
+  const t=Math.max(0,fraction)
+  const mix=(a,b)=>a+(b-a)*t
+  function position(a,b){
+    return {...b,x:mix(a.x,b.x),y:mix(a.y,b.y)}
+  }
+  const players=next.players.map((p,i)=>{
+    const before=previous.players[i],view=position(before,p)
+    if(before.action===p.action&&before.anim<=p.anim)view.anim=mix(before.anim,p.anim)
+    return view
+  })
+  const projectiles=next.projectiles.map(b=>{
+    const before=previous.projectiles.find(a=>a.id===b.id)
+    return before?position(before,b):b
+  })
+  return {...next,players,projectiles}
+}
+
+export function startFight(root,{p1,p2,mode,difficulty,online,onExit,onFinish}) {
+  const versus=mode==='versus',remote=mode==='online'
+  const local=remote?online.index:null
+  const settings={characters:[p1,p2],bots:[false,!versus&&!remote],difficulty}
+  let g=remote?online.state:createGame(settings)
+  if(remote&&(![0,1].includes(local)||!validSnapshot(g)))throw new Error('連線對戰資料有誤')
+  const ids=g.players.map(p=>p.id)
   root.hidden=false
   root.dataset.mode=mode
   root.dataset.hud='on'
-  root.innerHTML=layout(ids,versus)
+  root.innerHTML=layout(ids,versus,local)
   const $=s=>root.querySelector(s)
   ids.forEach((id,i)=>paintPortrait($('.side'+i+' .portrait img'),id))
   const controller=new AbortController()
@@ -275,6 +324,16 @@ export function startFight(root,{p1,p2,mode,difficulty,onExit,onFinish}) {
   const arena=createArena(stage)
   let update=display(root,ids)
   let frame, stopped=false,paused=false,last=0,accum=0,serial=0
+  let previous,receivedAt=0,blendMs=0,lastInput,sentAt=0
+  // Send edges immediately, including taps between display frames.
+  function sendInput(state){
+    const command={x:state.x,up:!!state.up,down:!!state.down,dash:!!state.dash,
+      punch:!!state.punch,kick:!!state.kick,special:!!state.special,super:!!state.super}
+    if(lastInput&&Object.keys(command).every(k=>lastInput[k]===command[k]))return
+    lastInput=command
+    sentAt=performance.now()
+    online.send(command)
+  }
   const cinematic=()=>root.dataset.hud==='off'
   function toggleHud(){
     root.dataset.hud=cinematic()?'on':'off'
@@ -282,10 +341,11 @@ export function startFight(root,{p1,p2,mode,difficulty,onExit,onFinish}) {
   }
   function togglePause(){
     if(stopped)return
-    paused=!paused
+    const opening=!dialog.open
+    paused=opening&&!remote
     input.clear()
     root.dataset.paused=String(paused)
-    if(paused){
+    if(opening){
       root.dataset.hud='on'
       dialog.showModal()
       $('#resume').focus()
@@ -295,23 +355,27 @@ export function startFight(root,{p1,p2,mode,difficulty,onExit,onFinish}) {
     }
     play('tap')
   }
-  const input=inputFor(root,versus,signal,togglePause,toggleHud)
+  const input=inputFor(root,versus,signal,togglePause,toggleHud,local,sendInput)
   const listen=(target,type,fn)=>target.addEventListener(type,fn,{signal})
   listen($('#cinema'),'click',toggleHud)
   listen(stage,'pointerdown',()=>{ if(cinematic())toggleHud() })
   listen($('#pause'),'click',togglePause)
   listen($('#resume'),'click',togglePause)
-  listen(dialog,'cancel',e=>{e.preventDefault();if(paused)togglePause()})
+  listen(dialog,'cancel',e=>{e.preventDefault();if(dialog.open)togglePause()})
   listen($('#quit'),'click',()=>{dispose();onExit()})
-  listen($('#restart'),'click',()=>{
+  if(!remote)listen($('#restart'),'click',()=>{
     g=createGame(settings)
     accum=serial=0
     update=display(root,ids)
     togglePause()
   })
   listen(root,'pointerdown',unlock)
-  listen(window,'blur',()=>{ if(!paused&&!stopped)togglePause() })
-  listen(document,'visibilitychange',()=>{ if(document.hidden&&!paused&&!stopped)togglePause() })
+  function blur(){
+    if(remote)input.clear()
+    else if(!paused&&!stopped)togglePause()
+  }
+  listen(window,'blur',blur)
+  listen(document,'visibilitychange',()=>{if(document.hidden)blur()})
   try{setSound((localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off')}catch{}
   unlock()
   function dispose() {
@@ -322,21 +386,46 @@ export function startFight(root,{p1,p2,mode,difficulty,onExit,onFinish}) {
     if(dialog.open)dialog.close()
     arena.dispose()
   }
+  function present(now){
+    return between(previous,g,blendMs?(now-receivedAt)/blendMs:1)
+  }
+  function receive(state){
+    if(stopped||!remote||!validSnapshot(state)||state.frame<g.frame||
+      state.players.some((p,i)=>p.id!==ids[i]))return
+    const now=performance.now()
+    const frames=state.frame-g.frame
+    previous=frames>0&&frames<=5&&state.phase===g.phase&&state.round===g.round&&!state.hitstop?present(now):null
+    receivedAt=now
+    blendMs=Math.min(50,frames*1000/60)
+    g=state
+    if(g.phase==='over'){
+      for(const e of g.events)if(e.id>serial)soundEvent(e,ids)
+      dispose()
+      onFinish(g.winner,g)
+    }
+  }
   function animate(now) {
     if(stopped)return
     if(!paused){
       const dt=last?Math.min(.1,(now-last)/1000):0
       last=now
-      accum+=dt
-      while(accum>=1/60){
-        step(g,input.sample())
-        accum-=1/60
+      if(remote){
+        if(lastInput&&now-sentAt>=180&&Object.values(lastInput).some(Boolean)){
+          sentAt=now
+          online.send(lastInput)
+        }
+      }else{
+        accum+=dt
+        while(accum>=1/60){
+          step(g,input.sample())
+          accum-=1/60
+        }
       }
       const events=g.events.filter(e=>e.id>serial)
       serial=g.serial
       for(const event of events)soundEvent(event,ids)
       update(g,events,dt)
-      arena.update(g,dt,events,cinematic())
+      arena.update(remote?present(now):g,dt,events,cinematic())
       if(g.phase==='over'){
         dispose()
         onFinish(g.winner,g)
@@ -347,5 +436,5 @@ export function startFight(root,{p1,p2,mode,difficulty,onExit,onFinish}) {
   }
   root.dataset.paused='false'
   animate(0)
-  return {dispose}
+  return {dispose,receive}
 }

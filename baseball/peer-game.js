@@ -1,5 +1,5 @@
-import { Game, START, POS } from './game.mjs';
-import { listenTabs, connectTab } from './tab-link.js';
+import { Game, START, POS } from './game.mjs?v=sport3';
+import { listenTabs, connectTab } from './tab-link.js?v=sport3';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => alphabet[b % 32]).join('');

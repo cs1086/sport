@@ -1,7 +1,9 @@
-import * as field from './ballpark.js';
-import {cancelInput,installGame, paint,reset,playSound} from './match.js';
+import * as field from './ballpark.js?v=sport3';
+import {cancelInput,installGame, paint,reset} from './match.js?v=sport3';
+import {unlockAudio,setSound,setMusic,playSound} from './audio.js?v=sport3';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
+ music:'M9 18V6l12-3v12 M9 10l12-3 M9 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M21 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
  moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
  sound:'M11 4 5 9H2v6h3l6 5z M15 8q4 4 0 8 M18 5q7 7 0 14',
  off:'M11 4 5 9H2v6h3l6 5z M16 9l6 6m0-6-6 6',
@@ -24,7 +26,7 @@ const labels=Object.keys(names);
 const modal=$('#modal'),nickname=$('#nickname input');
 const pages=document.documentElement.hasAttribute('data-pages');
 let offline,peer,busy=false;
-let ws,id,room,team=1,pos='SS',innings=3,ready=false,sound=true,snapshot=null,timer;
+let ws,id,room,team=1,pos='SS',innings=3,ready=false,sound=true,music=true,snapshot=null,timer;
 nickname.value=localStorage.getItem('sunportName')||'小海';
 const playerName=()=>nickname.value.trim()||'小海';
 const say=text=>{clearTimeout(timer);$('#toast').hidden=false;$('#toast').textContent=text;timer=setTimeout(()=>$('#toast').hidden=true,2600)};
@@ -94,18 +96,38 @@ $('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中
 
 $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間分享房號。每隊最多 9 人。每半局 3 出局換邊。</p>
-<h3>守備　WASD 或方向鍵</h3><p>朝落點橘圈移動，按住空白鍵擴大接球範圍。持球時按 1、2、3、4 傳向各壘或本壘。按 V 切換全場視角，點球員名牌看本場數據，手機用左側搖桿。</p>
-<h3>打擊　瞄準 ＋ 空白鍵</h3><p>移動滑鼠或觸碰九宮格瞄準。等下方指針進入黃色區域，點擊畫面、按空白鍵或按揮棒。力道越大，命中範圍越小。</p>
+<h3>守備　WASD 或方向鍵</h3><p>朝落點橘圈移動，按住空白鍵擴大接球範圍。持球時按 1 傳一壘、2 傳二壘、3 傳三壘、4 傳本壘，也可以直接點壘包按鈕。按 V 切換全場視角，點球員名牌看本場數據，手機用左側搖桿。</p>
+<h3>打擊　瞄準 ＋ 空白鍵</h3><p>藍色菱形預告球通過本壘的位置。移動滑鼠或觸碰九宮格，讓黃圈套住菱形。下方黃條顯示揮棒時機。白色指針越靠近黃區中心，揮棒時機越準。點擊畫面、按空白鍵或按揮棒出手。力道用下方滑桿調整，力道越大，命中範圍越小。</p>
+<h3>短打　按住 B</h3><p>按住 B 或短打鈕，對準來球並保持到球碰棒。向左瞄準點往三壘，向右點往一壘。球到本壘前放開可收棒。兩好球後短打界外會三振。</p>
+<h3>球場聲音</h3><p>喇叭控制全部聲音。比賽中可單獨關閉音符按鈕，保留打擊、傳球和接球音效。</p>
 <h3>跑壘　W 進壘，S 退壘</h3><p>打出球會自動起跑。可主動多跑一壘或退回，接近壘包時用空白鍵滑壘。輪到你再打時，由 AI 接替壘上的跑者。</p>
 <h3>投球　選球種和位置</h3><p>選擇球種，調整力道，瞄準後按空白鍵或投球鈕。超時由 AI 代投。按 Enter 傳送訊息。</p>
 ${pages?'<h3>連線方式</h3><p>單人賽切到背景會暫停。多人房用 PeerJS 配對，同一瀏覽器可開兩個分頁測試。跨裝置使用 WebRTC 直連，若連線逾時可改用其他網路。請只與信任的朋友分享房號。房主請保持分頁開啟，離開後房間會關閉。</p>':''}`);
-try { sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off' } catch {}
-$('#audio').innerHTML=icon(sound?'sound':'off');
+try {
+  sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off';
+  music=localStorage.getItem('baseball.music')!=='off';
+}catch{}
+function mixer(){
+  setSound(sound);setMusic(music);
+  $('#audio').innerHTML=icon(sound?'sound':'off');
+  $('#audio').setAttribute('aria-pressed',sound);
+  $('#music').setAttribute('aria-pressed',music);
+  $('#music').title=music?'關閉背景音樂':'開啟背景音樂';
+}
+mixer();
+for(const type of ['pointerdown','keydown'])document.addEventListener(type,unlockAudio,true);
 $('#audio').onclick=()=>{
   sound=!sound;
-  try { localStorage.setItem('sport.sound',sound?'on':'off') } catch {}
-  $('#audio').innerHTML=icon(sound?'sound':'off');
-  say(sound?'音效開啟':'音效關閉');
+  try{localStorage.setItem('sport.sound',sound?'on':'off')}catch{}
+  mixer();
+  if(sound)unlockAudio();
+  say(sound?'聲音開啟':'全部靜音');
+};
+$('#music').onclick=()=>{
+  music=!music;
+  try{localStorage.setItem('baseball.music',music?'on':'off')}catch{}
+  mixer();
+  say(!music?'背景音樂關閉':sound?'背景音樂開啟':'音樂已開啟，按喇叭解除靜音');
 };
 document.addEventListener('click',e=>{if(sound&&e.target.closest('button'))playSound('tap')});
 function renderSeats(){
@@ -181,7 +203,7 @@ async function enter(type,code){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport3');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -273,7 +295,7 @@ function handle(m){
       modal.close();reset();$('#lobby').hidden=true;$('#hud').hidden=$('#quit').hidden=false;
     }
     field.frame(g,id);
-    paint(g,id,sound);
+    paint(g,id);
     snapshot=g;if(g.phase==='over')finish(g);
   }else if(m.type==='chat'){
     const item=document.createElement('div');item.textContent=(m.teamOnly?'隊伍 · ':'')+m.name+'　'+m.text;
@@ -283,7 +305,7 @@ function handle(m){
 async function connect(){
   if(pages){
     try{
-      const {localGameSocket}=await import('./local-game.js');
+      const {localGameSocket}=await import('./local-game.js?v=sport3');
       offline=ws=localGameSocket();
       ws.onmessage=e=>handle(JSON.parse(e.data));
     }catch(e){

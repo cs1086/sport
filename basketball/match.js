@@ -1,10 +1,10 @@
-import { arena } from './arena.js?v=sport2'
-import { controls } from './input.js?v=sport2'
-import { highlights, sample } from './replay.js?v=sport2'
-import { square, icon, $, escape } from './ui.js?v=sport2'
-import { roster } from './game/roster.js?v=sport2'
-import { step, shotChance, canDunk, blockable, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport2'
-import { play } from './game/sound.js?v=sport2'
+import { arena } from './arena.js?v=sport3'
+import { controls } from './input.js?v=sport3'
+import { highlights, sample } from './replay.js?v=sport3'
+import { square, icon, $, escape } from './ui.js?v=sport3'
+import { roster } from './game/roster.js?v=sport3'
+import { step, shotChance, canDunk, blockable, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport3'
+import { play } from './game/sound.js?v=sport3'
 
 const two = n => String(n).padStart(2, '0')
 const teamClass = i => i % 2 ? 'blue' : 'gold'
@@ -76,7 +76,7 @@ function overlay(root, team, index) {
     if (s.t - ev.time > .88) feedback.hidden = true
     if (ev.id === eventId) return
     eventId = ev.id
-    play(ev.type === 'loose' ? 'block' : ev.type === 'range' ? 'tap' : ev.type)
+    play(ev.type === 'loose' ? 'block' : ['range','fake'].includes(ev.type) ? 'tap' : ev.type)
     feedback.hidden = true
     const color = teamClass(ev.player)
     if (ev.type === 'score') {
@@ -92,7 +92,7 @@ function overlay(root, team, index) {
         { transform:'translateY(0)' }
       ], { duration:360, easing:'ease-out' })
     } else if (['turnover','block','steal','miss','loose'].includes(ev.type) ||
-               ev.player === index && ['shot','rebound','clear','call','pass','range','recover'].includes(ev.type)) {
+               ev.player === index && ['shot','fake','rebound','clear','call','pass','range','recover'].includes(ev.type)) {
       feedback.className = color
       feedback.textContent = ev.text.split(' · ')[0]
       feedback.hidden = false
@@ -131,7 +131,7 @@ function overlay(root, team, index) {
     hint.classList.toggle('alert', clear)
     hint.firstChild.textContent = s.phase === 'check' ? '換邊' : rebound ? '籃板' : offense ? '進攻' : '防守'
     hint.lastChild.textContent = s.phase === 'check' ? '交換球權' : clear ? '先將球帶出三分線' :
-      rebound ? '靠近落點起跳' : onBall ? (shooting ? '放開出手 · ' : dunk ? '可灌籃 · 投籃 ' : '投籃命中率 · ') + pct + '%' :
+      rebound ? '靠近落點起跳' : onBall ? (shooting ? '起手中 · ' : dunk ? '可灌籃 · 投籃 ' : '按住投籃，輕點假動作 · ') + pct + '%' :
       target === index ? '準備接球' : offense ? '跑出空檔要球' : guarding ? '張手防守中' : '張手卡位，貼身抄球'
   }
 
@@ -140,7 +140,7 @@ function overlay(root, team, index) {
     if (replay) ui.style.setProperty('--progress', replay.progress)
     const p = s.players[index], b = s.ball
     const offense = s.offense === index % 2, onBall = b.owner === index
-    const shooting = p.action === 'aim'
+    const shooting = p.action === 'aim' || p.action === 'shoot'
     const seconds = Math.floor((s.elapsed ?? Math.max(0,s.t-3)) + 1e-6)
     setText(elapsed, two(Math.floor(seconds / 60)) + ':' + two(seconds % 60))
     setText(timer, two(Math.ceil(s.clock)))
@@ -159,7 +159,7 @@ function overlay(root, team, index) {
       }
       lastCount = countdown
     }
-    if (s.phase === 'play' && b.kind === 'held' && s.players[b.owner].action !== 'aim' && s.t >= lastBounce) {
+    if (s.phase === 'play' && b.kind === 'held' && !['aim','fake'].includes(s.players[b.owner].action) && s.t >= lastBounce) {
       const owner = s.players[b.owner]
       lastBounce = s.t + 1 / (1.98 + Math.min(1, Math.hypot(owner.vx,owner.vz) / 4.2) * .63)
       play('bounce')

@@ -1,4 +1,4 @@
-import { Game, START, POS } from './game.mjs';
+import { Game, START, POS } from './game.mjs?v=sport3';
 
 // The static build runs the same simulation and delivers the same JSON events
 // as the server. Nothing in a solo match depends on a network connection.
@@ -36,7 +36,7 @@ export function localGameSocket() {
           resume();
           break;
         case 'input':
-          if (game && !document.hidden) game.input(id, msg);
+          if (game && (!document.hidden || msg.act==='bunt' && msg.held===false)) game.input(id, msg);
           break;
         case 'team':
         case 'seat':

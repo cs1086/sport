@@ -31,7 +31,7 @@ const damage = [
   {punch:970,kick:1090,special:1010,super:2690}
 ]
 function damageFor(id,move,combo,blocked) {
-  // Quantize the standard hit BEFORE applying 阿鏡's handicap. In particular
+  // Quantize the standard hit BEFORE applying 最後希望's handicap. In particular
   // rounding chip and later hits independently would break the 10:1 ratio.
   const base = damage[id===3 ? 0 : id][move]
   const percent = blocked ? 10 : Math.max(60,100-10*(combo-1))

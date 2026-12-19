@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay } from './venue.js'
+import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay } from './venue.js?v=sport3'
 
 const { PI, sin, cos, hypot, sqrt } = Math
 const POLE = 100 / sqrt(2)

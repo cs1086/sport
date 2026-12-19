@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html data-pages lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -7,20 +7,22 @@
   <title>霓虹拳陣｜貓哥體育</title>
   <link rel="icon" href="../art/cat.svg">
   <link rel="stylesheet" href="../fonts/tc.css">
-  <link rel="stylesheet" href="./menu.css?v=2">
-  <link rel="stylesheet" href="./play.css">
+  <link rel="stylesheet" href="./menu.css?v=4">
+  <link rel="stylesheet" href="./play.css?v=4">
   <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
   <link rel="preload" href="./0.webp" as="image">
   <link rel="preload" href="./1.webp" as="image">
-  <link rel="modulepreload" href="./play.js">
+  <link rel="modulepreload" href="./play.js?v=4">
   <link rel="modulepreload" href="../vendor/three.module.js">
-  <script type="module" src="./menu.js?v=2"></script>
+  <script defer src="../vendor/peerjs.min.js"></script>
+  <script type="module" src="./menu.js?v=4"></script>
 <meta property="og:site_name" content="貓哥體育">
 <link rel="stylesheet" href="../home-link.css">
 </head>
 <body>
 <div id="boot" role="status">
   <strong>霓虹拳陣</strong><span>準備選角中…</span>
+  <button id="cancelStart" hidden>離開房間</button>
   <a href="../">返回貓哥體育</a>
 </div>
 <section id="select" hidden>
@@ -31,6 +33,7 @@
     <div id="mode" role="group" aria-label="對戰模式">
       <button data-mode="cpu" aria-pressed="true">挑戰電腦</button>
       <button data-mode="versus" aria-pressed="false">同機雙人</button>
+      <button data-mode="online" aria-pressed="false">連線對戰</button>
     </div>
     <nav aria-label="遊戲設定"></nav>
   </header>
@@ -48,11 +51,31 @@
         </div>
       </div>
       <div id="friends" hidden><h2>同機雙人</h2><p>雙人共用鍵盤或觸控操作</p></div>
+      <div id="online" hidden>
+        <form id="joinForm">
+          <h2><label for="joinCode">加入房間</label></h2>
+          <div class="roomTools">
+            <input id="joinCode" aria-label="房號" placeholder="5 碼房號" maxlength="5" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go">
+            <button id="joinRoom">加入</button>
+          </div>
+        </form>
+        <div id="room" hidden>
+          <h2>房號 <strong id="roomCode"></strong></h2>
+          <div class="roomTools">
+            <button id="copyInvite" title="複製邀請連結">複製邀請</button>
+            <button id="leaveRoom">離開房間</button>
+          </div>
+        </div>
+        <div id="connecting" role="status" hidden></div>
+      </div>
       <div class="characters">
-        <h2 id="choosing" aria-live="polite"></h2>
+        <h2 id="choosing" aria-live="polite"><span></span><button id="switch"></button><small id="roomStatus" hidden></small></h2>
         <div id="choices" role="group" aria-label="角色選單"></div>
       </div>
-      <button id="battle">開始對戰</button>
+      <button id="battle" class="primary">開始對戰</button>
+      <button id="createRoom" class="primary" hidden>建立房間</button>
+      <button id="cancelRoom" class="primary" hidden>取消連線</button>
+      <button id="ready" class="primary" aria-pressed="false" hidden>準備對戰</button>
     </div>
   </main>
 </section>

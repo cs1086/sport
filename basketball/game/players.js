@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport2'
+import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport3'
+import { SHOOT_HOLD, FAKE_DURATION } from './sim.js?v=sport3'
 
 const { sin, cos, PI, min, max, abs, sqrt, atan2, exp } = Math
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
@@ -65,14 +66,15 @@ function animateAthlete(actor,index,scene,shadowMap) {
   let stride=index*.137, bounce=0, dribbleHand=-1, previousAction, yaw, run=0
   let lean=0, tilt=0, chest=0, height=.9, lastTime, lastX, lastZ, catchAge=0
   let lagX=0, lagZ=0, brace=0, hairLag=0, hairSwing=0, wasAirborne=false, landing=0
-  let aimStart=0, crouch=0
+  let crouch=0
 
   return function pose(state,dt,ball) {
     const p=state.players[index], b=state.ball
     const {x,y,z,action,actionTime:remain}=p
     const t=state.t, has=b.owner===index, defense=index%2!==state.offense
     const reset=lastTime==null || t<lastTime || t-lastTime>.32 || Math.hypot(x-lastX,z-lastZ)>1.6
-    const dash=action==='dash', aiming=action==='aim', guarding=action==='guard'
+    const fake=action==='fake', aiming=action==='aim'||fake
+    const dash=action==='dash', guarding=action==='guard'
     const shot=action==='shoot', dunk=action==='dunk', block=action==='block'
     const board=action==='rebound', jump=shot||dunk||block||board
     const pass=b.kind==='pass' && b.passer===index
@@ -93,8 +95,7 @@ function animateAthlete(actor,index,scene,shadowMap) {
       crouch=guarding?1:0
       hairSwing=hairLag=brace=0
     }
-    if(aiming && previousAction!==action) aimStart=reset?t-.19:t
-    const held=aiming?t-aimStart:0
+    const held=fake?FAKE_DURATION-remain:SHOOT_HOLD-remain
     crouch=damp(crouch,guarding?1:0,24,dt)
     const active=jump||has?0:crouch
     lastTime=t; lastX=x; lastZ=z
@@ -130,9 +131,10 @@ function animateAthlete(actor,index,scene,shadowMap) {
       ? 1-smooth((t-state.event.time)/.24) : 0
     const steal=max(take,smooth(swipe/.23)*(1-smooth((swipe-.38)/.62)))
     const stunned=action==='stun'?sin(PI*clamp(remain/.38)):0
-    // A held shot settles into one balanced set position. The jump and
-    // wrist snap always use the same timing, independent of how long it sits.
-    const dip=aiming?smooth(held/.113):0
+    // Both motions pick up the dribble. A fake raises the ball to the
+    // brow and brings it back down without leaving the court.
+    const pump=fake?sin(PI*clamp(held/FAKE_DURATION)):0
+    const dip=fake?.66*pump:aiming?smooth(held/.113):0
     const elapsed=jump?(dunk ? .70 : shot ? .56 : .58)-remain:0
     const air=jump?smooth(remain/.165)*smooth(elapsed/.091):0
     const cross=dash?smooth(1-remain/.27):0
@@ -140,7 +142,7 @@ function animateAthlete(actor,index,scene,shadowMap) {
     const cock=dunk?sin(PI*smooth(elapsed/.34)):0
     const sweep=block?smooth((elapsed-.13)/.235):0
     const contest=block?sin(PI*clamp(elapsed/.58)):0
-    const gather=aiming?smooth(held/.19):(shot||dunk?1:0)
+    const gather=fake?pump:aiming?smooth(held/SHOOT_HOLD):(shot||dunk?1:0)
     const dribbling=has && !aiming && !jump
     run=damp(run,jump||aiming?0:drive,19,dt)
     const cadence=1.44+min(speed,7)*.153
@@ -194,7 +196,12 @@ function animateAthlete(actor,index,scene,shadowMap) {
       localBall.z=mix(localBall.z,(dunk ? .55 : .49)/scale,lift)-.376*cock
       // Preserve the bounce into the pickup, including a quick tap from
       // below the knee. A replay beginning mid-shot has no prior pocket.
-      if(pocket.y>0 && !reset) {
+      if(fake) {
+        const raised=tmp.set(-.074,1.77,.37)
+        if(pocket.y>0 && !reset)localBall.copy(pocket)
+        localBall.lerp(raised,smooth(held/(FAKE_DURATION*.48)))
+        localBall.lerp(tmp.set(dribbleHand*.445,r+dribble*(.97-r),.304),smooth(1-remain/(FAKE_DURATION*.5)))
+      } else if(pocket.y>0 && !reset) {
         const gatherTime=aiming ? held : elapsed
         localBall.lerp(pocket,1-smooth(gatherTime/(aiming ? .169:.124)))
       }
@@ -468,7 +475,7 @@ export function createPlayers(scene,characters) {
         ball.position.z+=offset*dz
       }
     }
-    spin+=delta*(b.owner<0 ? 10.1 : b.kind==='held' && state.players[b.owner].action!=='aim' ? 1.6 : 0)
+    spin+=delta*(b.owner<0 ? 10.1 : b.kind==='held' && !['aim','fake'].includes(state.players[b.owner].action) ? 1.6 : 0)
     ball.rotation.set(spin,.33,spin*.231)
     ballShadow.position.set(ball.position.x,.018,ball.position.z)
     ballShadow.scale.setScalar(1+ball.position.y*.32)

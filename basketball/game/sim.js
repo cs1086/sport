@@ -11,6 +11,8 @@ const DUNK_RANGE = [1.8, 1.8, 2.2]
 const SHOOTING = [[.70, .48, .33], [.73, .52, .38], [.82, .42, .20]]
 export const DASH_COOLDOWN = [1.7, 2, 2.25]
 export const STEAL_COOLDOWN = 1.25
+export const SHOOT_HOLD = .18
+export const FAKE_DURATION = .16
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const distance = (a, b = RIM) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -54,7 +56,8 @@ function checkBall(s, team) {
   s.clear = false
   s.clock = CLOCK
   s.players.forEach((p, i) => {
-    Object.assign(p, player(p.character))
+    // A button still down from the last possession is not a new shot or block.
+    Object.assign(p, player(p.character), { keys: p.keys & SHOOT })
     const onOffense = attack(s, i)
     const slot = i >> 1
     p.x = [0, -5.4, 3.7][slot] * (onOffense ? 1 : .84)
@@ -335,6 +338,15 @@ function control(s, i, input, dt) {
   const b = s.ball
   const onBall = b.owner === i
   const defending = !attack(s, i)
+  // Resolve the release before reading new commands. A pass or crossover
+  // can arrive on the very same tick as the end of a pump fake.
+  if (p.action === 'aim' && !input.shoot) {
+    action(p, 'fake', FAKE_DURATION)
+    event(s, 'fake', i, '投籃假動作')
+  }
+  if (p.action === 'fake' && (Math.hypot(x, z) > .15 || (press & (PASS | DASH | DUNK | SHOOT)))) {
+    action(p, 'idle', 0)
+  }
   if (ready(p)) {
     if ((press & PASS) && onBall && s.players.length > 2) {
       pass(s, i, {x, z})
@@ -346,7 +358,7 @@ function control(s, i, input, dt) {
         if (canDunk(s, i)) beginShot(s, i, true)
         else event(s, 'range', i, '太遠了 · 靠近籃框再灌籃')
       } else {
-        action(p, 'aim', 0)
+        action(p, 'aim', SHOOT_HOLD)
         p.vx = p.vz = 0
       }
     } else if ((press & SHOOT) && (b.kind === 'loose' || b.kind === 'shot')) {
@@ -364,9 +376,13 @@ function control(s, i, input, dt) {
       event(s, 'call', i, '要球')
     }
   }
-  if (p.action === 'aim' && !input.shoot) beginShot(s, i)
-  // Holding shoot through the end of a dash or an incoming pass queues a shot.
-  if (p.action === 'dash' || s.ball.target === i) p.keys &= ~SHOOT
+  // Count the first pressed tick too. Only a new press can start another shot.
+  if (p.action === 'aim') {
+    p.actionTime -= dt
+    if (p.actionTime <= 1e-8) beginShot(s, i)
+  }
+  // Queue a fresh press through the end of a dash or an incoming pass.
+  if ((press & SHOOT) && (p.action === 'dash' || s.ball.target === i)) p.keys &= ~SHOOT
   if (p.action === 'dash') return
   const mobile = ready(p)
   const guarding = mobile && defending && input.guard && b.kind !== 'loose' && b.kind !== 'shot'
@@ -392,7 +408,7 @@ function animate(p, dt) {
   p.dashCD = Math.max(0, p.dashCD - dt)
   p.stealCD = Math.max(0, p.stealCD - dt)
   p.callTime = Math.max(0, p.callTime - dt)
-  if (p.actionTime > 0) {
+  if (p.actionTime > 0 && p.action !== 'aim') {
     p.actionTime = Math.max(0, p.actionTime - dt)
     if (p.actionTime === 0) action(p, 'idle', 0)
   }
@@ -508,6 +524,7 @@ function seek(p, x, z, speed = 1) {
 
 function botOffense(s, i) {
   const p = s.players[i], b = s.ball
+  if (p.action === 'aim') return { shoot: true }
   if (!s.plan) {
     const side = p.x > 1 ? 1 : p.x < -1 ? -1 : random(s) < .5 ? -1 : 1
     const deep = random(s) < [.34, .60, .10][p.character]
@@ -589,7 +606,7 @@ function botInput(s, i, dt) {
       input.shoot = random(s) < dt * (b.dunk ? 2 : 3.4)
     } else if (onBall && distance(p, mark) < 1.95) {
       input.guard = !s.clear && Math.cos(s.t * 2.6 + i) > -.18
-      if (mark.action === 'aim') input.shoot = random(s) < dt * 1.2
+      if (mark.action === 'aim' || mark.action === 'fake') input.shoot = random(s) < dt * 1.2
       else if (b.age > .24 && distance(p, mark) < 1.32 && !p.stealCD) input.steal = random(s) < dt * .65
     }
   }
@@ -601,7 +618,8 @@ function tick(s, inputs, dt) {
   s.t += dt
   for (const p of s.players) animate(p, dt)
   if (s.phase !== 'play') {
-    for (const p of s.players) {
+    for (const [i, p] of s.players.entries()) {
+      if (!inputs[i]?.shoot) p.keys &= ~SHOOT
       p.vx = p.vz = 0
       if (ready(p) || p.action === 'aim') action(p, 'idle', 0)
     }

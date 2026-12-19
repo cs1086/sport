@@ -1,8 +1,9 @@
 import * as T from 'three';
-import {matchBall,celebration} from './baseball.js';
-import {createLights} from './lighting.js';
-import {buildStadium} from './stadium.js';
-import {makePlayer} from './players.js';
+import {matchBall,celebration} from './baseball.js?v=sport3';
+import {createLights} from './lighting.js?v=sport3';
+import {buildStadium} from './stadium.js?v=sport3';
+import {makePlayer} from './players.js?v=sport3';
+import {pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport3';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -20,7 +21,39 @@ let game,localId,selected='SS',side=1,lastPaint=0,prevSwing=0,thrower='',lastMod
 const models=new Map(),dots=[];
 let batMode=false;
 const angle=new T.Vector3();
-const release=vec(),heldPoint=vec();
+const release=vec(0,1.727,-RELEASE_DISTANCE),heldPoint=vec();
+let pitchStart=0, shownTime=0, pendingSwing=false;
+const pointer=$('#beat i'),target=$('#target');
+const beatScale=84;
+$('#beat').style.setProperty('--sweet',SWING_POINT*beatScale+'%');
+
+// Sample the same flight as the umpire at display refresh rate. Limit
+// prediction during network stalls, and never rewind between snapshots.
+function presentPitch(now){
+  const elapsed=shownTime=Math.max(shownTime,Math.min(game.elapsed+.067,(now-pitchStart)/1000));
+  const contact=game.swung||pendingSwing||game.bunting;
+  const {where,progress,ball}=pitchFlight(game.pitch,contact?Math.min(elapsed,game.duration):elapsed);
+  // Only the physical ball travels. The hollow mark shows where to aim.
+  const [x,y]=game.pitch.aim;
+  target.style.left=(1+x)*50+'%';
+  target.style.top=(1-y)*50+'%';
+  target.style.opacity=clamp((progress-.36)*6,0,1)*clamp((1-progress)*5,0,1);
+  pointer.style.left=Math.min(100,elapsed/game.duration*beatScale)+'%';
+  return {...game,elapsed,ball,swung:game.swung||pendingSwing,pitch:{...game.pitch,where,progress}};
+}
+// Animate a local swing on input. The host still judges contact and timing.
+export function beginSwing(){
+  if(game?.phase!=='pitch'||game.swung||pendingSwing)return false;
+  prevSwing=performance.now();
+  pendingSwing=true;
+  return true;
+}
+function pitchPosition(position,b,progress){
+  // Carry the model's wrist offset continuously from release to the plate.
+  const weight=(1-progress)**2;
+  position.set(b.x+release.x*weight,b.z+(release.y-1.727)*weight,
+    -b.y+(release.z+RELEASE_DISTANCE)*weight);
+}
 
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 const directions={right:[1,0],up:[0,1]};
@@ -140,7 +173,7 @@ export function movement(x,y){
   return [x*directions.right[0]+y*directions.up[0],x*directions.right[1]+y*directions.up[1]];
 }
 function followThrough(g){
-  return g.phase==='play'&&g.elapsed<.15&&g.swung&&g.batter===localId;
+  return g.phase==='play'&&g.elapsed<.15&&(g.swung||g.bunted)&&g.batter===localId;
 }
 function track(g,me,dt){
   const live=['play','throw','held'].includes(g.phase)&&!followThrough(g);
@@ -208,18 +241,34 @@ function track(g,me,dt){
     $('#beat').style.top=cy+size*1.4+16+'px';
   }
 }
-function person(player,x,y,t,pose,progress,yaw,attack,dt,instant){
+function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby'){
   const obj=player.root;
   const ox=obj.position.x,oy=-obj.position.z;
   const m=Math.hypot(x-ox,y-oy);
-  const running=pose==='run'||(pose==='ready'||pose==='idle')&&m>.13&&m<4&&!instant;
+  const takingField=phase==='ready'&&player.phase!=='ready';
+  const reset=!player.phase||phase==='lobby'||player.phase==='lobby'||takingField||m>4;
+  player.phase=phase;
   const elev=Math.max(.006,.188*clamp((2.84-Math.hypot(x,y-18.44))/1.52,0,1));
-  obj.position.lerp(vec(x,elev,-y),instant||m>4?1:1-Math.exp(-dt*27));
+  const blend=reset?1:1-Math.exp(-dt*27);
+  obj.position.lerp(vec(x,elev,-y),blend);
   obj.visible=true;
-  const facing=running&&m>.018?Math.atan2(x-ox,oy-y):yaw;
-  if(instant||!running||m>4)obj.rotation.y=facing;
+
+  // Measure rendered travel, independently of the glove, ball and throwing
+  // poses. The feet advance the same distance at any display refresh rate.
+  const mobile=pose==='ready'||pose==='idle'||pose==='catch'||pose==='catcher'||pose==='throw';
+  const distance=m*blend;
+  if(reset||!mobile){
+    player.gait=player.stride=0;
+  }else if(dt>0){
+    const moving=Math.min(1,distance/(dt*2));
+    player.gait+=(moving-player.gait)*(1-Math.exp(-dt*28));
+    if(player.gait<.005)player.gait=0;
+    player.stride=(player.stride+distance*1.6)%(2*Math.PI);
+  }
+  const facing=player.gait&&m>.001&&pose!=='throw'?Math.atan2(x-ox,oy-y):yaw;
+  if(reset||!mobile)obj.rotation.y=facing;
   else obj.rotation.y+=Math.atan2(Math.sin(facing-obj.rotation.y),Math.cos(facing-obj.rotation.y))*(1-Math.exp(-dt*25));
-  player.update(running?'run':pose,t,progress,attack);
+  player.update(pose,t,progress,attack,player.gait,player.stride,player.buntAim);
 }
 function draw(now,force=false){
   if(!renderer||!width)return;
@@ -234,14 +283,15 @@ function draw(now,force=false){
     for(const [pos,[x,y]] of Object.entries(defaultPositions)){
       const p=teamPerson(side,pos);
       p.root.scale.setScalar(pos===selected?1.65:1.32);
-      person(p,x,y,t,pos===selected?'cheer':'idle',0,pos==='C'?Math.PI:0,false,dt,true);
+      person(p,x,y,t,pos===selected?'cheer':'idle',0,pos==='C'?Math.PI:0,false,dt);
       if(pos===selected){
         meRing.visible=true;meRing.position.set(x,pos==='P'?.23:.135,-y);
         meRing.scale.setScalar(1.9+Math.sin(t*3)*.07);
       }
     }
   }else{
-    const g=game; const me=g.players.find(p=>p.id===localId);
+    const g=game.phase==='pitch'?presentPitch(now):game;
+    const me=g.players.find(p=>p.id===localId);
     if(!me)return;
     const result=g.phase==='result'||g.phase==='over';
     const homer=g.phase==='result'&&/^(場內)?全壘打/.test(g.message);
@@ -267,16 +317,34 @@ function draw(now,force=false){
       const model=teamPerson(p.team,p.pos);
       model.root.scale.setScalar(1);
       const x=r?r.x:batter?-.935:p.x,y=r?r.y:batter?-.035:p.y;
-      let yaw=Math.atan2(g.ball.x-x,y-g.ball.y);
+      let yaw=p.id===g.holder?model.root.rotation.y:Math.atan2(g.ball.x-x,y-g.ball.y);
       let pose='ready', progress=0;
       if(r){
         pose=r.sliding?'slide':'idle';
         if(r.sliding)yaw=[2.356,-2.356,-.785,.785][Math.floor(r.progress)]||0;
       }else if(batter){
         yaw=0;
-        const elapsed=now-prevSwing;
-        progress=elapsed<115?.43*elapsed/115:.43+.57*(elapsed-115)/346;
-        pose=g.swung&&progress<1?'swing':'batter';
+        pose='batter';
+        if(g.bunting||g.bunted){
+          pose='bunt';
+          model.load=0;
+          if(g.bunting)model.buntAim=g.buntAim;
+          if(g.bunted)progress=clamp(g.elapsed/.12,0,1);
+        }else if(g.swung){
+          const elapsed=Math.max(0,now-prevSwing);
+          const load=model.load||0;
+          // Match the barrel's contact frame (.43) to this pitch's timing.
+          const contact=(1-SWING_POINT)*g.pitch.duration*1000;
+          const follow=elapsed-contact;
+          progress=follow<0?load+(.43-load)*elapsed/contact:
+            follow<254?.43+.39*follow/254:.82+.18*(follow-254)/370;
+          if(progress<1)pose='swing';
+        }else{
+          // Shift weight and lift the lead foot as the pitch comes in.
+          const u=g.phase==='pitch'?clamp((g.elapsed/g.duration-.1)/.68,0,1):0;
+          model.load=.19*u*u*(3-2*u);
+          if(model.load){pose='swing';progress=model.load;}
+        }
       }else if(p.id===g.pitcher&&(idle||g.phase==='pitch')){
         yaw=0;pose='pitch';
         progress=idle?clamp((g.elapsed-g.duration+.7)*.72/.7,0,.72):Math.min(1,.72+g.elapsed*.98);
@@ -285,7 +353,7 @@ function draw(now,force=false){
         pose='throw';progress=Math.min(1,.45+g.elapsed*1.4);
       }else if(p.glove||p.id===g.holder)pose='catch';
       if(result&&g.phase==='over'&&g.score[p.team]>g.score[1-p.team])pose='cheer';
-      person(model,x,y,t,pose,progress,yaw,attack,dt,idle||force);
+      person(model,x,y,t,pose,progress,yaw,attack,dt,g.phase);
       if(p.id===g.pitcher&&idle)model.releasePoint.getWorldPosition(release);
       if(p.id===g.holder&&!idle)model.releasePoint.getWorldPosition(heldPoint);
       if(p.id===localId&&!batMode&&!homer){
@@ -305,17 +373,11 @@ function draw(now,force=false){
     if(!result&&!idle){
       ball.visible=shadow.visible=true;
       const b=g.ball;
-      ball.position.set(b.x,b.z,-b.y);
-      if(g.phase==='pitch'&&g.pitch&&g.pitch.progress<.35){
-        // Fade the small difference between the simulation origin and the actual wrist.
-        const weight=(1-g.pitch.progress/.35)**2;
-        ball.position.x+=release.x*weight;
-        ball.position.y+=(release.y-1.727)*weight;
-        ball.position.z+=(release.z+18.44)*weight;
-      }
+      if(g.phase==='pitch')pitchPosition(ball.position,b,g.pitch.progress);
+      else ball.position.set(b.x,b.z,-b.y);
       if(g.holder)ball.position.copy(heldPoint);
       const dist=camera.position.distanceTo(ball.position);
-      const scale=g.holder?.68:Math.max(.82,dist*.092);
+      const scale=g.holder?.68:g.phase==='pitch'?.77+dist*.032:Math.max(.82,dist*.092);
       ball.rotation.set(t*17,t*6,t*10);
       ball.scale.setScalar(scale);
       shadow.position.set(ball.position.x,.015,ball.position.z);
@@ -324,15 +386,22 @@ function draw(now,force=false){
       if(!g.holder&&!reduced.matches){
         for(let i=dots.length-1;i>=0;i--){
           const m=dots[i];
-          m.visible=g.elapsed>.03*(i+1);
           m.scale.setScalar(scale*(.87-i*.095));
-          m.position.copy(i?dots[i-1].position:ball.position);
+          if(g.phase==='pitch'){
+            const at=g.elapsed-.006*(i+1);
+            m.visible=at>0;
+            const tail=pitchFlight(g.pitch,at);
+            pitchPosition(m.position,tail.ball,tail.progress);
+          }else{
+            m.visible=g.elapsed>.03*(i+1);
+            m.position.copy(i?dots[i-1].position:ball.position);
+          }
         }
       }
     }
     if(faceHome&&g.phase==='play'&&g.landing){
       const distance=Math.hypot(g.landing.x-me.x,g.landing.y-me.y);
-      $('#hint').textContent=distance<3.5?'按住空白鍵接球！':'移向橘圈  ·  距離 '+Math.round(distance)+' 公尺';
+      $('#hint').textContent=distance<3.5?'按住接球鍵！':'移向橘圈  ·  距離 '+Math.round(distance)+' 公尺';
     }
   }
   effects(!reduced.matches&&game?.phase==='result'&&lastMode==='homer'?game.elapsed:0);
@@ -341,11 +410,19 @@ function draw(now,force=false){
 }
 export function frame(g,id) {
   if(!g){
-    game=null;lastMode='';view=0;
+    game=null;lastMode='';view=0;pendingSwing=false;
     if(renderer){resize();park.userData.setScore?.(0,0,1);}
     return;
   }
-  if(g.swung&&!game?.swung)prevSwing=performance.now();
+  if(g.phase==='pitch'){
+    const start=performance.now()-g.elapsed*1000;
+    if(game?.phase!=='pitch'||g.elapsed<game.elapsed){
+      pitchStart=start;shownTime=0;
+    }else if(Math.abs(start-pitchStart)>100)pitchStart=start;
+    else pitchStart+=(start-pitchStart)*.12;
+  }else if(g.phase==='ready')pointer.style.left='0%';
+  if(g.swung&&!game?.swung&&!pendingSwing)prevSwing=performance.now();
+  if(g.swung||g.phase!=='pitch')pendingSwing=false;
   if(g.phase==='throw'&&game?.holder)thrower=game.holder;
   if(!game){camera.clearViewOffset();lastMode='';}
   game=g;localId=id;

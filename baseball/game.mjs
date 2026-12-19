@@ -22,6 +22,25 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const at = ([x, y], z = 0) => ({ x, y, z })
 const bag = n => at(BAGS[n])
 const mix = (a, b, t) => a + (b - a) * t
+// 18.44 m from rubber to plate, less the pitcher's extension. Approximate
+// drag by losing 10% of the release speed over the flight.
+export const RELEASE_DISTANCE = 18.44 - 1.84
+const SPEEDS = { fast: [135, 162], curve: [108, 132], change: [116, 140] }
+export const SWING_POINT = .9
+export function pitchFlight(pitch, elapsed) {
+  const progress = clamp(elapsed / pitch.duration, 0, 1)
+  const travel = (progress - .05 * progress ** 2) / .95
+  const bend = 4 * progress * (1 - progress)
+  const x = pitch.aim[0] * travel + (pitch.type === 'curve' ? .82 : .1) * bend
+  const lift = pitch.type === 'fast' ? .6 : pitch.type === 'curve' ? 1.18 : .9
+  const y = 1.85 * (1 - travel) + pitch.aim[1] * travel +
+    lift * 9.81 * pitch.duration ** 2 / (8 * .42) * bend
+  const past = Math.min(1.65, Math.max(0, elapsed - pitch.duration) * pitch.speed / 3.6 * .9)
+  return {
+    progress, where: [x, y],
+    ball: {x: x * .3, y: RELEASE_DISTANCE * (1 - travel) - past, z: .95 + y * .42 - past * .09},
+  }
+}
 const emptyBases = () => [null, null, null]
 const runner = (id, start, credit = id) => ({
   id, credit, start, progress: start, target: start, sliding: false, ...bag(start),
@@ -79,6 +98,7 @@ export class Game {
     p.bot = true
     p.control = controls()
     p.glove = false
+    if (p === this.batter) this.buntAim = null
     if (this.phase === 'ready' && p === this.pitcher) {
       this.duration = this.elapsed + (this.batter.bot ? 1 : 2.5)
     }
@@ -113,6 +133,8 @@ export class Game {
     this.delivery = null
     this.contactReport = null
     this.swung = false
+    this.buntAim = null
+    this.bunted = false
     this.holder = this.pitcher.id
     this.ball = at(START.P, 1.7)
     this.message = '準備投球'
@@ -142,7 +164,10 @@ export class Game {
       // and the batter cannot read the selected pitch before release.
       this.delivery = { type: c.pitchType, aim: [...c.aim], power: c.power }
       this.duration = Math.min(this.duration, this.elapsed + 0.7)
-    } else if (msg.act === 'swing' && p === this.batter && this.phase === 'pitch' && !this.swung) {
+    } else if (msg.act === 'bunt' && p === this.batter && !this.swung && typeof msg.held === 'boolean' &&
+      (this.phase === 'ready' || (this.phase === 'pitch' && this.elapsed < this.pitch.duration))) {
+      this.buntAim = msg.held ? [...c.aim] : null
+    } else if (msg.act === 'swing' && p === this.batter && this.phase === 'pitch' && !this.swung && !this.buntAim) {
       this.swing(c.aim, c.power)
     } else if (msg.act === 'throw' && this.phase === 'held' && this.holder === id &&
       Number.isInteger(msg.base) && msg.base >= 1 && msg.base <= 4) {
@@ -201,11 +226,14 @@ export class Game {
 
   startPitch(type, aim, power) {
     this.delivery = null
-    const duration = { fast: 1, curve: 1.16, change: 1.28 }[type] - power * 0.31
+    const [low, high] = SPEEDS[type]
+    const speed = Math.round(mix(low, high, power))
+    const duration = RELEASE_DISTANCE * 3.6 / (speed * .95)
     this.phaseFor('pitch', duration)
     this.startedBatting.add(this.batter.id)
     this.holder = null
-    this.pitch = { type, aim: [...aim], where: [0, 1.85], power, duration, progress: 0 }
+    this.pitch = { type, aim: [...aim], where: [0, 1.85], power, speed, duration, progress: 0 }
+    this.ball = pitchFlight(this.pitch, 0).ball
     this.message = '投球中'
     this.batter.control.swing = null
     this.aiSwing = null
@@ -219,7 +247,7 @@ export class Game {
     if (this.random() > (edge <= 1 ? 0.91 - challenge * 0.25 : 0.32)) return
     const error = () => (this.random() * 2 - 1) * (0.4 + challenge)
     this.aiSwing = {
-      at: 0.9 + error() * 0.33, aim: aim.map(v => clamp(v + error(), -1, 1)),
+      at: SWING_POINT + error() * 0.33, aim: aim.map(v => clamp(v + error(), -1, 1)),
       power: 0.24 + this.random() * 0.68,
     }
   }
@@ -232,37 +260,52 @@ export class Game {
   updatePitch() {
     const pitch = this.pitch
     const t = this.elapsed / pitch.duration
-    const u = pitch.progress = Math.min(1, t)
-    const bend = 4 * u * (1 - u)
-    const x = pitch.aim[0] * u + (pitch.type === 'curve' ? 0.82 : 0.1) * bend
-    const y = mix(1.85, pitch.aim[1], u) + (pitch.type === 'fast' ? 0.28 : 0.65) * bend
-    pitch.where = [x, y]
-    this.ball = { x: x * 0.3, y: 18.44 * (1 - u), z: 0.95 + y * 0.42 }
+    const {progress, where, ball} = pitchFlight(pitch, this.elapsed)
+    pitch.progress = progress
+    pitch.where = where
+    this.ball = ball
     if (this.aiSwing && !this.swung && t >= this.aiSwing.at) this.swing(this.aiSwing.aim, this.aiSwing.power)
+    if (this.buntAim && t >= 1) return this.resolveBunt()
     if (t < 1 || (!this.batter.bot && !this.swung && t < 1.18)) return
     const swing = this.batter.control.swing
     if (swing) {
       const miss = Math.hypot(swing.aim[0] - pitch.aim[0], swing.aim[1] - pitch.aim[1])
-      const timing = (swing.at - 0.9) / 0.28
+      const timing = (swing.at - SWING_POINT) / 0.28
       const quality = 1 - Math.hypot(miss / (1.28 - swing.power * 0.6), timing)
       // Publish the judgement only once the pitch has actually been resolved.
-      this.contactReport = {offset:Math.round((swing.at - .9)*pitch.duration*1000), quality:Math.round(quality*100)}
+      this.contactReport = {offset:Math.round((swing.at - SWING_POINT)*pitch.duration*1000), quality:Math.round(quality*100)}
       if (quality > 0.1) return this.contact(quality, swing.power, timing)
       if (quality > -0.14) {
         this.strikes = Math.min(2, this.strikes + 1)
         return this.result('界外球', false)
       }
     }
-    if (swing || pitch.aim.every(v => Math.abs(v) <= 1)) {
-      if (++this.strikes === 3) {
-        this.stats[this.batter.id].k++
-        this.recordOut(this.defense.find(p => p.pos === 'C'))
-        return this.result('三振出局', true)
-      }
-      return this.result(swing ? '揮棒落空' : '好球', false)
-    }
+    if (swing || pitch.aim.every(v => Math.abs(v) <= 1)) return this.strike(swing ? '揮棒落空' : '好球')
     if (++this.balls === 4) return this.walk()
     this.result('壞球', false)
+  }
+
+  strike(message) {
+    if (++this.strikes < 3) return this.result(message, false)
+    this.stats[this.batter.id].k++
+    this.recordOut(this.defense.find(p => p.pos === 'C'))
+    this.result(this.bunted ? message + '・三振出局' : '三振出局', true)
+  }
+
+  resolveBunt() {
+    // Bunting makes contact at the plate. The bat can be pulled back until
+    // that instant, and horizontal aim steers the roller down either line.
+    const [x, y] = this.buntAim
+    const [px, py] = this.pitch.aim
+    const quality = Math.round(100 * (1 - Math.hypot((x - px) / 1.1, (y - py) / .9)))
+    this.buntAim = null
+    this.bunted = true
+    this.contactReport = { bunt: true, offset: 0, quality }
+    // A foul bunt, unlike an ordinary foul, can be strike three.
+    if (quality <= 10) return this.strike(quality > -14 ? '短打界外' : '短打落空')
+    const angle = clamp(x * .83 + (this.random() - .5) * .28, -.75, .75)
+    const range = 8.25 + (100 - quality) * .05 + this.random() * 1.5
+    this.startPlay({ angle, range, flight: 1.7 + range * .055, fly: false })
   }
 
   walk() {
@@ -312,6 +355,10 @@ export class Game {
     const low = lineDrive && !featured && range < WALL
     const flight = low ? 1.2 + range * 0.008 :
       fly ? 1.65 + range * 0.029 : 0.8 + range * 0.026
+    this.startPlay({ angle, range, flight, fly, low, featured })
+  }
+
+  startPlay({ angle, range, flight, fly, low, featured }) {
     this.landing = { x: Math.sin(angle) * range, y: Math.cos(angle) * range }
     const nearest = this.defense.slice().sort((a, b) =>
       distance(a, this.landing) - distance(b, this.landing))
@@ -322,13 +369,16 @@ export class Game {
       outCount: 0, batterOut: false, pending: [], assists: new Set(),
     }
     this.holder = null
-    this.ball = { x: 0, y: 0, z: 0.96 }
+    // A simulation step can cross the plate by over a metre. Start the
+    // batted ball at the actual contact point, never behind the batter.
+    this.ball = pitchFlight(this.pitch, this.pitch.duration).ball
+    this.play.contact = this.ball
     this.phaseFor('play', flight)
-    this.message = low ? '平飛球' : fly ? '高飛球' : '滾地球'
+    this.message = this.bunted ? '短打滾地球' : low ? '平飛球' : fly ? '高飛球' : '滾地球'
     this.runners.push(runner(this.batter.id, 0))
     this.runners.sort((a, b) => b.start - a.start)
     for (const r of this.runners) {
-      if (this.forced(r) || range >= 42) r.target++
+      if (this.bunted || this.forced(r) || range >= 42) r.target++
     }
   }
 
@@ -401,13 +451,27 @@ export class Game {
         const base = { '1B': 1, '2B': 2, '3B': 3, C: 4 }[p.pos]
         if (base) goal = bag(base)
       }
-      if (goal && play.time > 0.21) moveTo(p, goal, (chasing && !pursuit ? 6.7 : 8.4) * dt)
+      if (goal && play.time > 0.21) {
+        // Approach a soft bunt under control to scoop it up near the ground.
+        const speed = !chasing || pursuit ? 8.4 : this.bunted && p === chaser ? 4.5 : 6.7
+        moveTo(p, goal, speed * dt)
+      }
     }
   }
 
   trackBall() {
     const play = this.play
-    if (!play.dropped) {
+    if (this.bunted && !play.dropped) {
+      const t = Math.min(1, play.time / play.flight)
+      const roll = t * (2 - t)
+      const bounce = Math.max(0, play.time - .26)
+      this.ball = {
+        x: mix(play.contact.x, play.mark.x, roll),
+        y: mix(play.contact.y, play.mark.y, roll),
+        z: .09 + (play.contact.z - .09) * Math.max(0, 1 - play.time / .26)
+          + .22 * Math.abs(Math.sin(bounce * 12)) * Math.exp(-3 * bounce),
+      }
+    } else if (!play.dropped) {
       const t = play.time / play.flight
       const speed = play.range / play.flight
       const beyond = Math.max(0, play.time - play.flight)
@@ -416,11 +480,11 @@ export class Game {
       if (play.air && range >= WALL) return this.homer()
       range = Math.min(WALL, range)
       if (t >= 1) play.air = false
-      const z = play.air ? (1 - t) * (0.96 + 4.905 * t * play.flight ** 2) :
-        Math.max(0.09, (1 - 2.7 * play.time) * 0.96,
+      const z = play.air ? (1 - t) * (play.contact.z + 4.905 * t * play.flight ** 2) :
+        Math.max(0.09, (1 - 2.7 * play.time) * play.contact.z,
           Math.abs(Math.sin((play.fly ? beyond : play.time) * 9)) * 0.58 * Math.exp(-1.9 * beyond))
       this.ball = {
-        x: play.mark.x * range / play.range,
+        x: mix(play.contact.x, play.mark.x, range / play.range),
         y: play.mark.y * range / play.range,
         z,
       }
@@ -446,7 +510,8 @@ export class Game {
     this.ball = { x: f.x, y: f.y, z: 1.15 }
     this.landing = null
     this.throwBase = null
-    this.phaseFor('held', f.bot ? 0.2 : 1.45)
+    const exchange = this.bunted && this.phase === 'play' ? 0.45 : 0.2
+    this.phaseFor('held', f.bot ? exchange : 1.45)
     this.message = f.name + ' 持球'
     this.checkPossession()
   }
@@ -523,7 +588,11 @@ export class Game {
     if (chances.some(c => !c.force && c.d < 1.5 && c.margin < 0.45)) return
     const viable = chances.filter(c => c.margin > -0.05 && c.d >= 1.45)
     viable.sort((a, b) => Number(b.force) - Number(a.force) || b.n - a.n)
-    if (viable.length) this.throwTo(viable[0].n)
+    if (!viable.length) return
+    // On a close play after a bunt, take the more certain out at first.
+    const lead = viable[0]
+    const first = this.bunted && lead.margin < .4 && viable.find(c => c.n === 1 && c.margin > lead.margin)
+    this.throwTo(first ? 1 : lead.n)
   }
 
   recordOut(f) {
@@ -555,16 +624,18 @@ export class Game {
   finishPlay() {
     const { pending, batterOut, outCount } = this.play
     for (const r of pending) this.scoreRun(r)
+    const sacrifice = this.bunted && batterOut && outCount === 1 && this.outs < 3 &&
+      (pending.length > 0 || this.runners.some(r => r.target > r.start))
     const safely = this.runners.find(r => r.start === 0)
     const hit = !batterOut && !outCount
     if (hit) this.stats[this.batter.id].h++
     const label = outCount >= 3 ? '三殺！' : outCount === 2 ? '雙殺！' :
-      batterOut ? '擊球出局' : outCount ? '野手選擇' :
+      sacrifice ? '犧牲短打' : batterOut ? '擊球出局' : outCount ? '野手選擇' :
       ['安打', '一壘安打', '二壘安打', '三壘安打', '場內全壘打'][safely?.target ?? 4]
     // Each play commits only once. A third force out voids any earlier runs.
     this.runners = this.runners.filter(r => r.target > 0 && r.target < 4)
       .map(r => runner(r.id, r.target, r.credit))
-    this.result(label + (pending.length ? '・得 ' + pending.length + ' 分' : ''), true)
+    this.result(label + (pending.length ? '・得 ' + pending.length + ' 分' : ''), true, !sacrifice)
   }
 
   result(message, endAtBat, atBat = true) {
@@ -613,6 +684,7 @@ export class Game {
       players: this.players.map(({ id, name, pos, team, bot, x, y, glove }) =>
         ({ id, name, pos, team, bot, x, y, glove })),
       batter: this.batter.id, pitcher: this.pitcher.id,
+      bunting: !!this.buntAim, buntAim: this.buntAim && [...this.buntAim], bunted: this.bunted,
       runners: this.runners.map(({ id, x, y, progress, target, sliding }) =>
         ({ id, x, y, progress, target, sliding })),
       ball: { ...this.ball }, holder: this.holder,
