@@ -1,4 +1,3 @@
-import {startFight} from './play.js'
 import {unlock,play,setSound} from './sound.js'
 import {$,square,icon,toast} from './ui.js'
 
@@ -11,6 +10,9 @@ const roster=[
 let mode='cpu',side=0,level=1,sound=true
 const ids=[0,1]
 const sheet=$('#sheet')
+const boot=$('#boot')
+// Keep the menu responsive while the browser downloads the WebGL engine.
+const arenaModule=import('./play.js').catch(error=>({error}))
 try{sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off'}catch{}
 if(!sound)setSound(false)
 const tag=i=>i===0?'P1':mode==='cpu'?'CPU':'P2'
@@ -73,11 +75,16 @@ function menu(){
   $('#select').hidden=false
   render()
 }
-function battle(){
+async function battle(){
+  if(!boot.hidden)return
   sheet.close()
+  boot.querySelector('span').textContent='準備上場…'
+  boot.hidden=false
   $('#select').hidden=true
   play('confirm')
   try{
+    const {startFight,error}=await arenaModule
+    if(error)throw error
     startFight($('#fight'),{p1:ids[0],p2:ids[1],mode,difficulty:level,onExit:menu,
       onFinish(winner,game){
         menu()
@@ -89,8 +96,8 @@ function battle(){
   }catch(error){
     console.error(error)
     menu()
-    toast('擂台載入失敗，請使用支援 WebGL 2 的瀏覽器')
-  }
+    toast('擂台載入失敗，請確認連線與 WebGL 2 支援後重新整理')
+  }finally{boot.hidden=true}
 }
 function settings(e){
   const b=e.target.closest('button')
@@ -127,4 +134,5 @@ window.addEventListener('keydown',e=>{
   }
   if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();side=1-side;render()}
 })
-render()
+menu()
+boot.hidden=true

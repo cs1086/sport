@@ -48,7 +48,8 @@ function choose(index){
 choose(Math.max(0,[0,1,2].indexOf(Number(read(c.id+'.role')))))
 $('#create').insertAdjacentHTML('afterbegin',icon('plus'))
 $('#join').insertAdjacentHTML('afterbegin',icon('join'))
-$('#solo').insertAdjacentHTML('beforeend',icon('arrow'))
+$('#solo').innerHTML='快速開打'+icon('arrow')
+for(const id of ['solo','create','join'])$('#'+id).disabled=false
 nameField.onchange=()=>store('sport.nickname',profile().name)
 function show(type,title,body){
   dialogType=type

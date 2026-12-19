@@ -6,6 +6,12 @@ body{margin:0;background:var(--ink);color:#fff;font:700 16px/1.4 "Noto Sans TC",
 button{color:inherit;font:inherit;background:none;padding:0;border:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+#boot{
+  display:grid;place-content:center;text-align:center;gap:16px;height:100dvh;
+  background:linear-gradient(110deg,#0a0e1df0,#0a0e1dbb),url('./0.webp') center 20%/cover
+}
+#boot strong{font:900 clamp(38px,6vw,88px)/1.2 'Noto Sans TC',sans-serif;transform:skewX(-10deg);color:var(--gold)}
+#boot a{display:block;margin-top:18px;color:#dde4f6;font-size:14px}
 #select{
   --edge:max(3.6vw,env(safe-area-inset-left),env(safe-area-inset-right));
   --thumb:clamp(56px,min(8.15vw,13.7dvh),155px);
