@@ -1,13 +1,10 @@
+import { roster } from './roster.js?v=5'
+
 // World-space motion trails, ink slashes and luminous accents are projected by
 // the same camera as the skinned meshes. No canned animation runs on missed hits.
 const {sin,cos,PI,abs,min,max,pow,random}=Math
 const tau=2*PI
-const palette=[
-  ['#ff391a','#ff9a14','#ffefb3'],
-  ['#0072ff','#11f7ed','#c8ffff'],
-  ['#ff6400','#ffc320','#ffffc7'],
-  ['#812dff','#0de5ff','#ffe24a']
-]
+const palette=roster.map(f=>f.palette)
 const rand=(a,b)=>a+random()*(b-a)
 const saturate=x=>min(1,max(0,x))
 const fade=(t,n=1)=>pow(max(0,1-t),n)
@@ -136,7 +133,7 @@ export function createEffects(canvas) {
     orbit(r,t*18,main,r*.2)
     orbit(r*1.17,-t*14,light,r*.06)
     orbit(r*1.33,t*11,base,r*.034)
-    if(id===2){
+    if(roster[id].type==='titan'){
       c.rotate(t*6)
       c.strokeStyle=light
       c.lineWidth=r*.083

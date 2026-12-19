@@ -1,9 +1,9 @@
-import { roster, cleanName } from './game/roster.js?v=sport3'
-import { unlock, play, setSound } from './game/sound.js?v=sport3'
-import { createGame } from './game/sim.js?v=sport3'
-import { $, icon, title, square, escape, toast } from './ui.js?v=sport3'
-import { staticSite, roomServer } from './pages.js?v=sport3'
-import { pagesChannel } from './peer.js?v=sport3'
+import { roster, cleanName } from './game/roster.js?v=sport5'
+import { unlock, play, setSound, setMatchMusic } from './game/sound.js?v=sport5'
+import { createGame } from './game/sim.js?v=sport5'
+import { $, icon, title, square, escape, toast } from './ui.js?v=sport5'
+import { staticSite, roomServer } from './pages.js?v=sport5'
+import { pagesChannel } from './peer.js?v=sport5'
 
 const main = $('main'), modal = $('dialog')
 const invite = new URL(location.href).searchParams.get('room')?.toUpperCase()
@@ -160,7 +160,7 @@ function lobby(){
     <button class="cta dark" data-action="join">${icon('join')}加入房間${icon('arrow')}</button>
     <button class="practice" data-action="practice">${icon('cpu')}單人練習 <b>1 VS 1</b></button>
   </div>`)
-  import('./match.js?v=sport3').catch(()=>{})
+  import('./match.js?v=sport5').catch(()=>{})
 }
 function waitingRoom() {
   const {slots,index,host,code}=room, captain=host===index
@@ -284,6 +284,7 @@ function help(){
 }
 let pendingMatch
 function stopMatch(){
+  setMatchMusic('basketball',false)
   waiting=null
   pendingMatch=null
   match?.destroy()
@@ -301,10 +302,11 @@ async function begin(team,index,state,onlineGame) {
   $('#match').innerHTML='<div class="loading" role="status">準備上場…</div>'
   const ticket=pendingMatch=waiting={state}
   try {
-    const {playMatch}=await import('./match.js?v=sport3')
+    const {playMatch}=await import('./match.js?v=sport5')
     if(pendingMatch!==ticket)return
     match=playMatch({team,index,state:ticket.state,network:onlineGame?input=>send('input',input):null,
       pause, end, keys})
+    setMatchMusic('basketball',true)
     waiting=null
   } catch(e){
     console.error(e)
@@ -320,6 +322,7 @@ function practice(){
 }
 function pause() {
   if(modal.open)return
+  setMatchMusic('basketball',false)
   match?.setPaused(true)
   openModal('pause',room?'比賽選單':'暫停比賽',`${room?'<p>連線比賽會繼續進行。</p>':''}
     ${controls()}
@@ -327,6 +330,7 @@ function pause() {
     <button class="solid yellow" data-action="close">繼續比賽</button></div>`)
 }
 function end(won,scores,stats,team,index) {
+  setMatchMusic('basketball',false)
   play(won?'win':'lose')
   const rows=team.map(({name},i)=>{
     const {points,assists,rebounds,steals,blocks}=stats[i]
@@ -342,7 +346,10 @@ function end(won,scores,stats,team,index) {
 }
 function dismiss(){
   if(dialogType==='end')return
-  if(dialogType==='pause')match?.setPaused(false)
+  if(dialogType==='pause'&&match) {
+    match.setPaused(false)
+    setMatchMusic('basketball',true)
+  }
   closeModal()
 }
 modal.oncancel=e=>{e.preventDefault();dismiss()}

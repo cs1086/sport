@@ -1,5 +1,5 @@
-import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport4';
-import {updateAudio,resetAudio} from './audio.js?v=sport4';
+import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport5';
+import {updateAudio,resetAudio} from './audio.js?v=sport5';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>$(s).hidden=!v;
 const keys=new Set(), move=[0,0];
@@ -59,7 +59,7 @@ function showPower(){
 function mainAction(){
   if(!g||$('#modal').open||!$('#say').hidden)return;
   if(mode==='def'){setGlove(true);action('catch');}
-  if(mode==='bat'&&!buntSent&&beginSwing())action('swing');
+  if(mode==='bat'&&!buntSent&&beginSwing(aim))action('swing');
   if(mode==='pitch'&&g.phase==='ready'&&!g.winding)action('pitch');
   if(mode==='run')action('slide');
 }

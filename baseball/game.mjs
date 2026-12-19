@@ -853,6 +853,7 @@ export class Game {
       runners: this.runners.map(({ id, x, y, progress, target, sliding, diving, lead }) =>
         ({ id, x, y, progress, target, sliding, diving, lead })),
       ball: { ...this.ball }, holder: this.holder,
+      swingAim: this.swung && this.batter.control.swing ? [...this.batter.control.swing.aim] : null,
       ballPath: path && { ...path, from: { ...path.from }, to: { ...path.to } },
       thrower: this.phase === 'throw' ? this.play.thrower : this.phase === 'pickoff' ? this.pitcher.id : null,
       carryBase: this.play?.carryBase ?? null,

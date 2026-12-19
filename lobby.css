@@ -40,7 +40,7 @@ button{
 button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2.2}
 button:active{transform:scale(.96)}
 button:focus-visible{outline:3px solid #0065de;outline-offset:3px}
-#sound:not(.off) .muted,#sound.off .waves{display:none}
+#music:not(.off) .muted,#sound:not(.off) .muted,#sound.off .waves{display:none}
 main{
   min-height:calc(100svh - var(--bar));flex-direction:column;justify-content:center;
   padding:clamp(26px,4svh,62px) 0 max(clamp(20px,4svh,54px),env(safe-area-inset-bottom));
@@ -71,6 +71,7 @@ nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(93vw,18
 .sport[href="./basketball/"] .cover,.sport[href="./volleyball/"] .cover{object-position:67% center}
 .sport[href="./soccer/"] .cover,.sport[href="./baseball/"] .cover{object-position:76% center}
 .sport[href="./fight/"] .cover{object-position:57% center}
+.sport[href="./fight/"] .title strong{font-size:.69em;white-space:nowrap}
 .sport:after{
   position:absolute;inset:0;content:"";z-index:-1;
   background:linear-gradient(0deg,#070706dc,transparent 38%),linear-gradient(30deg,#0c0c0af5 4%,transparent 40%)
@@ -143,4 +144,9 @@ p+p{margin-top:16px}
 }
 @media(prefers-reduced-motion:reduce){
   *{transition:none!important}
+}
+
+@media(max-width:370px){
+  .tools{gap:5px}
+  .tools button{width:34px;height:34px}
 }

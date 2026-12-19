@@ -1,10 +1,10 @@
-import {config as c} from './config.js'
-import {lineup,cleanName} from './roster.js'
-import {pagesChannel} from './peer.js'
-import {createGame} from './sim.js'
-import {startMatch} from './match.js'
-import {play,unlock,setSound} from './sound.js'
-import {$,icon,escape,square,toast} from './ui.js'
+import {config as c} from './config.js?v=5'
+import {lineup,cleanName} from './roster.js?v=5'
+import {pagesChannel} from './peer.js?v=5'
+import {createGame} from './sim.js?v=5'
+import {startMatch} from './match.js?v=5'
+import {play,unlock,setSound,setMatchMusic} from './sound.js?v=5'
+import {$,icon,escape,square,toast} from './ui.js?v=5'
 
 const pages = document.documentElement.hasAttribute('data-pages')
 const modal = $('dialog')
@@ -62,7 +62,10 @@ function close(){
     if(busy) channel?.cancel?.()
     waiting(false)
   }
-  if(dialogType==='pause')match?.setPaused(false)
+  if(dialogType==='pause'&&match) {
+    match.setPaused(false)
+    setMatchMusic(c.id,true)
+  }
   dialogType=null
   modal.close()
 }
@@ -158,6 +161,7 @@ function renderRoom(){
 }
 function pause(){
   if(!match)return
+  setMatchMusic(c.id,false)
   match.setPaused(true)
   show('pause',room?'比賽選單':'比賽暫停',`
     <p>${room?'連線比賽仍在進行，離開將退出房間。':'回到球場後繼續比賽。'}</p>
@@ -167,6 +171,7 @@ function pause(){
     <button id="quit">${room?'離開對戰':'返回大廳'}</button>`)
 }
 function finish(g,i){
+  setMatchMusic(c.id,false)
   const win=g.winner===i%2
   play(win?'win':'lose')
   show('result',win?'比賽勝利':'比賽落敗',`
@@ -176,6 +181,7 @@ function finish(g,i){
     <button id="quit">返回大廳</button>`)
 }
 function stop(){
+  setMatchMusic(c.id,false)
   match?.dispose()
   match=null
   close()
@@ -190,6 +196,7 @@ function begin(g,team,index,network){
   $('#match').hidden=false
   try {
     match=startMatch({g,team,index,network,send,bindings,pause,finish})
+    setMatchMusic(c.id,true)
     play('start')
   }catch(error){
     console.error(error)

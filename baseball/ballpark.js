@@ -1,9 +1,10 @@
 import * as T from 'three';
-import {matchBall,celebration} from './baseball.js?v=sport4';
-import {createLights} from './lighting.js?v=sport4';
-import {buildStadium} from './stadium.js?v=sport4';
-import {makePlayer} from './players.js?v=sport4';
-import {bag, FIELD_SPEED, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport4';
+import {matchBall,celebration} from './baseball.js?v=sport5';
+import {createBroadcast} from './broadcast.js?v=sport5';
+import {createLights} from './lighting.js?v=sport5';
+import {buildStadium} from './stadium.js?v=sport5';
+import {battingLoad,makePlayer,loadPlayerMaps,swingPhase} from './players.js?v=sport5';
+import {bag, FIELD_SPEED, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport5';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -55,13 +56,13 @@ function presentBall(now){
   target.style.top=(1-y)*50+'%';
   target.style.opacity=clamp((progress-.36)*6,0,1)*clamp((1-progress)*5,0,1);
   pointer.style.left=Math.min(100,elapsed/game.duration*beatScale)+'%';
-  return {...game,elapsed,ball,swung:game.swung||pendingSwing,pitch:{...game.pitch,where,progress}};
+  return {...game,elapsed,ball,swung:game.swung||!!pendingSwing,swingAim:game.swingAim||pendingSwing,pitch:{...game.pitch,where,progress}};
 }
 // Animate a local swing on input. The host still judges contact and timing.
-export function beginSwing(){
+export function beginSwing(aim){
   if(game?.phase!=='pitch'||game.swung||pendingSwing)return false;
   prevSwing=performance.now();
-  pendingSwing=true;
+  pendingSwing=aim;
   return true;
 }
 function pitchPosition(position,b,progress){
@@ -79,7 +80,7 @@ const storage=(key,fallback)=>{try{return localStorage.getItem(key)||fallback}ca
 export let timeOfDay=['day','sunset','night'].find(x=>x===storage('maogeTime','day'))||'day';
 const defaultQuality=matchMedia('(pointer:coarse)').matches?'lite':'high';
 export let quality=storage('maogeQuality',defaultQuality)==='lite'?'lite':'high';
-let lights;
+let lights,broadcast;
 function applyRatio(){
   const high=quality==='high';
   const pixels=high?2450000:1152000;
@@ -138,10 +139,10 @@ function updateCard(){
   const w=box.clientWidth,h=box.clientHeight;
   if(!w||!h)return;
   cardRenderer.setSize(w,h,false);
-  const span=.409*Math.max(1,.79*h/w);
+  const span=.344*Math.max(1,.79*h/w);
   Object.assign(faceCam,{left:-span*w/h,right:span*w/h,top:span,bottom:-span});
-  faceCam.position.set(.12,1.49,4);
-  faceCam.lookAt(0,1.49,0);
+  faceCam.position.set(-.92,1.62,4);
+  faceCam.lookAt(0,1.537,0);
   faceCam.updateProjectionMatrix();
   cardRenderer.render(portrait,faceCam);
 }
@@ -180,7 +181,7 @@ export function choose(team,pos){
   const changed=side!==team||selected!==pos;
   selected=pos;side=team;
   if(!renderer)return;
-  if(changed)updateCard();
+  if(changed||portraitModel!==portraits.get(side+selected))updateCard();
   placeLobby();draw(performance.now(),true);
 }
 export function switchCamera(){view=(view+1)%2;lastMode='';return view;}
@@ -189,13 +190,13 @@ export function movement(x,y){
   return [x*directions.right[0]+y*directions.up[0],x*directions.right[1]+y*directions.up[1]];
 }
 function followThrough(g){
-  return g.phase==='play'&&g.ballPath?.kind!=='wild'&&g.elapsed<.15&&(g.swung||g.bunted)&&g.batter===localId;
+  return g.phase==='play'&&g.ballPath?.kind!=='wild'&&g.elapsed<(g.bunted?.15:.19)&&(g.swung||g.bunted);
 }
 function inPlay(g){
   return ['play','throw','pickoff','held'].includes(g.phase);
 }
 function track(g,me,dt){
-  const live=inPlay(g)&&!followThrough(g);
+  const live=inPlay(g)&&!(g.batter===localId&&followThrough(g));
   const offense=g.batting===me.team;
   const mine=g.batter===me.id;
   const runner=offense&&g.runners.find(p=>p.id===me.id);
@@ -312,7 +313,7 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby'){
   const facing=player.gait&&m>.001&&pose!=='throw'?Math.atan2(x-ox,oy-y):yaw;
   if(reset||!mobile)obj.rotation.y=facing;
   else obj.rotation.y+=Math.atan2(Math.sin(facing-obj.rotation.y),Math.cos(facing-obj.rotation.y))*(1-Math.exp(-dt*25));
-  player.update(pose,t,progress,attack,player.gait,player.stride,player.buntAim);
+  player.update(pose,t,progress,attack,player.gait,player.stride,player.batAim);
 }
 function draw(now,force=false){
   if(!renderer||!width)return;
@@ -391,21 +392,17 @@ function draw(now,force=false){
         if(g.bunting||g.bunted){
           pose='bunt';
           model.load=0;
-          if(g.bunting)model.buntAim=g.buntAim;
+          if(g.bunting)model.batAim=g.buntAim;
           if(g.bunted)progress=clamp(g.elapsed/.12,0,1);
         }else if(g.swung){
-          const elapsed=Math.max(0,now-prevSwing);
-          const load=model.load||0;
-          // Match the barrel's contact frame (.43) to this pitch's timing.
-          const contact=(1-SWING_POINT)*g.pitch.duration*1000;
-          const follow=elapsed-contact;
-          progress=follow<0?load+(.43-load)*elapsed/contact:
-            follow<254?.43+.39*follow/254:.82+.18*(follow-254)/370;
+          const elapsed=Math.max(0,now-prevSwing)/1000;
+          model.batAim=g.swingAim;
+          progress=swingPhase(model.load||0,elapsed,(1-SWING_POINT)*g.pitch.duration);
           if(progress<1)pose='swing';
         }else{
-          // Shift weight and lift the lead foot as the pitch comes in.
-          const u=g.phase==='pitch'?clamp((g.elapsed/g.duration-.1)/.68,0,1):0;
-          model.load=.19*u*u*(3-2*u);
+          if(g.phase==='pitch')model.load=battingLoad(g.pitch.progress);
+          else if(result)model.load=Math.max(0,(model.load||0)-dt);
+          else model.load=0;
           if(model.load){pose='swing';progress=model.load;}
         }
       }else if(p.id===g.pitcher&&(idle||g.phase==='pitch')){
@@ -486,7 +483,7 @@ function draw(now,force=false){
   }
   effects(!reduced.matches&&game?.phase==='result'&&lastMode==='homer'?game.elapsed:0);
   lights.follow(camera,game?lastMode:'lobby',look);
-  renderer.render(scene,camera);
+  broadcast(scene,camera,game?lastMode:'lobby',quality==='high');
 }
 export function frame(g,id) {
   if(!g){
@@ -513,13 +510,16 @@ export function init(positions){
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
 
+  broadcast=createBroadcast(renderer);
   park=buildStadium(scene);
   lights=createLights(scene,portrait,renderer,park);
   lights.setQuality(quality==='high');
   lights.setTime(timeOfDay);
   cardRenderer=new T.WebGLRenderer({alpha:true,antialias:true});
-  cardRenderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  cardRenderer.setPixelRatio(2);
   $('#portrait').append(cardRenderer.domElement);
+  new ResizeObserver(()=>{if(!game)updateCard()}).observe($('#portrait'));
+  loadPlayerMaps(()=>{if(!game)updateCard()});
   resize();
   window.addEventListener('resize',resize);
   function tick(now){requestAnimationFrame(tick);draw(now);}

@@ -1,6 +1,6 @@
-import * as field from './ballpark.js?v=sport4';
-import {cancelInput,installGame, paint,reset} from './match.js?v=sport4';
-import {unlockAudio,setSound,setMusic,playSound} from './audio.js?v=sport4';
+import * as field from './ballpark.js?v=sport5';
+import {cancelInput,installGame, paint,reset} from './match.js?v=sport5';
+import {unlockAudio,setSound,setMusic,playSound} from './audio.js?v=sport5';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  music:'M9 18V6l12-3v12 M9 10l12-3 M9 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M21 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
@@ -12,6 +12,8 @@ const icons={
  person:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z',
  pen:'M3 17 17 3q1-1 2 0l2 2q1 1 0 2L7 21l-5 1z M15 5l4 4',
  plus:'M12 5v14M5 12h14',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2',
+ check:'m4 13 5 5L20 6',
  group:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M17 4q6 4 0 8m2 3q3 1 3 5',
  play:'M6 3 21 12 6 21Z',bot:'M4 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18V9Q2 7 4 7 M12 3V7M8 12v3m8-3v3',
  exit:'M9 4H3v16h6m-1-8h13m-5-5 5 5-5 5',close:'M5 5l14 14M19 5 5 19',
@@ -95,7 +97,7 @@ function loadFailure(text){
 $('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中斷，請重新載入球場'));
 
 $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
-<h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間分享房號。每隊最多 9 人。每半局 3 出局換邊。</p>
+<h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間分享房號。等候開賽時，先發名單會顯示兩隊球員。金色是你的守位，點任一隊的 AI 即可換位。已由玩家選擇的守位會鎖定。每隊最多 9 人，每半局 3 出局換邊。</p>
 <h3>守備　方向鍵移動，W 跳接</h3><p>用方向鍵或手機左側搖桿移向橘圈，按住空白鍵擴大接球範圍。球從頭頂飛過時，按 W 跳起接球。按 V 切換視角，點球員名牌查看本場數據。</p>
 <h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘</h3><p>持球後可跑去踩壘，或按對應鍵、點壘包按鈕傳球。確認有人補位再傳，以免暴傳。距離太遠時，按 E 傳給沒在守壘的二壘手或游擊手中繼。</p>
 <h3>打擊　F 強振，空白鍵揮棒</h3><p>藍色菱形預告球通過本壘的位置。移動滑鼠或觸碰九宮格，讓黃圈套住菱形。下方黃條顯示揮棒時機。白色指針越靠近黃區中心，時機越準。按空白鍵、點擊畫面或按揮棒出手。按 F 立即將力道調為 100%，仍需瞄準並選好時機揮棒。可用滑桿降低力道，放大命中範圍。</p>
@@ -106,7 +108,7 @@ $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 ${pages?'<h3>連線方式</h3><p>單人賽切到背景會暫停。多人房用 PeerJS 配對，同一瀏覽器可開兩個分頁測試。跨裝置使用 WebRTC 直連，若連線逾時可改用其他網路。請只與信任的朋友分享房號。房主請保持分頁開啟，離開後房間會關閉。</p>':''}`);
 try {
   sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off';
-  music=localStorage.getItem('baseball.music')!=='off';
+  music=(localStorage.getItem('sport.music')??localStorage.getItem('baseball.music'))!=='off';
 }catch{}
 function mixer(){
   setSound(sound);setMusic(music);
@@ -116,6 +118,9 @@ function mixer(){
   $('#music').title=music?'關閉背景音樂':'開啟背景音樂';
 }
 mixer();
+window.addEventListener('storage',event=>{
+  if(event.key==='sport.music'){music=event.newValue!=='off';mixer()}
+});
 for(const type of ['pointerdown','keydown'])document.addEventListener(type,unlockAudio,true);
 $('#audio').onclick=()=>{
   sound=!sound;
@@ -126,14 +131,61 @@ $('#audio').onclick=()=>{
 };
 $('#music').onclick=()=>{
   music=!music;
-  try{localStorage.setItem('baseball.music',music?'on':'off')}catch{}
+  try{localStorage.setItem('sport.music',music?'on':'off')}catch{}
   mixer();
   say(!music?'背景音樂關閉':sound?'背景音樂開啟':'音樂已開啟，按喇叭解除靜音');
 };
 document.addEventListener('click',e=>{if(sound&&e.target.closest('button'))playSound('tap')});
+// Keep the same buttons across room broadcasts so keyboard focus survives a
+// teammate joining. Only confirmed seats are highlighted, even on slow links.
+const teamNames=['烈日橘隊','港灣藍隊'];
+const slots=[];
+for(const p of labels){
+  const row=document.createElement('div');
+  row.className='position';
+  row.innerHTML='<div class="role"><b>'+p+'</b><span>'+names[p][0]+'</span></div>';
+  for(const t of [1,0]){
+    const el=document.createElement('button');
+    el.className=t?'harbor':'solar';
+    el.dataset.slot=t+'-'+p;
+    el.innerHTML='<span class="occupant"></span><span class="status"></span><i></i>';
+    el.onclick=()=>pick(t,p);
+    if(t)row.prepend(el);else row.append(el);
+    slots.push({el,t,p});
+  }
+  $('#positions').append(row);
+}
+function renderLineup(players){
+  for(const {el,t,p} of slots){
+    const player=players.find(o=>o.team===t&&o.pos===p);
+    const mine=player?.id===id;
+    const host=player?.id===room.host;
+    const role=host?'房主':'玩家';
+    const status=mine?(host?'你・房主':'你'):role;
+    const label=teamNames[t]+' '+names[p][0]+'　'+(player?
+      (mine?'你，':'')+role+' '+player.name+'，已選取':'AI，可選擇');
+    el.disabled=!!player;
+    el.classList.toggle('mine',mine);
+    el.setAttribute('aria-pressed',String(mine));
+    el.setAttribute('aria-label',label);
+    el.title=label;
+    el.querySelector('.occupant').textContent=player?player.name:'AI';
+    el.querySelector('.status').textContent=player?status:'';
+    el.querySelector('i').innerHTML=icon(mine?'check':player?'lock':'plus');
+  }
+  $('#blueCount').textContent=players.filter(p=>p.team===1).length+' / 9';
+  $('#orangeCount').textContent=players.filter(p=>p.team===0).length+' / 9';
+  if(modal.open&&$('#roster'))renderMembers();
+}
 function renderSeats(){
   document.body.classList.toggle('orange',team===0);
   const r=room?.players||[];
+  const waiting=!!room&&!room.solo&&!room.started;
+  $('#lobby').classList.toggle('waiting',waiting);
+  $('#lineup').hidden=!waiting;
+  $('#seats').hidden=waiting;
+  $('.topline b').textContent=waiting?'我的守位':'選擇守位';
+  if(waiting)renderLineup(r);
   for(const p of labels){
     const occupant=r.find(o=>o.team===team&&o.pos===p&&o.id!==id);
     const el=$('#seat-'+p);
@@ -148,6 +200,7 @@ function renderSeats(){
   all('[data-team]').forEach(el=>{
     const active=+el.dataset.team===team;
     el.classList.toggle('on',active);el.setAttribute('aria-pressed',String(active));
+    el.disabled=!active&&r.filter(p=>p.team===+el.dataset.team).length===labels.length;
   });
   const host=room?.host===id;
   $('#setup').hidden=!!room&&!host;
@@ -160,6 +213,7 @@ function renderSeats(){
   field.choose(team,pos);
 }
 function pick(t,p){
+  if(room?.players.some(o=>o.team===t&&o.pos===p&&o.id!==id))return;
   if(room)send({type:'seat',team:t,pos:p,name:playerName()});
   else {team=t;pos=p;renderSeats();}
 }
@@ -204,7 +258,7 @@ async function enter(type,code){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport4');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport5');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -238,12 +292,17 @@ $('#copy').onclick=async()=>{
   try{await navigator.clipboard.writeText(room.code);say('已複製房間代碼 '+room.code)}
   catch{say('房間代碼 '+room.code)}
 };
-$('#members').onclick=()=>{
-  show('ROSTER','房間成員','<div id="roster"></div>');
+function renderMembers(){
+  $('#roster').replaceChildren();
   for(const p of room.players){
     const el=document.createElement('div');el.className='entry';
-    el.textContent=(p.team?'港灣':'烈日')+'　'+p.pos+'　'+p.name+(p.id===room.host?'（房主）':'');$('#roster').append(el);
+    el.textContent=teamNames[p.team]+'　'+names[p.pos][0]+'　'+p.name+(p.id===id?'（你）':'')+(p.id===room.host?'（房主）':'');
+    $('#roster').append(el);
   }
+}
+$('#members').onclick=()=>{
+  show('ROSTER','房間成員','<div id="roster"></div>');
+  renderMembers();
 };
 $('#exitRoom').onclick=()=>send({type:'leave'});
 $('#quit').onclick=()=>{
@@ -306,7 +365,7 @@ function handle(m){
 async function connect(){
   if(pages){
     try{
-      const {localGameSocket}=await import('./local-game.js?v=sport4');
+      const {localGameSocket}=await import('./local-game.js?v=sport5');
       offline=ws=localGameSocket();
       ws.onmessage=e=>handle(JSON.parse(e.data));
     }catch(e){

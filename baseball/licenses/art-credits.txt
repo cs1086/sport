@@ -12,6 +12,8 @@
 
 地面使用 1024 × 1024 的漫反射、OpenGL 法線、粗糙度貼圖。帶 -nr 後綴的 WebP 使用 RG 兩通道存放法線 XY 分量，B 通道為粗糙度，均以線性資料讀取。地面著色器在 public/venue.js，草地重複單位約 2.51 公尺，泥土約 2.07 公尺。天空使用色調映射後的全景圖轉為 3072 × 1536 WebP。public/lighting.js 另產生 512 × 256 環境圖供粗糙度反射使用。
 
+球員臉部圖集 `public/venue/portraits.webp` 與球衣布料 `public/venue/knit.webp` 由 ImageGen 生成。四張臉孔為虛構人物，依眼睛、鼻尖、嘴和下巴定位到立體頭部。高畫質模式在 `public/broadcast.js` 使用場景深度處理接觸陰影和遠景焦外模糊。
+
 球員、球衣印字、動作與球具由 public/players.js 及 public/baseball.js 建構。球場結構、觀眾、海港與電子看板由 public/stadium.js 及 public/venue.js 建構。標誌與介面為專案繪製。貓哥傳奇的截圖僅供比對，沒有打包入遊戲。球隊及制服均為虛構設計。
 
 沿用 Three.js 與 PeerJS 的 MIT 授權、Barlow Condensed 與 Noto Sans TC 的 SIL OFL 1.1 授權。網頁建置會將原授權文字複製至 licenses/。測試工具及離線轉檔工具不隨遊戲發行。

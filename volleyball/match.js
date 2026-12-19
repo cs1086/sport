@@ -1,15 +1,14 @@
-import {createArena} from './arena.js'
-import {config as c} from './config.js'
-import {controls} from './input.js'
-import {play} from './sound.js'
-import {icon,escape,$} from './ui.js'
-import * as engine from './sim.js'
+import {createArena} from './arena.js?v=5'
+import {config as c} from './config.js?v=5'
+import {controls} from './input.js?v=5'
+import {play} from './sound.js?v=5'
+import {icon,escape,$} from './ui.js?v=5'
+import * as engine from './sim.js?v=5'
 
 const soccer=c.id==='soccer'
 let arena
 const pad=n=>String(n).padStart(2,'0')
 const time=n=>pad(Math.floor(n/60))+':'+pad(n%60)
-const sounds={start:'turnover',goal:'score',point:'score',kick:'block',pass:'pass',call:'tap',save:'rebound',tackle:'steal',out:'turnover',post:'miss',extra:'start',serve:'bounce',set:'pass',spike:'block',block:'block',dive:'dash'}
 function button(id,key){
   return `<button data-control="${id}"><kbd>${key}</kbd><b></b></button>`
 }
@@ -108,7 +107,7 @@ export function startMatch({g,team,index,network,send,bindings,pause,finish}){
     const e=game.event
     if(e.id!==lastId){
       lastId=e.id
-      play(sounds[e.kind])
+      play(e.kind)
       text(event,e.text)
       hideAt=t+.88
     }

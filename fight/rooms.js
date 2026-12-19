@@ -1,6 +1,6 @@
-import { createGame, step } from './sim.js'
+import { createGame, step } from './sim.js?v=5'
 
-const characters = [0, 1, 2, 3]
+import { roster, isFighter } from './roster.js?v=5'
 const buttons = ['up', 'down', 'dash', 'punch', 'kick', 'special', 'super']
 
 function input(message) {
@@ -79,7 +79,7 @@ export function createRooms(generateCode) {
 
   function enter(ws, message) {
     let character = message.character
-    if (!characters.includes(character)) return error(ws, '請選擇角色')
+    if (!isFighter(character)) return error(ws, '請選擇角色')
     if (message.type === 'create') {
       let code = generateCode()
       for (let retry = 0; rooms.has(code) && retry < 8; retry++) code = generateCode()
@@ -93,7 +93,7 @@ export function createRooms(generateCode) {
       if (room.slots[1]) return error(ws, '房間已滿')
       // Only the creator can own slot 0 and run the peer simulation.
       const taken = room.slots[0].profile.character
-      if (character === taken) character = characters.find(id => id !== taken)
+      if (character === taken) character = roster.findIndex((_, id) => id !== taken)
       ws.room = room
       room.slots[1] = ws
     }
@@ -120,7 +120,7 @@ export function createRooms(generateCode) {
       return
     }
     if (type !== 'profile') return
-    if (!characters.includes(character) || typeof ready !== 'boolean') return error(ws, '請確認角色與準備狀態')
+    if (!isFighter(character) || typeof ready !== 'boolean') return error(ws, '請確認角色與準備狀態')
     if (character === room.slots[1 - index]?.profile.character) return error(ws, '對手已選擇這個角色')
     ws.profile = { character, ready }
     notify(room)

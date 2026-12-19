@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>貓哥野球｜貓哥體育</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./main.css?v=sport4">
+<link rel="stylesheet" href="./main.css?v=sport5">
 <script type="importmap">{"imports":{"three":"./three/three.module.min.js","three/addons/":"./addons/"}}</script>
 <meta property="og:site_name" content="貓哥體育">
 <link rel="stylesheet" href="../home-link.css">
@@ -19,13 +19,22 @@
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
 </a><img src="./icon.svg" alt=""><div>貓哥野球<small>MAO GE BASEBALL</small></div></div>
   <div id="seats" role="group" aria-label="選擇守位"></div>
+  <section id="lineup" aria-label="兩隊先發守位" hidden>
+    <header><strong>先發名單</strong><span>點選 AI 守位即可換位</span></header>
+    <div class="sides">
+      <div class="harbor"><i>H</i>港灣藍隊<span id="blueCount"></span></div>
+      <b>VS</b>
+      <div class="solar"><i>S</i>烈日橘隊<span id="orangeCount"></span></div>
+    </div>
+    <div id="positions"></div>
+  </section>
   <div id="location">
     <svg aria-hidden="true" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 12Q17-3 32 12L17 30Z"/><path d="m10 20 7-7 7 7-7 8z"/><circle cx="17" cy="20" r="1.2" fill="currentColor"/></svg>
     <div>港灣球場<small>SUNPORT PARK</small></div><i></i>
     <span data-icon="sun"></span><button id="weather" title="切換球場時段">日場　・　晴朗</button>
   </div>
   <div id="chooser">
-    <div class="topline"><b>選擇守位</b><span id="people"></span></div>
+    <div class="topline"><b>選擇守位</b><span id="people" aria-live="polite"></span></div>
     <div id="ticket">
       <div id="art">
         <div class="jersey" aria-hidden="true"></div>
@@ -98,5 +107,5 @@
 <div id="toast" role="status" hidden></div>
 <dialog id="modal"><div class="sheet"><button class="close" data-icon="close" aria-label="關閉"></button><div id="content"></div></div></dialog>
 <div id="load" role="status"><img src="./icon.svg" alt=""><strong>貓哥野球<small>MAO GE BASEBALL</small></strong><div></div><b>球場準備中</b><button id="retry" class="primary" hidden>重新載入</button></div>
-<script type="module" src="./main.js?v=sport4"></script>
+<script type="module" src="./main.js?v=sport5"></script>
 </body></html>

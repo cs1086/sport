@@ -1,7 +1,7 @@
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
-let context, output, noise, band, timer, previous
-let sound = true, music = true, barStep = 0, nextBeat = 0
+let context, output, noise, score, loading, previous
+let sound = true, music = true
 const audible = () => context && sound && !document.hidden
 const playing = () => previous && previous.phase !== 'over'
 
@@ -13,7 +13,13 @@ export function unlockAudio() {
     } catch { return }
     output = context.createGain()
     output.gain.value = sound ? 1 : 0
-    output.connect(context.destination)
+    const limiter = context.createDynamicsCompressor()
+    limiter.threshold.value = -9
+    limiter.ratio.value = 5
+    limiter.attack.value = .003
+    limiter.release.value = .13
+    output.connect(limiter)
+    limiter.connect(context.destination)
     noise = context.createBuffer(1, context.sampleRate, context.sampleRate)
     const samples = noise.getChannelData(0)
     for (let i=0; i<samples.length; i++) samples[i] = Math.random()*2-1
@@ -33,7 +39,6 @@ export function setMusic(enabled) {
 }
 export function resetAudio() {
   previous = null
-  barStep = 0
   mix()
 }
 
@@ -41,23 +46,15 @@ function mix() {
   if (!context) return
   const now = context.currentTime
   output.gain.setTargetAtTime(audible() ? 1 : 0, now, .006)
-  if (audible() && playing() && music) {
-    if (!band) {
-      band = context.createGain()
-      band.gain.value = 0
-      band.connect(output)
-      nextBeat = now + .025
-      schedule()
-      timer = setInterval(schedule, 120)
-    }
-    // Leave space for the pitcher, bat and glove during live play.
-    const quiet = previous.phase !== 'ready' && previous.phase !== 'result'
-    band.gain.setTargetAtTime(quiet ? .23 : .42, now, quiet ? .035 : .24)
-  } else if (band) {
-    clearInterval(timer)
-    band.gain.setTargetAtTime(0, now, .012)
-    band = null
+  if (playing() && music && audible() && !score && !loading) {
+    loading=import('./score.js?v=sport5').then(({matchScore})=>{
+      score=matchScore(context,output,'baseball')
+      mix()
+    }).catch(()=>{loading=null})
   }
+  score?.allow(music)
+  score?.sync(!!playing(),music && sound)
+  if (playing()) score?.accent(previous.phase==='play'?.8:.28,previous.phase==='pitch')
 }
 
 function envelope(node, bus, t, attack, duration, volume) {
@@ -91,54 +88,29 @@ function air(t, start, end, length, volume, attack=.001, bus=output) {
   source.start(t,Math.random()*(1-length),length)
 }
 
-// Original 16-bar ballpark tune. Each row is a bass root, organ voicing
-// and an optional eight-note answer. Zeroes leave the melody breathing room.
-const changes = [
-  [41,[57,60,62], [0,0,0,0,69,72,74,0]],
-  [40,[55,60,64], [72,0,67,0,0,0,0,0]],
-  [38,[53,57,60], [0,0,0,0,65,69,72,0]],
-  [36,[52,55,58], [67,0,64,0,0,0,0,0]],
-  [34,[53,57,62], [0,0,0,0,65,0,69,70]],
-  [38,[53,57,60], [69,0,72,0,0,0,0,0]],
-  [31,[53,58,62], [0,0,62,65,67,0,0,0]],
-  [36,[52,55,58], [64,0,67,0,0,0,0,0]]
-]
 const hz = midi => 440 * 2**((midi-69)/12)
-const eighth = 30/108
-
-function schedule() {
-  const now = context.currentTime
-  if (nextBeat < now) nextBeat = now+.015
-  while (nextBeat < now+.42) {
-    const n = barStep%8, bar = Math.floor(barStep/8)
-    const [bass,chord,melody] = changes[bar%8]
-    const t = nextBeat + (n%2 ? .032 : 0)
-    if (n===0 || n===4) tone(t,134,48,.23,.114,band)
-    if (n===2 || n===6) air(t,2400,1150,.17,.10,.002,band)
-    if (n%2) air(t,8400,4900,.096,.061,.003,band)
-    if (n===0 || n===3 || n===5) {
-      const pitch = hz(bass+(n===0 ? 0 : n===3 ? 7 : 12))
-      tone(t,pitch,pitch,.65,.115,band,'triangle',.012)
-    }
-    if (n===2 || n===6 || (bar>=8 && n===1)) {
-      for (const note of chord) tone(t,hz(note),hz(note),.41,.034,band,'triangle',.012)
-    }
-    if (melody[n] && (bar<8 || bar%2)) {
-      const pitch = hz(melody[n])
-      tone(t,pitch,pitch,.66,.056,band,'sine',.021)
-      tone(t,pitch*2,pitch*2,.28,.014,band,'sine',.015)
-    }
-    nextBeat += eighth
-    barStep = (barStep+1)%128
-  }
-}
 
 export function playSound(kind, delay=0) {
   if (!audible()) return
   const t = context.currentTime + delay
   // Different impact materials have distinct transients, resonances and tails.
   const pitch = .97 + .06*Math.random()
+  if (['score','hit','out','end'].includes(kind)) score?.accent(kind==='out'?.34:1,true)
   switch (kind) {
+    case 'slide':
+      air(t,2200,300,.45,.33,.027)
+      for(let i=0;i<8;i++)air(t+.02+i*.027,4700,1900,.045,.14/(1+i*.22))
+      break
+    case 'dive':
+      tone(t,143,63,.25,.28)
+      air(t,750,220,.23,.45,.017)
+      air(t+.048,4300,870,.41,.21,.056)
+      break
+    case 'wild':
+      air(t,940,173,.145,.27)
+      tone(t+.38,197,88,.095,.135)
+      air(t+.38,2500,340,.18,.22)
+      break
     case 'tap':
       tone(t,670,870,.075,.045)
       break
@@ -158,6 +130,11 @@ export function playSound(kind, delay=0) {
       tone(t,428*speed,380*speed,.14,.23*power)
       tone(t+.003,181*speed,114,.17,.29*power)
       if (kind!=='bunt') {
+        // Distant reflections off the stands arrive after the crack.
+        for (const d of [.087,.156,.243]) {
+          tone(t+d,926*speed,746*speed,.084,.075*Math.exp(-d*8))
+          air(t+d,2560,1330,.13,.25*Math.exp(-d*8))
+        }
         air(t+.052,2100,750,.22,.094*power)
         air(t+.106,1760,610,.33,.058*power)
       }
@@ -175,6 +152,15 @@ export function playSound(kind, delay=0) {
     case 'out':
     case 'score':
     case 'end': {
+      if(kind!=='out'){
+        // Crowd swells are staggered so that the initial bat strike stays distinct.
+        for(let i=0;i<7;i++){
+          const at=t+.02+i*.16
+          air(at,720+Math.random()*240,460,.93,.34,.24)
+          air(at,1700,1080,.86,.21,.27)
+          if(i%2===0)tone(at+.23,1350+Math.random()*250,1710,.42,.024,output,'sine',.11)
+        }
+      }
       const notes = kind==='out'?[60,55]:kind==='score'?[65,69,72]:[65,69,72,74,77]
       notes.forEach((note,i)=>{
         const at = t+i*.105
@@ -199,7 +185,13 @@ export function playTransition(before, state, play) {
   if (state.phase==='pitch' && !before.swung && state.swung && !state.bunted) play('swing')
   if (state.score.some((runs,i)=>runs>before.score[i])) play('score',.14)
   else if (state.outs>before.outs) play('out',.14)
+  for(const runner of state.runners||[]){
+    if(!runner.diving&&!runner.sliding)continue
+    const last=before.runners?.find(r=>r.id===runner.id)
+    if(!last?.diving&&!last?.sliding)play(runner.diving?'dive':'slide')
+  }
   if (before.phase===state.phase) return
+  if (state.ballPath?.kind==='wild') play('wild')
   if (state.phase==='pitch') play('pitch')
   if (state.phase==='throw'||state.phase==='pickoff') play('throw')
   if (state.phase==='over') play('end')

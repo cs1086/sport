@@ -10,7 +10,6 @@ const teams = [
   { main: 0xf35327, dark: 0x922e25, light: 0xffc869, letter: 'S', name:'SOLAR' },
   { main: 0x1757bc, dark: 0x103369, light: 0x62cbff, letter: 'H', name:'HARBOR' }
 ]
-const complexions = [0xd09167, 0xc07c52, 0xa7653f, 0xe2a479, 0x9a5c38, 0xe7ab84]
 const uniform = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.77 })
 const gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 })
 const hide = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52 })
@@ -173,66 +172,144 @@ function printedKit(team,id) {
   const map=new THREE.CanvasTexture(canvas)
   map.colorSpace=THREE.SRGBColorSpace
   map.anisotropy=4
-  const material=new THREE.MeshStandardMaterial({map,vertexColors:true,roughness:cap?.62:.84})
+  if(!cap)weave(map)
+  const material=textile.clone()
+  material.map=map
+  material.roughness=cap?.65:.85
   prints.set(key,material)
   return material
 }
 
-function head(p,skin,hair,id) {
-  const shade=tint(skin,.56), lip=tint(0xb56652, id%3===2?.77:1)
-  const stubble=id%3===0
-  const socket=(x,y)=>exp(-((x-.034)**2/.00049+y*y/.00028))
-  const face=loft([
-    [-.126,.011,.016,.065],[-.122,.031,.034,.055],[-.112,.046,.052,.041],
-    [-.096,.062,.073,.023],[-.078,.074,.087,.009],[-.061,.078,.097,.003],
-    [-.048,.082,.102,-.001],[-.033,.087,.107,-.004],[-.022,.09,.111,-.006],
-    [-.009,.089,.109,-.007],[.003,.088,.109,-.008],[.013,.088,.113,-.007],
-    [.023,.087,.113,-.007],[.043,.088,.11,-.009],[.068,.086,.105,-.01],
-    [.096,.078,.093,-.012],[.115,.048,.05,-.01],[.121,.002]
-  ],40,(v,a)=>{
-    const x=abs(v.x), y=v.y, w=max(0,cos(a)), eye=socket(x,y)*w
-    const cheek=exp(-((x-.051)**2/.00052+(y+.029)**2/.00036))*w
-    const brow=exp(-((x-.04)**2/.0007+(y-.017)**2/.00008))*w
-    v.z+=w*(x*x*3.15)+.005*brow+.005*cheek-.006*eye
-    if(cos(a)<-.33 && y>=-.061)return .029
-    const jaw=stubble&&y<-.073+max(0,x-.042)*.57
-    return (.99-.31*eye+.05*cheek-.17*max(0,y/.04))*(jaw?.68:1)
-  })
-  p.add(skin,face)
-  // Nose bridge, cartilage, lower lip and chin are separate forms.
-  p.add(skin,loft([
-    [-.052,.005,.006,.104],[-.048,.013,.012,.107],[-.043,.016,.015,.111],
-    [-.037,.015,.017,.111],[-.026,.011,.014,.108],[-.01,.009,.011,.102],
-    [.005,.011,.008,.099],[.022,.014,.006,.098]
-  ],14))
-  p.oval(lip,0,-.081,.096,.022,.005,.004)
-  p.oval(0x5e3027,0,-.076,.098,.025,.0024,.003)
-  for(const s of [-1,1]){
-    const a=s*.27
-    p.oval(skin,s*.013,-.044,.109,.009,.007,.01)
-    p.oval(0x65372a,s*.011,-.049,.115,.0043,.002,.004)
-    p.oval(lip,s*.011,-.073,.097,.013,.003,.003,0,a*.35,-s*.16)
-    // Ears and short, layered hair.
-    p.oval(skin,s*.087,-.019,-.012,.013,.033,.022,.17)
-    p.oval(shade,s*.097,-.018,-.006,.004,.021,.012,.15)
-    p.oval(skin,s*.097,-.021,-.001,.004,.011,.007,.18)
-    p.oval(hair,s*.077,.021,.019,.015,.049,.035,.27,0,-s*.13)
-    p.oval(hair,s*.081,-.012,.017,.008,.025,.012,.03)
-    // Recessed eyes and an angled lid, iris, wet highlight, brow and eye black.
-    p.oval(shade,s*.035,-.001,.091,.023,.009,.006,0,a,s*.12)
-    p.oval(0xffecd4,s*.035,-.002,.094,.0174,.0058,.0052,0,a,s*.11)
-    p.oval(0x39241e,s*.034,-.001,.0983,.006,.0061,.002,0,a)
-    p.oval(0x171622,s*.034,-.001,.0999,.0038,.0041,.0012,0,a)
-    p.oval(white,s*.034-.002,.0005,.1009,.0014,.0013,.0008)
-    p.cord(hair,.0016,[[s*.018,-.002,.099],[s*.032,.0037,.099],[s*.045,.0035,.095],[s*.054,.001,.089]])
-    p.cord(hair,.0041,[[s*.016,.011,.106],[s*.034,.016,.105],[s*.049,.018,.098],[s*.064,.013,.085]])
-    p.oval(0x282324,s*.045,-.024,.1014,.022,.0057,.0035,0,s*.387,s*.105)
+// Facial landmarks are measured in the 1254px contact sheet. The left
+// and right sides share a continuous surface from the brow to the chin.
+const faces = [
+  {cx:326,eye:235,span:96,nose:355,mouth:444,chin:583,tone:0xc68b6c,width:1.01},
+  {cx:950,eye:240,span:98,nose:342,mouth:433,chin:597,tone:0x925d42,width:1.04},
+  {cx:326,eye:864,span:98,nose:977,mouth:1079,chin:1233,tone:0xb87a57,width:.98},
+  {cx:958,eye:870,span:95,nose:1008,mouth:1096,chin:1230,tone:0xcf9575,width:.96}
+]
+const complexion = new THREE.MeshStandardMaterial({ color:0xc38a66, vertexColors:true, roughness:.71 })
+const textile = new THREE.MeshPhysicalMaterial({
+  vertexColors:true, roughness:.83, sheen:.28, sheenColor:0xa8afba, sheenRoughness:.79
+})
+const cloth=uniform.clone()
+let folds
+function weave(map) {
+  if(!folds)return
+  const canvas=map.image,c=canvas.getContext('2d')
+  c.save()
+  c.resetTransform()
+  c.globalCompositeOperation='multiply'
+  c.globalAlpha=.88
+  for(const x of [0,.475])c.drawImage(folds,x*canvas.width,0,canvas.width*.475,canvas.height)
+  c.restore()
+  map.needsUpdate=true
+}
+
+// The right five percent margin is reserved for unprinted kit details.
+// Keep the loading fallback fully playable even on a slow connection.
+export function loadPlayerMaps(redraw) {
+  const portraits=new Image()
+  portraits.onload=()=>{
+    const sheet=document.createElement('canvas')
+    sheet.width=1320;sheet.height=1254
+    const c=sheet.getContext('2d')
+    c.fillStyle='#fff';c.fillRect(0,0,sheet.width,sheet.height)
+    c.drawImage(portraits,0,0,1254,1254)
+    const map=new THREE.CanvasTexture(sheet)
+    map.colorSpace=THREE.SRGBColorSpace
+    map.anisotropy=4
+    complexion.color.set(0xffffff)
+    complexion.map=map
+    complexion.needsUpdate=true
+    redraw()
   }
-  p.oval(hair,0,.008,-.052,.088,.094,.061)
-  for(let i=-5;i<=5;i++){
-    const angle=i*.246
-    const z=-cos(angle)*.097-.011
-    p.oval(hair,.078*sin(angle),-.041,z,.016,.033+.007*sin(i*13),.011,-.27, -angle, .21)
+  portraits.src=new URL('./venue/portraits.webp',import.meta.url).href
+  const swatch=new Image()
+  swatch.onload=()=>{
+    folds=swatch
+    const sheet=document.createElement('canvas')
+    sheet.width=sheet.height=768
+    const c=sheet.getContext('2d')
+    c.fillStyle='#fff'
+    c.fillRect(0,0,768,768)
+    c.globalAlpha=.8
+    c.drawImage(swatch,0,0,730,768)
+    cloth.map=new THREE.CanvasTexture(sheet)
+    cloth.map.colorSpace=THREE.SRGBColorSpace
+    cloth.map.anisotropy=4
+    cloth.needsUpdate=true
+    for(const {map} of prints.values())if(map?.image.height===512)weave(map)
+    redraw()
+  }
+  swatch.src=new URL('./venue/knit.webp',import.meta.url).href
+}
+
+function head(p,profile,hair,id) {
+  const {tone:skin,width,cx,span,eye,nose,mouth,chin}=profile
+  const shade=tint(skin,.61)
+  const shape=[
+    [-.126,.008,.014,.065],[-.12,.032,.036,.052],[-.108,.054,.056,.036],
+    [-.095,.063,.074,.018],[-.078,.071,.089,.007],[-.06,.074,.096,.001],
+    [-.043,.078,.102,-.003],[-.022,.082,.105,-.005],[-.01,.082,.104,-.006],
+    [0,.082,.105,-.008],[.02,.084,.11,-.009],[.046,.085,.109,-.01],
+    [.067,.085,.107,-.012],[.098,.076,.092,-.013],[.117,.043,.05,-.012],[.121,.002,.003,-.011]
+  ]
+  const rings=[]
+  for(let j=1;j<shape.length;j++){
+    const a=shape[j-1],b=shape[j],n=Math.ceil((b[0]-a[0])/(a[0]>.023?.01:.0035))
+    for(let k=0;k<n;k++)rings.push(a.map((v,i)=>v+(b[i]-v)*k/n))
+  }
+  rings.push(shape.at(-1))
+  const uv=[]
+  const g=loft(rings,88,(v,a)=>{
+    v.x*=width
+    const x=abs(v.x),y=v.y,w=max(0,cos(a))
+    const mound=(cx,cy,rx,ry)=>exp(-(((x-cx)/rx)**2+((y-cy)/ry)**2))
+    const orbit=mound(.033,0,.022,.012), brow=mound(.035,.017,.03,.009)
+    const cheek=mound(.048,-.024,.027,.017)
+    const bridge=mound(0,-.018,.011,.031)
+    const tip=mound(0,-.036,.014,.012), nostril=mound(.014,-.042,.007,.0075)
+    const lip=mound(.006,-.072,.02,.005)+mound(.005,-.08,.017,.005)
+    v.z+=w*(x*x*3.36+.006*brow+.006*cheek-.005*orbit+.015*bridge+
+      .019*tip+.009*nostril+.004*lip+.003*mound(.032,0,.014,.005)
+      -.004*mound(.032,-.069,.011,.015)+.003*mound(0,-.105,.026,.011))
+    const u=cx+Math.sign(v.x)*min(194,x/.033*span)
+    const sy=y>0?eye-y*2900:y>-.044?eye+(nose-eye)*(-y/.044):
+      y>-.075?nose+(mouth-nose)*(-y-.044)/.031:mouth+(chin-mouth)*(-y-.075)/.051
+    const aboveHair=y>.033||cos(a)<-.15&&y>-.049
+    const back=cos(a)<-.1
+    const s=aboveHair?.067:back?.63:1.01-.16*orbit-.08*max(0,y/.03)-.18*(1-w)
+    uv.push(back?cx+157:u,back?eye+102:Math.max(eye-110,sy))
+    return s
+  })
+  const attr=g.attributes.uv
+  for(let i=0;i<attr.count;i++)attr.setXY(i,uv[i*2]/1254,1-uv[i*2+1]/1254)
+  p.add(0xffffff,g,0,0,0,0,0,0,true)
+  for(const s of [-1,1]){
+    // Helix and concha. Stagger sideburns, then taper hair into the nape.
+    p.oval(skin,s*.082,-.016,-.009,.014,.032,.021,.13)
+    p.oval(shade,s*.094,-.016,-.005,.004,.022,.013,.21)
+    p.oval(skin,s*.096,-.023,0,.003,.011,.008,.17)
+    p.cord(tint(skin,1.11),.0028,[[s*.092,.003,.003],[s*.094,.009,-.009],[s*.094,-.001,-.02],[s*.093,-.022,-.017]])
+    p.oval(hair,s*.076,.022,.023,.011,.048,.029,.24,0,-s*.12)
+    p.oval(hair,s*.078,-.012,.018,.007,.021,.01)
+    if(id%3!==1){
+      for(let j=0;j<3;j++)p.cord(0x2a2021,.0017,[[s*.026,-.021-.0025*j,.104],[s*.041,-.023-.0025*j,.1],[s*.053,-.022-.0025*j,.094],[s*(.062+j*.001),-.02-.002*j,.086]])
+    }
+  }
+  const length=id%3===1?.018:.005
+  const scalp=loft([[-.064-length,.048,.045,-.024],[-.045,.078,.081,-.021],
+    [-.022,.085,.096,-.016],[.022,.089,.108,-.012],[.05,.083,.109,-.012]],48,(v,a)=>{
+    v.y+=min(.113*max(0,cos(a)+.11),.061-v.y*.45)
+    v.z+=.002*sin(a*21)
+    return .73+.27*sin(15*a+v.y*11)
+  })
+  p.add(hair,scalp)
+  for(let i=-23;i<=23;i++){
+    const a=i*.06,x=.079*sin(a),z=-.097*cos(a)-.011
+    const end=-.06-.006*sin(i*13)+.03*abs(a)-length
+    p.cord(tint(hair,.75+.33*cos(i*5)),.0036,[[x,.005,z],[x-.002,-.025,z+.001],[.95*x-.004,end,z+.013]])
   }
 }
 
@@ -261,7 +338,11 @@ function cap(p,team,helmet) {
       p.oval(main,s*.095,-.005,.001,.019,.07,.046,-.21)
       p.oval(dark,s*.113,-.024,-.003,.004,.016,.016)
       p.oval(ink,s*.116,-.024,-.003,.002,.01,.01)
-      for(let j=0;j<3;j++)p.oval(ink,s*.103,.06,-.008-j*.018,.004,.012,.004,-.41)
+      for(let j=0;j<3;j++)p.oval(ink,s*(.106-j*.0017),.06,-.008-j*.018,.004,.012,.004,-.41)
+      p.cord(dark,.002,[[s*.039,.118,.054],[s*.044,.133,-.014],[s*.046,.117,-.078],[s*.046,.076,-.118]])
+      p.cord(main,.0036,[[s*.035,.123,.054],[s*.04,.135,-.014],[s*.042,.119,-.078],[s*.042,.076,-.118]])
+      p.oval(ink,s*.035,.126,-.062,.006,.003,.018,.45)
+      p.oval(ink,s*.035,.134,-.022,.006,.003,.012)
     }
     p.bar(white,0,.019,-.137,.032,.014,.003)
     p.bar(dark,.006,.019,-.139,.014,.01,.002)
@@ -367,9 +448,9 @@ function mitt(p) {
 function bat(p) {
   p.add(0xeac089,loft([
     [-.133,0],[-.131,.023],[-.115,.023],[-.111,.016],
-    [.116,.016],[.319,.02],[.524,.033],[.573,.036],[.744,.036],
+    [.116,.016],[.319,.02],[.524,.033],[.573,.036],[.615,.036],[.66,.036],[.69,.036],[.724,.036],[.744,.036],
     [.753,.034],[.757,.029],[.758,0]
-  ],24,(v,a)=>.95+.062*cos(15*a+sin(v.y*8))))
+  ],64,(v,a)=>.9+.09*cos(17*a+sin(v.y*16))+.056*sin(26*a+cos(v.y*27))))
   p.band(ink,-.002,.017,.223)
   p.band(0xcc5730,.114,.018,.012)
   for(let i=0;i<12;i++)p.band(0x423735,-.101+i*.017,.0176,.003)
@@ -377,7 +458,7 @@ function bat(p) {
   p.band(ink,.539,.035,.046)
   p.band(0xb16531,.582,.0365,.01)
   p.oval(0xe9ac5b,0,.534,.034,.012,.008,.002)
-  p.band(0x6e4028,.742,.0362,.006)
+  p.band(0x6e4028,.742,.0369,.006)
 }
 
 function sleeve(p,team) {
@@ -385,20 +466,32 @@ function sleeve(p,team) {
     [-.218,.076],[-.211,.081],[-.19,.081],[-.172,.084],[-.146,.08],
     [-.114,.086],[-.07,.087],[-.032,.089],[.012,.087],
     [.046,.075],[.063,.047],[.068,.021],[.069,0]
-  ],20,(v,a)=>{
+  ],28,(v,a)=>{
     const fold=sin(7*a+v.y*21)+.36*cos(14*a-v.y*41)
     v.x+=.0028*fold*sin(a);v.z+=.0028*fold*cos(a)
-    return .91+fold*.064
-  }))
+    return .94+fold*.083-.18*exp(-(((v.y+.161)/.018)**2))
+  }),0,0,0,0,0,0,true)
+  // Embroidered team shield and two rows of contrast piping.
+  for(const side of [-1,1]){
+    p.oval(team.dark,side*.087,-.091,0,.007,.05,.045)
+    p.oval(team.light,side*.09,-.091,0,.006,.044,.039)
+    p.oval(ink,side*.092,-.091,0,.005,.04,.035)
+    const x=side*.098
+    for(const y of [-.083,-.098])p.cord(white,.0037,[[x,y,.021],[x,y-.011,0],[x,y,-.021]])
+    p.oval(team.light,x,-.07,0,.002,.007,.007)
+  }
   p.band(team.dark,-.19,.085,.03)
   p.band(white,-.183,.0854,.012)
   p.band(team.light,-.204,.084,.006)
-  p.add(ink,loft([[-.356,.017],[-.337,.049],[-.302,.054],[-.256,.065],[-.207,.071]],14))
+  p.add(ink,loft([[-.356,.017],[-.337,.049],[-.302,.054],[-.256,.065],[-.207,.071]],20),0,0,0,0,0,0,true)
+  p.oval(shoe,0,-.32,0,.06,.059,.061)
+  p.band(ink,-.284,.064,.024)
+  p.band(team.dark,-.289,.0645,.005)
   p.band(shoe,-.243,.066,.007)
 }
 
 function wrist(p,team) {
-  p.add(ink,loft([[-.298,.037],[-.218,.042],[-.156,.05],[-.081,.059],[-.018,.056],[.002,.051],[.028,.031]],16))
+  p.add(ink,loft([[-.298,.037],[-.218,.042],[-.156,.05],[-.081,.059],[-.018,.056],[.002,.051],[.028,.031]],20),0,0,0,0,0,0,true)
   p.band(shoe,-.133,.055,.008)
   p.band(team.dark,-.231,.046,.061)
   p.band(team.main,-.231,.047,.049)
@@ -416,6 +509,11 @@ function fingers(p,color,team,s) {
   }
   p.oval(color,s*.015,.021,.022,.016,.033,.018,0,s*.2,s*.68)
   if(batting){
+    for(let i=0;i<4;i++){
+      const y=(1.5-i)*.021
+      p.oval(0xbcc0c4,-s*.016,y,.032,.018,.007,.008,0,-s*.3)
+      p.oval(white,-s*.017,y,.034,.015,.006,.008,0,-s*.3)
+    }
     p.oval(team.dark,s*.011,0,-.038,.029,.033,.006)
     p.bar(team.light,s*.011,.003,-.045,.03,.008,.003,0,0,.46)
     p.bar(team.main,s*.011,-.008,-.045,.03,.007,.003,0,0,.46)
@@ -428,20 +526,22 @@ function thigh(p,team,side) {
     [-.343,.072],[-.329,.077],[-.303,.076],[-.24,.087],[-.17,.096],
     [-.118,.105],[-.064,.108,.109,-.008],[-.004,.105,.112,-.007],[.041,.091],[.059,.058],[.063,0]
   ]
-  p.add(0xf6f4ec,loft(rows,18,(v,a)=>{
+  p.add(0xf6f4ec,loft(rows,28,(v,a)=>{
     const knee=exp(-((v.y+.343)**2/.0026))
-    const crease=sin(79*v.y+a*4)*knee
-    v.z+=.004*crease
+    const hip=exp(-((v.y+.079)**2/.006))
+    const crease=sin(93*v.y+2.6*cos(a*2))*knee+.69*sin(67*v.y+3.4*sin(a))*hip
+    v.z+=.004*crease*cos(a)
+    v.x+=.004*crease*sin(a)
     v.y+=.008*knee*cos(a*3)
-    return .99-.18*knee+.12*crease
-  }))
+    return .98-.15*knee+.17*crease-.16*hip-.17*max(0,-side*sin(a))
+  }),0,0,0,0,0,0,true)
   const stripe=rows.slice(2,14).map(([y,r])=>[side*r,y,0])
   p.cord(team.main,.006,stripe)
   p.cord(team.dark,.0026,stripe.map(([x,y])=>[x,y,.009]))
 }
 
 function shin(p,team) {
-  p.add(ink,loft([[-.436,.038],[-.374,.04],[-.273,.044],[-.184,.057],[-.132,.065],[-.02,.059]],16))
+  p.add(ink,loft([[-.436,.038],[-.374,.04],[-.273,.044],[-.184,.057],[-.132,.065],[-.02,.059]],20),0,0,0,0,0,0,true)
   p.band(team.main,-.171,.065,.041)
   p.band(white,-.168,.0655,.009)
   p.band(team.main,-.208,.059,.011)
@@ -451,8 +551,8 @@ function shin(p,team) {
   ],18,(v,a)=>{
     const thread=sin(55*v.y+sin(a*4))
     v.y+=.005*cos(a*3)
-    return .93+.12*thread
-  }))
+    return .91+.15*thread
+  }),0,0,0,0,0,0,true)
 }
 
 function cleat(p,team) {
@@ -529,18 +629,41 @@ function smooth(x, start, end) {
   return u*u*(3-2*u)
 }
 
+// Load on the incoming pitch, with the front foot almost planted before
+// the decision to swing. A take settles back into the stance.
+export function battingLoad(progress) {
+  return .19*smooth(progress,.04,.56)+.12*smooth(progress,.56,.89)
+}
+
+// Two Hermite arcs share their velocity at impact. Timing is in seconds.
+// A very early swing still has to travel from the current load position.
+export function swingPhase(load,elapsed,plateTime) {
+  const contact=max(plateTime,(.43-load)*.32)
+  const speed=2.58
+  if(elapsed<contact) {
+    const t=max(0,elapsed/contact)
+    return load+t*t*((.43-load)*(3-2*t)-speed*contact*(1-t))
+  }
+  const follow=elapsed-contact
+  if(follow<.24) {
+    const t=follow/.24
+    return .43+.39*t*t*(3-2*t)+speed*.24*t*(1-t)**2
+  }
+  return .82+.18*min(1,max(0,(follow-.28)/.39))
+}
+
 function makeSide(root,side,team,skin) {
   const key=team.letter
   const underfoot=contact.clone()
   root.add(underfoot)
   return {
     side,underfoot,
-    upper:attach(root,'sleeve'+key,p=>sleeve(p,team)),
-    lower:attach(root,'wrist'+key,p=>wrist(p,team)),
+    upper:attach(root,'sleeve'+key,p=>sleeve(p,team),cloth),
+    lower:attach(root,'wrist'+key,p=>wrist(p,team),cloth),
     hand:side<0 ? attach(root,'hand'+skin,p=>fingers(p,skin,null,side)) : null,
     battingGlove:attach(root,'battingGlove'+key+side,p=>fingers(p,white,team,side),hide),
-    thigh:attach(root,'thigh'+key+side,p=>thigh(p,team,side)),
-    shin:attach(root,'shin'+key,p=>shin(p,team)),
+    thigh:attach(root,'thigh'+key+side,p=>thigh(p,team,side),cloth),
+    shin:attach(root,'shin'+key,p=>shin(p,team),cloth),
     foot:attach(root,'cleat'+key,p=>cleat(p,team),hide),
     palm:new V()
   }
@@ -548,19 +671,22 @@ function makeSide(root,side,team,skin) {
 
 export function makePlayer(team,number) {
   const style=teams[team], id=abs(Number(number)||0)%100
-  const skin=complexions[(id+team*2)%complexions.length]
+  const profile=faces[(id+team*2)%faces.length],skin=profile.tone
   const hair=id%4===0?0x40291e:0x211c22
   const root=new THREE.Group()
   const hips=attach(root,'belt',waistband)
   const body=attach(root,'body'+style.letter+id,p=>jersey(p,style,skin),printedKit(style,id))
   const chestPad=attach(body,'chest',padding)
-  const face=attach(root,'face'+skin+hair+(id%3),p=>head(p,skin,hair,id))
+  const face=attach(root,'face'+skin+hair+(id%3),p=>head(p,profile,hair,id),complexion)
   const crest=printedKit(style)
   const hat=attach(face,'cap'+team,p=>cap(p,style,false),crest)
   const helmetKey='helmet'+team
   if(!prints.has(helmetKey)) {
     const material=crest.clone()
-    material.roughness=.28
+    material.roughness=.31
+    material.sheen=0
+    material.clearcoat=.88
+    material.clearcoatRoughness=.21
     prints.set(helmetKey,material)
   }
   const helmet=attach(face,helmetKey,p=>cap(p,style,true),prints.get(helmetKey))
@@ -579,7 +705,7 @@ export function makePlayer(team,number) {
   const releasePoint=new THREE.Object3D()
   root.add(releasePoint)
 
-  function update(pose='idle',time=0,progress=0,offense=false,gait=0,stride=0,buntAim) {
+  function update(pose='idle',time=0,progress=0,offense=false,gait=0,stride=0,batAim) {
     const bunting=pose==='bunt'
     const batting=pose==='batter'||pose==='swing'||bunting
     const sliding=pose==='slide', diving=pose==='dive', jumping=pose==='jump'
@@ -613,7 +739,7 @@ export function makePlayer(team,number) {
     if(bunting) {
       // Square up to the mound and slide the top hand up the taper.
       // The knees absorb low pitches while the barrel stays above the knob.
-      const [across,high]=(buntAim||[0,0]).map(v=>min(1,max(-1,v)))
+      const [across,high]=(batAim||[0,0]).map(v=>min(1,max(-1,v)))
       yaw=2.46
       hipYaw=2.27
       look=2.99
@@ -629,34 +755,44 @@ export function makePlayer(team,number) {
       l.copy(club.position).addScaledVector(barrel,-.046)
       r.copy(club.position).addScaledVector(barrel,.251)
     } else if(batting) {
-      // The lead shoulder points to the pitcher during the load. Turn the
-      // hips first and keep the handle in front of the ribcage throughout.
-      const turn=smooth(swing,.206,.52)
-      const touch=smooth(swing,.215,.43)
-      const follow=smooth(swing,.43,.84)
-      const load=sin(PI*smooth(swing,0,.38))
-      const legs=smooth(swing,.125,.46)
+      // Shift over the trailing leg, stride and open the pelvis before
+      // turning the shoulders. Lead with the hands through the hitting zone.
+      const turn=smooth(swing,.19,.52)
+      const touch=smooth(swing,.213,.441)
+      const follow=smooth(swing,.43,.8)
+      const load=sin(PI*smooth(swing,0,.37))
+      const legs=smooth(swing,.132,.435)
       const reset=smooth(swing,.82,1)
-      yaw=1.61-.18*load+.77*turn+.92*follow-1.69*reset+.018*pulse
-      hipYaw=1.74+.87*legs+.36*follow-1.23*reset
-      look=2.9-.18*touch+.24*follow-.06*reset
-      nod=.093+.18*touch-.23*follow+.05*reset
-      lean=.15-.06*follow+.06*reset
-      roll=-.054-.053*touch+.152*follow-.099*reset
-      y=.843+.006*pulse-.04*load+.041*(follow-reset)
-      z=.037+.074*load-.121*legs-.04*follow+.161*reset
-      // A compact arc around the torso keeps the back elbow clear and
-      // both hands on the same grip. Unwind with the barrel upright.
-      const across=-.234-.023*touch+.484*follow-.461*reset
+      const plane=smooth(swing,.31,.43)-smooth(swing,.43,.681)
+      const across=plane*min(1,max(-1,batAim?.[0]||0))
+      const high=plane*min(1,max(-1,batAim?.[1]||0))
+      const low=max(0,-high)
+      yaw=1.61-.203*load+.77*turn+.99*follow-1.76*reset+.012*pulse
+      hipYaw=1.74+.97*legs+.316*follow-1.286*reset
+      look=2.91-.215*touch+.41*follow-.195*reset-.16*across
+      nod=.09+.23*touch-.26*follow+.03*reset-.142*high
+      lean=.183+.018*load-.044*touch-.015*follow+.059*reset+.065*across+.103*low
+      roll=-.063-.064*load+.142*touch+.024*follow-.166*reset-.09*across-.20*low
+      y=.827+.003*pulse-.035*load+.009*touch-.012*follow+.003*reset-.11*low
+      z=.032+.073*load-.114*legs-.017*follow+.131*reset+.022*across
+      x=.119*across
+
+      // The handle and barrel share a single rigid frame. For an outside
+      // pitch reach across the plate; on a low pitch bend at the hips too.
+      const side=-.234-.023*touch+.484*follow-.461*reset
+      const extend=smooth(swing,.43,.53)-smooth(swing,.53,.704)
       const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.226*reset*(1-reset)+.044*reset
-      const sweep=smooth(swing,.215,.645)
-      const a=PI/2-.066+6.64*(sweep-.5)+.37*follow+(2*PI-7.01)*reset
-      const elevation=1.13+.018*pulse-1.226*touch+1.07*follow+.156*reset+.44*sin(PI*reset)
+        +extend*(.222-.162*low-.081*max(0,high))
+      club.position.set(cos(yaw)*side+sin(yaw)*front+.165*across,
+        y+.56-.403*touch+.418*follow-.015*reset+.28*high+.156*low,
+        z-sin(yaw)*side+cos(yaw)*front-.022*across)
+      const sweep=smooth(swing,.2,.66)
+      const a=PI/2-.104+.024*across+4.95*(sweep-.5)+1.03*follow+(2*PI-5.98)*reset
+      const level=1.13+.018*pulse-1.226*touch+1.07*follow+.156*reset+.44*sin(PI*reset)
+      const rise=-.052+.14*high-.046*low, run=.518+.135*across
+      const elevation=level+Math.atan2(rise,run)-Math.atan2(-.052,.518)
       barrel.set(sin(a)*cos(elevation),sin(elevation),cos(a)*cos(elevation))
       club.quaternion.setFromUnitVectors(up,barrel)
-      club.position.set(cos(yaw)*across+sin(yaw)*front,
-        y+.56-.393*touch+.431*follow-.038*reset,
-        z-sin(yaw)*across+cos(yaw)*front)
       l.copy(club.position).addScaledVector(barrel,-.046)
       r.copy(club.position).addScaledVector(barrel,.046)
     } else if(pitching||throwing) {
@@ -674,7 +810,7 @@ export function makePlayer(team,number) {
       l.set(.055+.231*wind-.04*drive+.034*finish,
         1.324+.123*lift-.179*drive-.136*finish,
         .349+.335*separation-.432*drive+z)
-      r.set(-.007-.104*wind-.326*separation+.12*extend+.53*finish,
+      r.set(-.007-.104*wind-.326*separation+.12*extend+.64*finish,
         1.306+.126*lift-.42*reachBack+.482*separation-.049*extend-.981*finish,
         .304-.786*separation+(pitching?1.401:1.281)*extend-.207*finish)
       glove.rotation.set(-.16,-.76-.64*separation,.64*wind-1.52*drive)
@@ -789,9 +925,20 @@ export function makePlayer(team,number) {
       pole.set(s*.62,-.81,-.73)
       if(diving)pole.set(s,.114,-.41)
       if(batting){
+        if(!bunting){
+          // The reaching shoulder blade slides around the ribs. Leaving
+          // the shoulder fixed would lock the elbow on a low away pitch.
+          const reach=smooth(origin.distanceTo(palm),.48,.71)
+          origin.addScaledVector(pole.set(-s*.042,-.007,.084).applyQuaternion(body.quaternion),reach)
+        }
         // Elbow bend planes travel with the chest. Opening them outward
         // prevents an elbow flipping inside the jersey as the bat passes.
-        pole.set(s*.84,s>0?-.79:-.64,s>0?1.25:.43).applyQuaternion(body.quaternion)
+        const finish=smooth(swing,.40,.56)-smooth(swing,.78,.974)
+        const lead=smooth(swing,.06,.29)-smooth(swing,.379,.49)
+        const cock=bunting?0:1-smooth(swing,.18,.362)+smooth(swing,.86,1)
+        if(s>0)pole.set(.84-.31*finish,-.79+1.07*lead-.5*finish,1.25)
+        else pole.set(-.84+.64*finish,-.64+1.23*finish+.58*cock,.43+.42*finish)
+        pole.applyQuaternion(body.quaternion)
       }
       if((pitching||throwing)&&s<0)pole.set(-.95,-.67+wind*.74,-.33)
       limb(upper,lower,origin,palm,pole,.326)
@@ -808,11 +955,21 @@ export function makePlayer(team,number) {
         foot.position.set(s>0?.074:-.102,.083,-s*.333)
         footYaw=s>0?2.79:2.04
       } else if(batting) {
-        const step=smooth(swing,.093,.406)-smooth(swing,.82,1)
-        foot.position.set(s>0?.032:-.055,.083,-s*.358-(s>0?.093*step:0))
-        footYaw+=1.592+(s>0?.246+.28*step:.89*(smooth(swing,.18,.66)-smooth(swing,.82,1)))
-        if(s>0)foot.position.y+=.102*sin(PI*smooth(swing,0,.367))
-        else toe=.53*(smooth(swing,.25,.71)-smooth(swing,.82,1))
+        const reset=smooth(swing,.82,1)
+        const step=smooth(swing,.082,.316)-reset
+        const pivot=smooth(swing,.203,.62)-reset
+        if(s>0) {
+          // Plant the lead foot before contact and lift it again to reset.
+          foot.position.set(.032,.083+.133*sin(PI*smooth(swing,0,.317))+.047*sin(PI*reset),-.358-.105*step)
+          footYaw=2.018+.49*step
+        } else {
+          // The rear heel turns about the planted ball of the foot.
+          toe=.58*pivot
+          footYaw=1.412+1.024*pivot
+          const reach=.127*cos(toe)
+          foot.position.set(-.055+.127*sin(1.412)-reach*sin(footYaw),.083,
+            .358+.127*cos(1.412)-reach*cos(footYaw))
+        }
       } else if(diving) {
         foot.position.set(s*(.126+.058*dive),.084+(.063+s*.032)*dive,z-.819*sin(lean))
         toe=1.21*dive

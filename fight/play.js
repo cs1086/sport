@@ -1,10 +1,11 @@
-import { createGame, step, MAX_HP, MAX_METER } from './sim.js'
-import { createArena } from './arena.js'
-import { play, unlock, setSound } from './sound.js'
+import { roster, isFighter } from './roster.js?v=5'
+import { createGame, step, MAX_HP, MAX_METER } from './sim.js?v=5'
+import { createArena } from './arena.js?v=5'
+import { play, unlock, setSound, setMatchMusic } from './sound.js?v=5'
 
-const names=['炎岱','霓羽','岳鋼','最後希望']
-const finishers=['焚天烈拳','霓光裂空','金剛震地','宇宙終結式']
-const elements=['#ff7437','#46ffdc','#ffcf2d','#6df3ff']
+const names=roster.map(f=>f.name)
+const finishers=roster.map(f=>f.skill)
+const elements=roster.map(f=>f.palette[1])
 const layouts=[
   {KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',KeyF:'punch',KeyG:'kick',KeyH:'special',KeyR:'super',ShiftLeft:'dash'},
   {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyJ:'punch',KeyK:'kick',KeyL:'special',KeyI:'super',ShiftRight:'dash'}
@@ -50,11 +51,24 @@ function controller(index) {
       `<button type="button" data-action="${type}">${['拳','踢','必殺','超必殺','衝刺'][i]}</button>`).join('')}</div>
     </div>`
 }
-function controls(index,tag='P'+(index+1)) {
-  const keys=index?['← →','↑','↓','J','K','L','I','右 Shift']:['A D','W','S','F','G','H','R','左 Shift']
-  return `<div class="command-row"><strong>${tag}</strong>${keys.map((key,i)=>
-    `<span><kbd>${key}</kbd>${['移動','跳躍','蹲下','拳','踢','必殺','超必殺','衝刺'][i]}</span>`).join('')}</div>`
+const commands=[
+  ['left right','A D','← →','移動'],['up','W','↑','跳'],['down','S','↓','蹲'],
+  ['dash','左 Shift','右 Shift','衝刺'],['punch','F','J','拳'],['kick','G','K','踢'],
+  ['special','H','L','必殺'],['super','R','I','超必殺']
+]
+function controls(index,tag='P'+(index+1),player=null) {
+  const live=player!==null
+  return `<div class="command-row side${player??index}" ${live?'data-guide="'+player+'"':''}>
+    <strong>${tag}</strong>${commands.map(([key,left,right,name])=>
+      `<span data-bind="${key}"><kbd>${index?right:left}</kbd>${name}</span>`).join('')}
+    ${live?'<span class="guard"><kbd></kbd>防禦</span>':''}</div>`
 }
+function legend(versus,local) {
+  return `<div class="command-guide" aria-label="對戰按鍵">
+    ${versus?controls(0,'P1',0)+controls(1,'P2',1):controls(0,local===null?'P1':'YOU',local??0)}
+  </div>`
+}
+
 function layout(ids,versus,local) {
   const remote=local!==null
   const tags=['P1',versus||remote?'P2':'CPU']
@@ -78,6 +92,7 @@ function layout(ids,versus,local) {
     <button id="cinema" title="隱藏介面（V）" aria-label="隱藏介面">${cameraIcon}</button>
     <button id="pause" aria-label="${menu}" title="${menu}（Esc）">${remote?menuIcon:pauseIcon}</button>
   </div>
+  ${legend(versus,local)}
   <div class="fight-input">${controller(local??0)}${versus?controller(1):''}</div>
   <dialog class="hold" aria-labelledby="pause-title">
     <span>${remote?'ONLINE · P'+(local+1):'TIME OUT'}</span><h2 id="pause-title">${remote?'連線對戰進行中':'暫停對戰'}</h2>
@@ -94,12 +109,24 @@ function inputFor(root,versus,signal,togglePause,toggleHud,local,onChange) {
   const held=new Map()
   const taps=[new Set(),new Set()]
   const pads=[...root.querySelectorAll('.fight-pad')]
+  const guides=[...root.querySelectorAll('[data-guide]')]
+  function keyset(index){
+    const guide=guides[0]
+    if(guide.dataset.keys===String(index))return
+    guide.dataset.keys=index
+    guide.querySelectorAll('[data-bind] kbd').forEach((key,i)=>key.textContent=commands[i][index+1])
+  }
   function sync(){
     for(const pad of pads){
       const i=Number(pad.dataset.pad)
       for(const b of pad.querySelectorAll('button')) {
         const key=b.dataset.dir || b.dataset.action
         b.classList.toggle('pressed',[...held.values()].some(q=>q.i===i&&q.key===key))
+      }
+    }
+    for(const guide of guides){
+      for(const b of guide.querySelectorAll('[data-bind]')){
+        b.classList.toggle('pressed',[...held.values()].some(q=>q.i===+guide.dataset.guide&&b.dataset.bind.split(' ').includes(q.key)))
       }
     }
     if(local!==null)onChange(read(local))
@@ -145,6 +172,7 @@ function inputFor(root,versus,signal,togglePause,toggleHud,local,onChange) {
     if(!key)return
     e.preventDefault()
     unlock()
+    if(local!==null)keyset(second?1:0)
     set(e.code,local??(versus&&second?1:0),key)
   },listens)
   window.addEventListener('keyup',e=>{if(held.has(e.code))set(e.code)},listens)
@@ -169,7 +197,11 @@ function display(root,ids) {
     const life=$(side+' .health')
     const meter=$(side+' .tank')
     const pad=$('.pad'+i)
+    const guide=$('[data-guide="'+i+'"]')
     return {
+      guide,guard:guide?.querySelector('.guard kbd'),
+      guideSuper:guide?.querySelector('[data-bind=super]'),guideDash:guide?.querySelector('[data-bind=dash]'),
+      backward:pad?.querySelector('[data-dir=left]'),forward:pad?.querySelector('[data-dir=right]'),
       life,damage:life.querySelector('i'),fill:life.querySelector('b'),
       hp:$(side+' .hp'),rounds:[...root.querySelectorAll(side+' .rounds i')],
       meter,gauge:meter.querySelector('i'),value:$('.power-bar'+side+' span'),
@@ -240,8 +272,32 @@ function display(root,ids) {
         view.gauge.style.transform='scaleX('+p.meter/MAX_METER+')'
         view.value.textContent=full?'MAX':Math.floor(p.meter)+'%'
         if(view.superKey)view.superKey.disabled=!full
+        view.guideSuper?.classList.toggle('charged',full)
+        view.guideSuper?.classList.toggle('locked',!full)
       }
-      if(view.dash)view.dash.disabled=p.dashCD>0
+      if(view.dash){
+        view.dash.disabled=p.dashCD>0
+        view.guideDash.classList.toggle('locked',p.dashCD>0)
+        // Guard reverses when the players cross. Mark the same input on
+        // the virtual pad and on whichever keyboard the local player uses.
+        const left=p.facing>0
+        const arrows=view.guide.dataset.keys==='1'||(!view.guide.dataset.keys&&i===1&&root.dataset.mode==='versus')
+        const guardKey=arrows?(left?'←':'→'):(left?'A':'D')
+        if(view.guard.textContent!==guardKey)view.guard.textContent=guardKey
+        view.backward.classList.toggle('guard-key',left)
+        view.forward.classList.toggle('guard-key',!left)
+        const next=p.connected&&g.phase==='play'?
+          (p.action==='punch'?'kick':p.action==='kick'?'special':p.action==='special'&&full?'super':''):''
+        if(view.next!==next){
+          view.next=next
+          view.guide.querySelector('.follow')?.classList.remove('follow')
+          view.pad.querySelector('.follow')?.classList.remove('follow')
+          if(next){
+            view.guide.querySelector('[data-bind="'+next+'"]').classList.add('follow')
+            view.pad.querySelector('[data-action="'+next+'"]').classList.add('follow')
+          }
+        }
+      }
       view.rounds.forEach((pip,j)=>pip.classList.toggle('won',g.score[i]>j))
       view.combo.hidden=p.combo<2||g.phase!=='play'
       const key=p.combo+'-'+p.chainDamage
@@ -255,15 +311,12 @@ function display(root,ids) {
   }
 }
 
+const cues=new Set(['swing','block','jump','launch','clash','dash','ko','win','start','super'])
 function soundEvent(e,ids){
   if(e.kind==='hit'){
-    play(e.move==='punch'?'rebound':'block')
-    if(ids[e.player]===3)play('miss')
-    if(e.move==='super')play('score')
-  }else {
-    const sfx={swing:'shot',block:'steal',jump:'pass',launch:'shot',clash:'miss',dash:'pass',ko:'confirm',win:'win',start:'start',super:'score'}
-    if(sfx[e.kind])play(sfx[e.kind])
-  }
+    if(['punch','kick','special','super'].includes(e.move))play(e.move==='super'?'superHit':e.move)
+    if(ids[e.player]===3)play('hope')
+  }else if(cues.has(e.kind))play(e.kind)
 }
 
 // Only numeric roster indices can enter the portrait URLs and HUD template.
@@ -276,7 +329,7 @@ function validSnapshot(g){
     Number.isFinite(g.time)&&Number.isFinite(g.hitstop)&&
     (g.phase==='over'?[0,1]:[-1,0,1]).includes(g.winner)&&
     pair(g.score)&&g.score.every(n=>Number.isInteger(n)&&n>=0&&n<=2)&&
-    pair(g.players)&&g.players.every(p=>position(p)&&[0,1,2,3].includes(p.id)&&
+    pair(g.players)&&g.players.every(p=>position(p)&&isFighter(p.id)&&
       typeof p.action==='string'&&Number.isFinite(p.anim)&&Number.isFinite(p.hp)&&Number.isFinite(p.meter))&&
     Array.isArray(g.projectiles)&&g.projectiles.length<=32&&g.projectiles.every(b=>position(b)&&[0,1].includes(b.owner))&&
     Array.isArray(g.events)&&g.events.length<=12&&g.events.every(e=>Number.isInteger(e?.id)&&
@@ -343,6 +396,7 @@ export function startFight(root,{p1,p2,mode,difficulty,online,onExit,onFinish}) 
     if(stopped)return
     const opening=!dialog.open
     paused=opening&&!remote
+    if(!remote)setMatchMusic('fight',!paused)
     input.clear()
     root.dataset.paused=String(paused)
     if(opening){
@@ -378,9 +432,11 @@ export function startFight(root,{p1,p2,mode,difficulty,online,onExit,onFinish}) 
   listen(document,'visibilitychange',()=>{if(document.hidden)blur()})
   try{setSound((localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off')}catch{}
   unlock()
+  setMatchMusic('fight',true)
   function dispose() {
     if(stopped)return
     stopped=true
+    setMatchMusic('fight',false)
     cancelAnimationFrame(frame)
     controller.abort()
     if(dialog.open)dialog.close()

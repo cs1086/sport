@@ -15,14 +15,14 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #cancelStart{padding:10px;border:1px solid #8593bb;border-radius:6px;background:#161e38}
 #select{
   --edge:max(3.6vw,env(safe-area-inset-left),env(safe-area-inset-right));
-  --thumb:clamp(56px,min(8.15vw,13.7dvh),155px);
+  --thumb:min(4.55vw,8dvh,104px);
   display:flex;flex-direction:column;height:100dvh;min-height:350px;
   padding:env(safe-area-inset-top) var(--edge) max(3.8dvh,env(safe-area-inset-bottom));
   background:radial-gradient(#8699e022 1px,transparent 1.3px) 0 0 / 6px 6px,
     linear-gradient(109deg,#11182e 0 26%,#ffffff06 26% 26.5%,transparent 26.5% 27%,#ffffff05 27% 31%,transparent 31% 100%),#0b0e1b;
   font-weight:900;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent
 }
-#select header,#picks{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#select header,#picks{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center}
 #select header{height:clamp(72px,11dvh,114px);flex:none}
 .mark,#select nav,#select [role=group],#choosing,#switch,.primary,.tag,.square,.result{display:flex;align-items:center}
 .mark{gap:12px;justify-self:start}
@@ -32,7 +32,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #select nav{justify-self:end;gap:10px}
 .square{border:1px solid #ffffff55;background:#0b1124bf;width:44px;height:44px;border-radius:7px;justify-content:center}
 #level [role=group],#mode{width:fit-content;gap:4px;background:#080910;border:1px solid #404459;border-radius:9px;padding:4px}
-#select [role=group]:not(#choices) button{padding:.53em min(1.25vw,1.3em);font-size:clamp(14px,1.2vw,24px);color:#d1d7e5;border-radius:5px}
+#select [role=group]:not(#choices) button{padding:.53em min(1.07vw,1.3em);font-size:clamp(14px,1.2vw,24px);color:#d1d7e5;border-radius:5px}
 #select [role=group]:not(#choices) button[aria-pressed=true]{background:var(--gold);color:var(--ink)}
 #select main{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:3dvh;min-height:0;flex:1}
 #portraits{position:relative;isolation:isolate;border-block:3px solid #e7ecff;overflow:hidden;background:#e7ecff;box-shadow:0 7px 0 #0006}
@@ -59,14 +59,19 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #choosing{justify-content:space-between}
 #switch{gap:6px;color:#ecedfb;font-size:.86em}
 #switch svg{width:1em;height:1em}
-#choices{gap:calc(var(--thumb)*.12)}
+#directions{font:700 .78em/1.4 system-ui;color:#b4c4dd}
+#choosing span:after{content:attr(data-count);margin-left:.55em;padding:.02em .42em .12em;background:#ffce21;color:#13172b;border-radius:3px;font:italic 900 1em/1 Barlow}
+#select #choices{display:grid;grid-template-columns:repeat(10,var(--thumb));gap:clamp(5px,.68vw,14px);justify-content:center}
+#choices button:focus-visible{outline-color:white}
+#choices button:has(span:not(:empty)):not([aria-pressed=true]){border-color:#7bdfff}
+#choices button:not([aria-pressed=true]) span:not(:empty){background:#72d6ff;color:#071238}
 #choices button{position:relative;width:var(--thumb);height:var(--thumb);border:2px solid #6f7390;overflow:hidden;transform:skewX(-6deg);border-radius:6px}
 #choices img{width:110%;height:110%;object-fit:cover;transform:skewX(6deg) scale(1.26);transform-origin:50% 20%;margin-left:-5%;filter:saturate(.77)}
 #choices [aria-pressed=true]{outline:3px solid var(--gold);outline-offset:1px;border-color:var(--ink)}
 #choices [aria-pressed=true] img{filter:none}
-#choices span:not(:empty){position:absolute;bottom:0;left:0;min-width:40%;background:var(--ink);padding:0 .36em .12em;font:italic 900 clamp(15px,1.55vw,32px)/1.14 Barlow,Impact,sans-serif}
+#choices span:not(:empty){position:absolute;bottom:0;left:0;min-width:40%;background:var(--ink);padding:0 .36em .12em;font:italic 900 clamp(11px,calc(var(--thumb)*.28),26px)/1.14 Barlow,Impact,sans-serif}
 #choices [aria-pressed=true] span{background:var(--gold);color:var(--ink)}
-.primary{justify-self:end;justify-content:center;gap:.8em;color:var(--ink);font-size:clamp(20px,min(2.1vw,3.85dvh),44px);background:linear-gradient(115deg,#ffe854,#ffc51b 69%);width:min(22vw,13em);height:2.62em;transform:skewX(-8deg);border-radius:8px;box-shadow:0 5px #c96f08,0 10px #080812}
+.primary{justify-self:end;justify-content:center;gap:.8em;color:var(--ink);font-size:clamp(20px,min(2.1vw,3.85dvh),44px);background:linear-gradient(115deg,#ffe854,#ffc51b 69%);width:min(86%,13em);height:2.62em;transform:skewX(-8deg);border-radius:8px;box-shadow:0 5px #c96f08,0 10px #080812}
 .primary svg{width:1.1em;height:1.1em}
 .primary:active{translate:0 4px}
 #select button:disabled{cursor:default}
@@ -111,7 +116,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   .square:hover,#switch:hover,#select [role=group]:not(#choices) button:not([aria-pressed=true]):hover{color:var(--gold)}
 }
 @media(max-width:750px) and (orientation:portrait), (max-aspect-ratio:4/5){
-  #select{--edge:3.6vw;--thumb:min(20.3vw,11.8dvh);min-height:520px;padding-bottom:max(2.6dvh,env(safe-area-inset-bottom))}
+  #select{--edge:3.6vw;--thumb:min(13.7vw,6.35dvh,90px);min-height:520px;padding-bottom:max(2.6dvh,env(safe-area-inset-bottom))}
   #select header{height:auto;padding:1.5dvh 0;grid-template-columns:1fr auto;gap:1.4dvh}
   #select nav{gap:6px}
   #select .square,#select .sport-home{width:clamp(36px,10vw,44px);height:clamp(36px,10vw,44px)}
@@ -122,7 +127,9 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   #select main{gap:1.9dvh}
   #picks{grid-template-columns:1fr 1fr;gap:1.7dvh 3vw}
   .characters{grid-column:1/-1;grid-row:1}
-  #choices{justify-content:space-around;gap:0}
+  #select #choices{grid-template-columns:repeat(6,var(--thumb));gap:clamp(5px,1.5vw,12px)}
+  #directions{display:none}
+  #choosing span:after{font-size:1.1em}
   #level [role=group]{width:100%;padding:2px;gap:1px}
   #picks h2{font-size:clamp(14px,3.6vw,20px);margin-bottom:.65em}
   #picks #level h2,#friends h2{font-size:12px;margin-bottom:4px;color:#cbd3e6}
@@ -150,7 +157,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   #portraits .vacant .skill{font-size:.93em}
 }
 @media(max-height:570px) and (orientation:landscape),(min-aspect-ratio:1/1) and (max-width:800px){
-  #select{--edge:max(2.5vw,env(safe-area-inset-left),env(safe-area-inset-right));--thumb:min(8vw,14.8dvh);min-height:285px;padding-bottom:max(2.5dvh,env(safe-area-inset-bottom))}
+  #select{--edge:max(2.5vw,env(safe-area-inset-left),env(safe-area-inset-right));--thumb:min(4.65vw,9.35dvh);min-height:285px;padding-bottom:max(2.5dvh,env(safe-area-inset-bottom))}
   #select header{height:clamp(46px,14dvh,65px)}
   #select main{gap:2dvh}
   .mark{gap:4px}
@@ -158,8 +165,10 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   #select nav{gap:5px}
   #select .square,#select .sport-home{width:35px;height:35px}
   #select [role=group]:not(#choices) button{padding:.45em 1vw;font-size:13px}
-  #picks h2{font-size:13px;margin-bottom:5px}
-  .primary{width:24vw;font-size:18px}
+  #picks h2{font-size:13px;margin-bottom:7px}
+  #select #choices{gap:5px}
+  #directions{display:none}
+  .primary{width:86%;font-size:18px}
   #portraits img{object-position:50% 12%}
   .intro{display:none}
   .bio{font-size:12px;gap:.15em}
@@ -174,4 +183,29 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
   .mark div{display:none}
   #online .roomTools{font-size:11px}
   #select .primary{font-size:16px}
+}
+
+@media(max-width:1024px){
+  #directions{display:none}
+  #choices button{border-width:1px;border-radius:4px}
+  #choices [aria-pressed=true]{outline-width:2px}
+}
+@media(max-width:750px) and (orientation:portrait) and (max-height:750px){
+  .intro{display:none}
+  #portraits img{height:100%}
+  #portraits button:after{background:linear-gradient(0deg,#030514c9,transparent 44%)}
+  .bio{gap:2px}
+  #select .tag{font-size:16px}
+  .skill{font-size:min(2.86vw,12px)}
+}
+@media(max-width:750px) and (orientation:portrait) and (max-height:620px){
+  #select{--thumb:min(13vw,6dvh);min-height:540px}
+  #select header{gap:5px;padding:7px 0}
+}
+@media(max-width:660px) and (orientation:landscape){
+  #select{--thumb:min(4.3vw,9dvh)}
+  #roomStatus,#switch svg{display:none}
+  #picks h2{font-size:12px}
+  #friends p{font-size:11px}
+  #select [role=group]:not(#choices) button{font-size:11px}
 }

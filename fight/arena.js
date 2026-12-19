@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { createFighters } from './fighters.js'
-import { createEffects } from './fx.js'
+import { createFighters } from './fighters.js?v=5'
+import { createEffects } from './fx.js?v=5'
 
 const clamp = (n,min,max) => Math.max(min,Math.min(max,n))
 const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches

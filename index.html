@@ -11,13 +11,21 @@
   <meta name="description" content="選擇棒球、籃球、足球、排球或格鬥，單人開打或和朋友一起玩。">
   <link rel="icon" href="./art/cat.svg">
   <link rel="stylesheet" href="./fonts/tc.css">
-  <link rel="stylesheet" href="./lobby.css?v=2">
-  <script type="module" src="./lobby.js?v=2"></script>
+  <link rel="stylesheet" href="./lobby.css?v=5">
+  <script type="module" src="./lobby.js?v=5"></script>
 </head>
 <body>
   <header>
     <div class="logo"><img src="./art/cat.svg" alt=""><div>貓哥體育<span lang="en">MAO GE SPORTS</span></div></div>
     <div class="tools">
+      <button id="music" type="button" title="關閉比賽配樂" aria-label="關閉比賽配樂" aria-pressed="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M8 17V5l12-3v12 M8 9l12-3"/>
+          <ellipse cx="5" cy="18" rx="3.1" ry="2.7" fill="currentColor"/>
+          <ellipse cx="17" cy="15" rx="3.1" ry="2.7" fill="currentColor"/>
+          <path class="muted" d="M3 2l18 20" stroke-width="2.6"/>
+        </svg>
+      </button>
       <button id="sound" type="button" title="關閉音效" aria-label="關閉音效">
         <svg aria-hidden="true" viewBox="0 0 24 24">
           <path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/>
@@ -53,9 +61,9 @@
     <span class="title"><strong>排球</strong><span lang="en">VOLLEYBALL</span></span>
     <span class="go"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h25M17 5l11 11-11 11"/></svg></span>
   </a>
-<a class="sport" href="./fight/" aria-label="格鬥">
+<a class="sport" href="./fight/" aria-label="貓哥格鬥">
     <img class="cover" src="./fight/0.webp" alt="" fetchpriority="high">
-    <span class="title"><strong>格鬥</strong><span lang="en">FIGHT</span></span>
+    <span class="title"><strong>貓哥格鬥</strong><span lang="en">FIGHT</span></span>
     <span class="go"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h25M17 5l11 11-11 11"/></svg></span>
   </a>
     </nav>
@@ -68,11 +76,12 @@
   <dialog aria-labelledby="help-title">
     <form method="dialog"><button type="submit" aria-label="關閉"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></form>
     <h2 id="help-title">遊戲說明</h2>
+    <p>右上角的音符控制比賽配樂。只想聽場上的聲音時，關掉音符即可。喇叭可以關閉所有聲音。</p>
     <h3>棒球</h3><p>空白鍵投球或揮棒，F 強振，按住 C 配合方向鍵短打。跑壘按 R 滑壘、G 撲壘。守備用方向鍵移動，W 跳接。持球按 D 傳一壘、W 二壘、A 三壘、S 本壘，E 中繼。投球前可用相同壘包鍵牽制跑者。</p>
 <h3>籃球</h3><p>方向鍵移動，A 突破、S 傳球、按住 D 投籃、輕點做假動作，籃下按 F 灌籃。防守時按住 W 張手、S 抄球、D 蓋火鍋。</p>
 <h3>足球</h3><p>方向鍵帶球，A 衝刺、S 傳球或要球。按住 D 蓄力，放開射門。防守時按 D 搶斷。</p>
 <h3>排球</h3><p>方向鍵跑位，S 接球或舉球，A 魚躍救球。按 D 發球、扣球或攔網。</p>
-<h3>格鬥</h3><p>挑戰電腦、同機雙人或連線對戰。連線時各自選角，雙方準備後開打。WASD 移動，F 拳、G 踢、H 必殺技，集滿能量後按 R 施放超必殺。</p>
+<h3>貓哥格鬥</h3><p>30 位角色可挑戰電腦、同機雙人或連線對戰。連線時各自選角，雙方準備後開打。WASD 移動，F 拳、G 踢、H 必殺技，集滿能量後按 R 施放超必殺。</p>
     <h3>和朋友一起玩</h3>
     <p>各款遊戲都能建立房間，分享五碼房號邀請好友。球類由房主開賽。格鬥選「連線對戰」，各自選角、按「準備對戰」就會開打，也可以選「同機雙人」。</p>
     <p>手機可以直接觸控操作。想換項目時，先退出比賽，再按大廳左上角的返回箭頭。</p>

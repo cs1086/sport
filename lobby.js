@@ -1,11 +1,18 @@
 const cards = [...document.querySelectorAll('.sport')]
 const sound = document.querySelector('#sound')
 const help = document.querySelector('dialog')
+const music = document.querySelector('#music')
 let audio
 
 function refreshSound() {
   let enabled = true
   try { enabled = (localStorage.getItem('sport.sound') ?? localStorage.getItem('rr.sound')) !== 'off' } catch {}
+  let withMusic = true
+  try {withMusic=(localStorage.getItem('sport.music')??localStorage.getItem('baseball.music'))!=='off'}catch{}
+  music.classList.toggle('off',!withMusic)
+  music.title=withMusic?'關閉比賽配樂':'開啟比賽配樂'
+  music.setAttribute('aria-label',music.title)
+  music.setAttribute('aria-pressed',String(withMusic))
   sound.classList.toggle('off', !enabled)
   sound.title = enabled ? '關閉音效' : '開啟音效'
   sound.setAttribute('aria-label', sound.title)
@@ -27,6 +34,12 @@ function tick() {
 refreshSound()
 window.addEventListener('pageshow', refreshSound)
 window.addEventListener('storage', refreshSound)
+music.addEventListener('click',()=>{
+  const on=music.classList.contains('off')
+  try {localStorage.setItem('sport.music',on?'on':'off')}catch{}
+  refreshSound()
+  tick()
+})
 sound.addEventListener('click', () => {
   const enabled = sound.classList.toggle('off') === false
   try { localStorage.setItem('sport.sound', enabled ? 'on' : 'off') } catch {}

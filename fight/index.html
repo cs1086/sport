@@ -4,24 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#090b15">
-  <title>霓虹拳陣｜貓哥體育</title>
+  <title>貓哥格鬥｜貓哥體育</title>
   <link rel="icon" href="../art/cat.svg">
   <link rel="stylesheet" href="../fonts/tc.css">
-  <link rel="stylesheet" href="./menu.css?v=4">
-  <link rel="stylesheet" href="./play.css?v=4">
+  <link rel="stylesheet" href="./menu.css?v=5">
+  <link rel="stylesheet" href="./play.css?v=5">
   <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
   <link rel="preload" href="./0.webp" as="image">
   <link rel="preload" href="./1.webp" as="image">
-  <link rel="modulepreload" href="./play.js?v=4">
+  <link rel="modulepreload" href="./play.js?v=5">
   <link rel="modulepreload" href="../vendor/three.module.js">
   <script defer src="../vendor/peerjs.min.js"></script>
-  <script type="module" src="./menu.js?v=4"></script>
+  <script type="module" src="./menu.js?v=5"></script>
 <meta property="og:site_name" content="貓哥體育">
 <link rel="stylesheet" href="../home-link.css">
 </head>
 <body>
 <div id="boot" role="status">
-  <strong>霓虹拳陣</strong><span>準備選角中…</span>
+  <strong>貓哥格鬥</strong><span>準備選角中…</span>
   <button id="cancelStart" hidden>離開房間</button>
   <a href="../">返回貓哥體育</a>
 </div>
@@ -29,7 +29,7 @@
   <header>
     <div class="mark"><a class="sport-home" href="../" aria-label="返回運動大廳" title="返回貓哥體育">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
-</a><div>霓虹<span>拳陣</span><small>NEON CLASH</small></div></div>
+</a><div>貓哥<span>格鬥</span><small>MAO GE FIGHT</small></div></div>
     <div id="mode" role="group" aria-label="對戰模式">
       <button data-mode="cpu" aria-pressed="true">挑戰電腦</button>
       <button data-mode="versus" aria-pressed="false">同機雙人</button>
@@ -69,7 +69,7 @@
         <div id="connecting" role="status" hidden></div>
       </div>
       <div class="characters">
-        <h2 id="choosing" aria-live="polite"><span></span><button id="switch"></button><small id="roomStatus" hidden></small></h2>
+        <h2 id="choosing" aria-live="polite"><span></span><small id="directions">← → 選角　↑ ↓ 換邊</small><button id="switch"></button><small id="roomStatus" hidden></small></h2>
         <div id="choices" role="group" aria-label="角色選單"></div>
       </div>
       <button id="battle" class="primary">開始對戰</button>
@@ -79,7 +79,7 @@
     </div>
   </main>
 </section>
-<section id="fight" aria-label="霓虹拳陣" hidden></section>
+<section id="fight" aria-label="貓哥格鬥" hidden></section>
 <dialog id="sheet" aria-labelledby="dialog-title"></dialog>
 <div id="toast" hidden role="status"></div>
 </body>

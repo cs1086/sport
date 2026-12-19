@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { crest, hardwood, lettering, paint } from './timber.js?v=sport3'
-import { buildStands, ledArtwork } from './stands.js?v=sport3'
+import { crest, hardwood, lettering, paint } from './timber.js?v=sport5'
+import { buildStands, ledArtwork } from './stands.js?v=sport5'
 
 const tau = Math.PI * 2
 const ink = '#091326'

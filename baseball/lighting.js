@@ -3,8 +3,8 @@ import * as T from 'three';
 // All hues are specified in display sRGB. Shader math and light mixing stay linear.
 const times={
   day:{
-    key:[0xffebca,3.18, -54,64,39],hemi:[0xfffdfd,0x97836b,1.05],edge:[0xb6d6ff,.86,1,1,-1.25],
-    fog:[0xc1d4df,108,394],air:0xb9d9ec,env:.58
+    key:[0xffebca,3.6, -61,62,23],hemi:[0xe3efff,0x998675,.93],edge:[0xd3edff,1.14,1,.64,-1.25],
+    fog:[0xc1d4df,65,357],air:0xb9d9ec,env:.58
   },
   sunset:{
     key:[0xffb365,3.45,-51,26,-47],hemi:[0xffe7dc,0x997874,1.07],edge:[0xa7c3ff,.85,1,1,1],
@@ -53,13 +53,13 @@ export function createLights(scene,portrait,renderer,park){
   scene.add(hemi,key,edge,key.target,sky)
   const camera=key.shadow.camera
   key.shadow.mapSize.set(2048,2048)
-  key.shadow.radius=1.65
+  key.shadow.radius=1.2
   key.shadow.normalBias=.014
   key.shadow.bias=-.0001
   key.shadow.intensity=.87
   const origin=new T.Vector3()
   const fill=new T.HemisphereLight(0xfff8ef,0x9e8390,1.34)
-  const studio=new T.DirectionalLight(0xffeddb,2.36)
+  const studio=new T.DirectionalLight(0xffeddb,2.8)
   studio.position.set(-1,1,1.3)
   const kicker=new T.DirectionalLight(0xb8d7ff,3.4)
   kicker.position.set(1,1,-1)
@@ -114,7 +114,7 @@ export function createLights(scene,portrait,renderer,park){
     // Anchor shadows to a texel and avoid moving the whole stadium's projection every frame.
     const plate=mode==='plate'||mode==='mound'
     const wide=mode==='lobby'||mode==='overview'
-    const extent=plate?16:wide?86:35
+    const extent=plate?13:wide?86:35
     const x=wide||plate?0:Math.round(target.x/2)*2
     const z=wide?-37:plate?-9:Math.round(target.z/2)*2
     key.target.position.set(x,0,z)
@@ -122,7 +122,7 @@ export function createLights(scene,portrait,renderer,park){
     if(camera.right!==extent){
       Object.assign(camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.1,far:205})
       camera.updateProjectionMatrix()
-      key.shadow.normalBias=wide?.052:plate?.011:.022
+      key.shadow.normalBias=wide?.052:plate?.006:.022
     }
   }
   return {setTime,setQuality,follow}

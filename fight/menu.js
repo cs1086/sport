@@ -1,13 +1,8 @@
-import {unlock,play,setSound} from './sound.js'
-import {$,square,icon,toast} from './ui.js'
-import {connectRoom,roomCode} from './online.js?v=4'
+import { roster } from './roster.js?v=5'
+import {unlock,play,setSound} from './sound.js?v=5'
+import {$,square,icon,toast} from './ui.js?v=5'
+import {connectRoom,roomCode} from './online.js?v=5'
 
-const roster=[
-  ['炎岱','焚天烈拳','均衡型','近身連擊與遠距火拳兼備。','#ff5734'],
-  ['霓羽','霓光裂空','速度型','快速切入，用連踢壓制對手。','#46ffdc'],
-  ['岳鋼','金剛震地','重裝型','鐵拳威力強大，出招較慢。','#ffd236'],
-  ['最後希望','宇宙終結式','隱藏高手','氣勢滿分，傷害只有炎岱的 1/10。','#74dcff']
-]
 let mode='cpu',side=0,level=1,sound=true
 let connection,room,session
 const ids=[0,1]
@@ -20,13 +15,15 @@ if(invited && roomCode.test(invited)){
   joinCode.value=invited
 }
 // Keep the menu responsive while the browser downloads the WebGL engine.
-const arenaModule=import('./play.js?v=4').catch(error=>({error}))
+const arenaModule=import('./play.js?v=5').catch(error=>({error}))
 try{sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off'}catch{}
 if(!sound)setSound(false)
 const tag=i=>i===0?'P1':mode==='cpu'?'CPU':'P2'
-const names=()=>ids.map(id=>roster[id][0])
+const names=()=>ids.map(id=>roster[id].name)
 const fighters=[...document.querySelectorAll('[data-side]')]
-$('#choices').innerHTML=roster.map(([name],i)=>`<button data-id="${i}" title="${name}" aria-label="${name}"><img alt="" src="./${i}.webp"><span></span></button>`).join('')
+$('#choosing span').dataset.count=roster.length
+$('#choices').setAttribute('aria-label',`角色選單，共 ${roster.length} 人`)
+$('#choices').innerHTML=roster.map(({name},i)=>`<button data-id="${i}" title="${name}" aria-label="${name}"><img alt="" src="./${i}.webp"><span></span></button>`).join('')
 $('#battle').insertAdjacentHTML('beforeend',icon('arrow'))
 $('#createRoom').insertAdjacentHTML('afterbegin',icon('plus'))
 $('#copyInvite').insertAdjacentHTML('afterbegin',icon('copy'))
@@ -51,16 +48,16 @@ function render(){
         <span class="bio"><b>等待對手</b><span class="skill">${room?'分享房號或邀請連結':'建立房間或輸入房號'}</span></span>`
       return
     }
-    const [name,skill,style,desc,color]=roster[ids[i]]
+    const {name,skill,style,description,palette}=roster[ids[i]]
     button.dataset.flip=Boolean(i)!==(ids[i]===3)
-    button.style.setProperty('--color',color)
+    button.style.setProperty('--color',palette[1])
     const state=slot?.ready?'已準備':'選角中'
     const identity=online?`<small>${i===side?'你':'對手'} · ${state}</small>`:icon('edit')
     button.setAttribute('aria-label',online?`${tag(i)} ${i===side?'你':'對手'} ${name} ${state}`:`選擇 ${tag(i)} 角色，目前為${name}`)
     button.innerHTML=`<img src="./${ids[i]}.webp" alt=""><span class="tag${slot?.ready?' locked':''}">${tag(i)} ${identity}</span>
       <span class="bio"><strong>${name}</strong>
       <span class="skill">${style}　/　${skill}</span>
-      <span class="intro">${desc}</span></span>`
+      <span class="intro">${description}</span></span>`
   })
   for(const button of document.querySelectorAll('[data-id]')){
     const id=Number(button.dataset.id)
@@ -72,6 +69,7 @@ function render(){
   for(const b of document.querySelectorAll('#select [data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode===mode)
   for(const b of document.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',Number(b.dataset.level)===level)
   $('#choosing span').textContent=online ? (ready?'角色已鎖定':'選擇你的角色') : `選擇 ${tag(side)} 角色`
+  $('#directions').hidden=online
   $('#switch').hidden=online
   $('#switch').innerHTML=`${icon('rotate')}切換至 ${tag(1-side)}`
   $('#level').hidden=mode!=='cpu'
@@ -109,7 +107,7 @@ function show(title,body){
 function help(){
   const online=mode==='online'
   show('操作說明',`
-    <p>${online?'建立房間後把房號或邀請連結分享給好友。各自選擇不同角色，雙方按下準備就會開打。房主離開時房間會關閉。':'點左右大圖切換要選角的一方，再點下方角色。選到對方角色時，兩人交換。'}每回合 99 秒，先拿兩勝即可獲勝。</p>
+    <p>${online?'建立房間後把房號或邀請連結分享給好友。各自選擇不同角色，雙方按下準備就會開打。房主離開時房間會關閉。':'點左右大圖切換要選角的一方，再點下方角色。鍵盤可按左右鍵選角、上下鍵換邊。選到對方角色時，兩人交換。'}每回合 99 秒，先拿兩勝即可獲勝。</p>
     <table><thead><tr><th>操作</th><th>${online?'按鍵一':'P1'}</th><th>${online?'按鍵二':'P2'}</th></tr></thead><tbody>
     ${[['移動','A / D','← / →'],['跳躍 / 蹲下','W / S','↑ / ↓'],['衝刺','左 Shift','右 Shift'],['拳 / 踢','F / G','J / K'],['必殺技','H','L'],['超必殺','R','I']].map(([a,b,c])=>`<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}
     </tbody></table>
@@ -275,7 +273,8 @@ $('#select').addEventListener('click',settings)
 sheet.addEventListener('click',settings)
 window.addEventListener('keydown',e=>{
   if($('#select').hidden||sheet.open||e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.isComposing||e.target===joinCode)return
-  if(e.key==='Enter'&&!e.target.closest('a,button')){
+  if(e.key==='Enter'&&(!e.target.closest('a,button')||e.target.closest('#choices'))){
+    e.preventDefault()
     if(room)toggleReady()
     else if(mode==='online')joinCode.value?$('#joinForm').requestSubmit():connect()
     else battle()
@@ -283,10 +282,11 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&connection&&!room)leaveRoom()
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
     e.preventDefault()
-    const step=e.key==='ArrowLeft'?3:1
-    let id=(ids[side]+step)%4
-    if(room?.slots[1-side]?.character===id)id=(id+step)%4
+    const step=e.key==='ArrowLeft'?roster.length-1:1
+    let id=(ids[side]+step)%roster.length
+    if(room?.slots[1-side]?.character===id)id=(id+step)%roster.length
     choose(id)
+    if(e.target.closest('#choices'))$('#choices [data-id="'+id+'"]').focus()
   }
   if(mode!=='online'&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();side=1-side;render()}
 })

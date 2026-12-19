@@ -251,3 +251,50 @@
 @media(prefers-reduced-motion:reduce){
   #fight *{transition:none!important;animation:none!important}
 }
+
+/* Keep the active bindings in the safe floor area under the super meters. */
+#fight .command-guide{display:none}
+@media (pointer:fine) and (min-width:701px){
+  #fight{--foot:max(calc(3.7em + 8px),env(safe-area-inset-bottom))}
+  #fight .command-guide{
+    position:absolute;left:1.5%;right:1.5%;bottom:max(1.4dvh,env(safe-area-inset-bottom));
+    display:flex;gap:1.5%;justify-content:center;pointer-events:none;
+    font-size:clamp(13px,min(1.22vw,2.1dvh),20px);
+  }
+  #fight .command-guide .command-row{
+    padding:.59em 1em;justify-content:space-evenly;align-items:center;flex-wrap:nowrap;gap:1.18em;
+    font:900 1em/1.42 var(--chinese);color:#e1e6f9;white-space:nowrap;
+    background:#080c20e8;border:1px solid #afbcff42;box-shadow:0 2px 9px #05051977;border-radius:6px;
+  }
+  #fight .command-guide .command-row strong{
+    font:italic 900 1.33em/1.4 var(--numbers);padding:0 .45em;color:var(--ink);
+    background:var(--side);transform:skewX(-8deg);border-radius:2px;
+  }
+  #fight .command-guide kbd{
+    vertical-align:baseline;min-width:1.7em;text-align:center;color:white;font-size:1em;
+    background:#f3f4ff19;border-color:#f3f4ff70;box-shadow:0 2px #8593bf;
+  }
+  #fight .command-guide .guard kbd{color:#9deaff}
+  #fight .command-guide .locked{color:#b2b7ca}
+  #fight .command-guide .locked kbd{color:#acb3c5;border-style:dashed;box-shadow:none;background:transparent}
+  #fight .command-guide :is(.charged,.follow) kbd{box-shadow:0 0 .62em #ffca2480;background:#ffce21;color:#090b15;border-color:#fff5ab}
+  #fight .command-guide .pressed kbd{background:#fff;color:var(--ink);transform:translateY(2px);box-shadow:none}
+  #fight[data-mode=versus] .command-guide{font-size:clamp(11px,.955vw,18px)}
+  #fight[data-mode=versus] .command-row{gap:.68em;padding:.57em .75em}
+  #fight[data-hud=off] .command-guide{visibility:hidden}
+}
+@media (pointer:fine) and (min-width:701px) and (max-width:1130px){
+  #fight[data-mode=versus] .command-guide{flex-direction:column;align-items:center;gap:3px}
+  #fight[data-mode=versus] .command-guide .command-row{padding:.35em .82em;gap:1.1em;width:min(98%,650px);font-size:12px}
+  #fight[data-mode=versus]{--foot:84px}
+}
+@media (pointer:fine) and (min-width:701px) and (max-height:570px){
+  #fight .fight-tools{bottom:auto;top:calc(var(--top) + 5.1em)}
+  #fight .power-strip{bottom:auto;top:calc(var(--top) + 6em)}
+  #fight .command-guide .command-row{font-size:12px;padding:.28em .6em;gap:.6em}
+}
+@media (pointer:coarse),(max-width:700px){
+  #fight .fight-pad .guard-key:after{content:'防';position:absolute;right:1px;bottom:1px;font-size:clamp(9px,calc(var(--unit)*.24),14px);color:#a3e8ff}
+  #fight .fight-pad .follow{box-shadow:0 0 0 3px var(--gold),0 0 15px #ffab07ba}
+  #fight .fight-pad [data-action=super]:enabled{background:#ffce21;color:#1d1012;text-shadow:none}
+}

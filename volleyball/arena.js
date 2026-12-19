@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {config as c} from './config.js'
-import {createAthletes} from './athletes.js'
-import {buildVenue} from './venue.js'
-import {FIELD} from './sim.js'
+import {config as c} from './config.js?v=5'
+import {createAthletes} from './athletes.js?v=5'
+import {buildVenue} from './venue.js?v=5'
+import {FIELD} from './sim.js?v=5'
 
 const football=c.id==='soccer'
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max))

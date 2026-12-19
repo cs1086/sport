@@ -1,3 +1,5 @@
+import { roster, isFighter } from './roster.js?v=5'
+
 // Deterministic 60 Hz combat. Positions are metres, velocities metres/second.
 // Attacks, stun and input buffering use frames. HUD clocks use seconds.
 export const MAX_HP = 10000
@@ -5,9 +7,6 @@ export const MAX_METER = 100
 export const LIMIT = 4.45
 const HZ = 60, GRAVITY = 20.8
 const clamp = (n, lo, hi) => Math.max(lo,Math.min(hi,n))
-const heights = [1.92,1.82,2.06,1.6]
-const walk = [3.05,3.62,2.54,3.36]
-const jump = [8.65,9.05,8.2,8.85]
 const keys = ['super','special','kick','punch','dash','up']
 // Base contact location follows the striking limb in fighters.js. Each
 // animation stretches around the same active pose for the different builds.
@@ -19,21 +18,28 @@ const moves = {
 }
 // [startup, total, forward travel]. The gauntlet fighter commits earlier
 // and recovers later. The short fighter steps in to compensate for reach.
-const timing = [
-  {punch:[5,20,.17], kick:[10,29,.22],special:[14,42,0],super:[24,58,.16]},
-  {punch:[5,19,.19], kick:[7,21,.32], special:[13,39,0],super:[21,51,.18]},
-  {punch:[8,30,.23], kick:[12,35,.15],special:[17,51,0],super:[26,63,.13]},
-  {punch:[5,20,.34], kick:[10,29,.44],special:[14,42,0],super:[24,58,.30]}
-]
-const damage = [
-  {punch:650,kick:930,special:880,super:2450},
-  {punch:550,kick:860,special:770,super:2250},
-  {punch:970,kick:1090,special:1010,super:2690}
-]
+const tempos = {
+  striker:{punch:[5,20,.17], kick:[10,29,.22],special:[14,42,0],super:[24,58,.16]},
+  dancer: {punch:[5,19,.19], kick:[7,21,.32], special:[13,39,0],super:[21,51,.18]},
+  titan:  {punch:[8,30,.23], kick:[12,35,.15],special:[17,51,0],super:[26,63,.13]},
+  student:{punch:[5,20,.34], kick:[10,29,.44],special:[14,42,0],super:[24,58,.30]},
+  runner: {punch:[5,19,.22], kick:[8,25,.34], special:[14,41,0],super:[22,55,.22]},
+}
+const timing = roster.map(({type,focus})=>{
+  const base=tempos[type]
+  if (!Object.hasOwn(base,focus)) return base
+  const [startup,total,travel]=base[focus]
+  return {...base,[focus]:[startup-1,total-2,travel]}
+})
+function kickChance({type, focus}) {
+  if (focus==='kick') return .8
+  if (focus==='punch') return .24
+  return {striker:.38, dancer:.75, titan:.26, student:.46, runner:.55}[type]
+}
 function damageFor(id,move,combo,blocked) {
   // Quantize the standard hit BEFORE applying 最後希望's handicap. In particular
   // rounding chip and later hits independently would break the 10:1 ratio.
-  const base = damage[id===3 ? 0 : id][move]
+  const base = roster[id===3 ? 0 : id].damage[move]
   const percent = blocked ? 10 : Math.max(60,100-10*(combo-1))
   const standard = Math.round(base*percent/1000)*10
   return id===3 ? standard/10 : standard
@@ -78,7 +84,7 @@ function round(g) {
 }
 export function createGame({characters=[0,1],bots=[false,true],difficulty=1,seed}={}) {
   const g = {
-    characters:[0,1].map(i=>[0,1,2,3].includes(characters[i]) ? characters[i] : i),
+    characters:[0,1].map(i=>isFighter(characters[i]) ? characters[i] : i),
     bots:[!!bots[0],!!bots[1]],difficulty:[0,1,2].includes(difficulty) ? difficulty : 1,
     seed:(seed ?? Math.random()*4294967296)>>>0,serial:0,events:[],round:0,
     score:[0,0],frame:0
@@ -144,7 +150,7 @@ function cpu(g,i) {
     }
   }
   if (r>.9) return {x:ai.x=-f}
-  const kick=gap>1.18 || random(g)<[.38,.75,.26,.46][p.id]
+  const kick=gap>1.18 || random(g)<kickChance(roster[p.id])
   ai.down=kick && random(g)<.25
   return {x:ai.x=0,down:ai.down,kick,punch:!kick}
 }
@@ -197,14 +203,14 @@ function command(g,i) {
   if (key==='up') {
     action(p,'jump')
     p.crouch=false
-    p.vy=jump[p.id]
-    p.vx=x*walk[p.id]*1.25
+    p.vy=roster[p.id].jump
+    p.vx=x*roster[p.id].walk*1.25
     event(g,'jump',i,'',p.x,0)
   } else if (key==='dash') {
     action(p,'dash',14)
     p.crouch=false
-    p.vx=(x||p.facing)*walk[p.id]*2.45
-    p.dashCD=25
+    p.vx=(x||p.facing)*roster[p.id].walk*2.45
+    p.dashCD=roster[p.id].focus==='dash'?18:25
     event(g,'dash',i,'',p.x,0)
   } else attack(g,i,key,down)
 }
@@ -246,24 +252,24 @@ function advance(p,incoming) {
   } else if (p.y || p.vy>0) {
     p.crouch=false
     p.action='jump'
-    p.vx+=.055*(p.xInput*walk[p.id]*1.13-p.vx)
+    p.vx+=.055*(p.xInput*roster[p.id].walk*1.13-p.vx)
   } else {
     p.crouch=p.down
     const back=p.xInput===-p.facing
     const guard=back && incoming
-    p.vx=guard || p.down ? 0 : p.xInput*walk[p.id]*(back?.72:1)
+    p.vx=guard || p.down ? 0 : p.xInput*roster[p.id].walk*(back?.72:1)
     const name=guard ? 'block' : p.down ? 'crouch' : p.vx ? 'walk' : 'idle'
     if (p.action!==name) action(p,name)
   }
   physics(p)
   if (p.duration>0) p.anim=p.frame/p.duration
-  else if (p.action==='jump') p.anim=clamp(.5-.5*p.vy/jump[p.id],0,1)
+  else if (p.action==='jump') p.anim=clamp(.5-.5*p.vy/roster[p.id].jump,0,1)
   else p.anim=(p.frame%60)/60
 }
 function separate([a,b]) {
   if (Math.abs(a.y-b.y)>1.03) return
   const [left,right]=a.x<=b.x ? [a,b] : [b,a]
-  const width=.72+(heights[a.id]+heights[b.id]-3.84)*.13
+  const width=.72+(roster[a.id].height+roster[b.id].height-3.84)*.13
   const overlap=width-(right.x-left.x)
   if (overlap<=0) return
   left.x=clamp(left.x-overlap/2,-LIMIT,LIMIT-width)
@@ -272,25 +278,25 @@ function separate([a,b]) {
 
 function projectile(g,i) {
   const p=g.players[i], kind=p.action, m=moves[kind], power=kind==='super'
-  const scale=heights[p.id]/1.92
+  const scale=roster[p.id].height/1.92
   const x=p.x+p.facing*m.reach*scale, y=p.y+m.y*scale
   const id=event(g,'launch',i,kind,x,y)
-  const speed=power ? 12.5 : [8,9.35,7.25,8][p.id]
+  const speed=power ? 12.5 : roster[p.id].shot
   g.projectiles.push({id,owner:i,x,y,vx:p.facing*speed,kind,radius:power ? .40 : .23, age:0})
 }
 function impactHeight(p) {
   const m=moves[p.action]
   const pose=p.y ? (p.action==='kick' ? .63 : .7) : p.crouch ? .5 : 1
-  return p.y+m.y*pose*heights[p.id]/1.92
+  return p.y+m.y*pose*roster[p.id].height/1.92
 }
 function bodyOverlap(p,y,radius) {
-  return y+radius>=p.y+.07 && y-radius<=p.y+heights[p.id]*(p.crouch?.56:1)
+  return y+radius>=p.y+.07 && y-radius<=p.y+roster[p.id].height*(p.crouch?.56:1)
 }
 function melee(g,i,hits) {
   const p=g.players[i], q=g.players[1-i], key=p.action, m=moves[key]
   if (!m || p.frame<p.startup || p.frame>=p.startup+m.active || p.connected) return
   if (m.rank>2) return projectile(g,i)
-  const x=p.x+p.facing*m.reach*heights[p.id]/1.92
+  const x=p.x+p.facing*m.reach*roster[p.id].height/1.92
   const y=impactHeight(p)
   if (p.frame===p.startup) event(g,'swing',i,key,x,y)
   if ((q.x-p.x)*p.facing<0 || (q.x-x)*p.facing>.30 || !bodyOverlap(q,y,.12)) return
@@ -329,7 +335,7 @@ function judge(g,hit) {
   const blocking=q.y===0 && q.xInput===hit.facing && (mobile(q)||q.blocked)
   const guarded=blocking && (hit.level==='mid' || (hit.level==='low' ? q.down : !q.down))
   const counter=isAttacking(q) && q.frame<q.startup
-  const armor=counter && q.id===2 && q.action==='punch' && q.frame>=1 && !q.armored && hit.key!=='super'
+  const armor=counter && roster[q.id].focus==='armor' && q.action==='punch' && q.frame>=1 && !q.armored && hit.key!=='super'
   return {...hit,blocking,guarded,counter,armor}
 }
 function applyHit(g,hit) {
@@ -341,7 +347,8 @@ function applyHit(g,hit) {
   const applied=Math.min(q.hp,amount)
   q.hp-=applied
   if (p.action===key) p.connected=true
-  p.meter=Math.min(MAX_METER,p.meter+(guarded ? Math.floor(m.gain/2) : m.gain))
+  const gain=m.gain && roster[p.id].focus==='meter' ? m.gain+4 : m.gain
+  p.meter=Math.min(MAX_METER,p.meter+(guarded ? Math.floor(gain/2) : gain))
   q.meter=Math.min(MAX_METER,q.meter+(guarded ? 4 : 8))
   let text=''
   if (armor) {

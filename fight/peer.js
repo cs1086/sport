@@ -1,4 +1,4 @@
-import {createRooms} from './rooms.js'
+import {createRooms} from './rooms.js?v=5'
 
 // The captain runs the same room loop as the Node server. Only exchange
 // messages once the data channel is open and wait for a seat acknowledgement.

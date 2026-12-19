@@ -1,10 +1,10 @@
-import { arena } from './arena.js?v=sport3'
-import { controls } from './input.js?v=sport3'
-import { highlights, sample } from './replay.js?v=sport3'
-import { square, icon, $, escape } from './ui.js?v=sport3'
-import { roster } from './game/roster.js?v=sport3'
-import { step, shotChance, canDunk, blockable, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport3'
-import { play } from './game/sound.js?v=sport3'
+import { arena } from './arena.js?v=sport5'
+import { controls } from './input.js?v=sport5'
+import { highlights, sample } from './replay.js?v=sport5'
+import { square, icon, $, escape } from './ui.js?v=sport5'
+import { roster } from './game/roster.js?v=sport5'
+import { step, shotChance, canDunk, blockable, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport5'
+import { play } from './game/sound.js?v=sport5'
 
 const two = n => String(n).padStart(2, '0')
 const teamClass = i => i % 2 ? 'blue' : 'gold'
@@ -76,7 +76,7 @@ function overlay(root, team, index) {
     if (s.t - ev.time > .88) feedback.hidden = true
     if (ev.id === eventId) return
     eventId = ev.id
-    play(ev.type === 'loose' ? 'block' : ['range','fake'].includes(ev.type) ? 'tap' : ev.type)
+    play(ev.type === 'score' && s.ball.dunk ? 'dunk' : ev.type)
     feedback.hidden = true
     const color = teamClass(ev.player)
     if (ev.type === 'score') {
