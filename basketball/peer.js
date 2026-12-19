@@ -1,8 +1,7 @@
-import {createRooms} from './game/rooms.js?v=sport1'
+import {createRooms} from './game/rooms.js?v=sport2'
 
 // The captain runs the same room loop as the Node server. Only exchange
 // messages once the data channel is open and wait for a seat acknowledgement.
-const prefix='rr-cs1086-v1-'
 const randomId=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('')
 const clientTypes=new Set(['join','leave','profile','move','input','ping'])
 const hostTypes=new Set(['room','state','start','replacement','error','left','pong'])
@@ -16,7 +15,7 @@ function parse(raw) {
   try {return JSON.parse(raw)} catch {return null}
 }
 
-export function pagesChannel(){
+export function pagesChannel(prefix='rr-cs1086-v2-'){
   let session, suspended
   const channel={
     readyState:1,

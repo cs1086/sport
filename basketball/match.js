@@ -1,10 +1,10 @@
-import { arena } from './arena.js?v=sport1'
-import { controls } from './input.js?v=sport1'
-import { highlights, sample } from './replay.js?v=sport1'
-import { square, icon, $, escape } from './ui.js?v=sport1'
-import { roster } from './game/roster.js?v=sport1'
-import { step, shotWindow, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport1'
-import { play } from './game/sound.js?v=sport1'
+import { arena } from './arena.js?v=sport2'
+import { controls } from './input.js?v=sport2'
+import { highlights, sample } from './replay.js?v=sport2'
+import { square, icon, $, escape } from './ui.js?v=sport2'
+import { roster } from './game/roster.js?v=sport2'
+import { step, shotChance, canDunk, blockable, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport2'
+import { play } from './game/sound.js?v=sport2'
 
 const two = n => String(n).padStart(2, '0')
 const teamClass = i => i % 2 ? 'blue' : 'gold'
@@ -13,6 +13,8 @@ const setText = (el, text) => { if (el.textContent !== text) el.textContent = te
 
 const ball = '<circle cx="12" cy="12" r="9.3"/><path d="M3 10q10 0 11 11M10 3q0 10 11 11M5.5 18.5l13-13M3 15q5 0 6 6M15 3q0 5 6 6"/>'
 const glyphs = {
+  guard:'<circle cx="12" cy="5" r="2.5"/><path d="M1 7l5 3h12l5-3M9 10l1 6h4l1-6M10 16l-4 2-2 4m10-6 4 2 2 4"/>',
+  dunk:'<circle cx="14" cy="6" r="4.4"/><path d="M2 5h4l4 4m4 1v5m-3-3 3 3 3-3M7 16h15M9 16l2 6m9-6-2 6m-5-6 2 6 2-6"/>',
   dash:'<path d="M1 7h9M4 12h5M1 17h5M14 4l-4 6h5l-5 10L23 9h-7l3-5Z" fill="currentColor"/>',
   pass:'<g transform="translate(0 4) scale(.66)">' + ball + '</g><path d="M14 7h8m-3-3 3 3-3 3M15.5 16h6m-2-2 2 2-2 2"/>',
   shoot:'<circle cx="10" cy="7" r="5"/><path d="M5 8q4-2 6-6m-2 10q2-4 6-6M2 14h18l2-1M5 14l2 8m10-8-2 8m-6-8 5 7m-1-7-5 7"/>',
@@ -46,13 +48,12 @@ function hud(team, index) {
     <div id="count" hidden></div>
     <div class="readout">
       <div id="feedback" role="status" hidden></div>
-      <div id="meter" hidden><i></i><b></b></div>
       <div id="hint"><em></em><span></span></div>
     </div>
     <div class="buttons">
       <div id="stick"><b></b></div>
       <div class="move"><kbd></kbd>移動</div>
-      ${['dash','pass','shoot'].map(k=>`<button data-control="${k}" type="button"><b></b><span></span><kbd></kbd><i></i></button>`).join('')}
+      ${['dash','pass','shoot','guard','dunk'].map(k=>`<button data-control="${k}" type="button"><b></b><span></span><kbd></kbd><i></i></button>`).join('')}
     </div>
     <div class="replay-label">${glyph('<path d="M11 5 2 12l9 7Zm11 0-9 7 9 7Z" fill="currentColor"/>')}精彩重播</div>
     <div class="score-call" role="status">
@@ -63,7 +64,7 @@ function hud(team, index) {
 
 function overlay(root, team, index) {
   const ui = $('#overlay'), hint = $('#hint'), feedback = $('#feedback'), count = $('#count')
-  const meter = $('#meter'), stamina = root.querySelector('.energy')
+  const stamina = root.querySelector('.energy')
   const elapsed = $('#elapsed'), timer = $('#timer'), call = root.querySelector('.score-call')
   const plates = root.querySelectorAll('.tag'), scores = root.querySelectorAll('.score strong')
   const buttons = root.querySelectorAll('[data-control]'), caps = root.querySelectorAll('.buttons kbd')
@@ -75,7 +76,7 @@ function overlay(root, team, index) {
     if (s.t - ev.time > .88) feedback.hidden = true
     if (ev.id === eventId) return
     eventId = ev.id
-    play(ev.type)
+    play(ev.type === 'loose' ? 'block' : ev.type === 'range' ? 'tap' : ev.type)
     feedback.hidden = true
     const color = teamClass(ev.player)
     if (ev.type === 'score') {
@@ -90,8 +91,8 @@ function overlay(root, team, index) {
         { transform:'translateY(-8%)', color:'#ffc53d', offset:.52 },
         { transform:'translateY(0)' }
       ], { duration:360, easing:'ease-out' })
-    } else if (['turnover','block','steal','miss'].includes(ev.type) ||
-               ev.player === index && ['shot','rebound','clear','call','pass'].includes(ev.type)) {
+    } else if (['turnover','block','steal','miss','loose'].includes(ev.type) ||
+               ev.player === index && ['shot','rebound','clear','call','pass','range','recover'].includes(ev.type)) {
       feedback.className = color
       feedback.textContent = ev.text.split(' · ')[0]
       feedback.hidden = false
@@ -100,35 +101,46 @@ function overlay(root, team, index) {
   }
 
   function actions(s, pad, onBall, offense, shooting, target) {
-    const rebound = ['shot','loose'].includes(s.ball.kind)
+    const rebound = s.ball.kind === 'loose' || (s.ball.kind === 'shot' && (offense || !blockable(s.ball)))
     const clear = s.clear && offense
-    const mode = [s.phase,onBall,offense,clear,rebound,shooting,pad[0],target===index].join()
+    const pct = onBall && !clear ? Math.round(100 * shotChance(s, index)) : 0
+    const dunk = onBall && canDunk(s, index)
+    const guarding = s.players[index].action === 'guard'
+    const mode = [s.phase,onBall,offense,clear,rebound,shooting,pad[0],target===index,pct,dunk,guarding].join()
     if (mode === lastMode) return
     lastMode = mode
     caps.forEach((el, i) => setText(el, pad[i]))
     const items = [
       ['dash', onBall ? '突破' : '衝刺'],
-      !offense ? ['steal','抄截'] : onBall ? ['pass','傳球'] : ['call','要球'],
-      rebound ? ['rebound','籃板'] : onBall ? ['shoot','投籃'] : ['block','阻攻']
+      !offense ? ['steal','抄球'] : onBall ? ['pass','傳球'] : ['call','要球'],
+      rebound ? ['rebound','籃板'] : onBall ? ['shoot','投籃'] : ['block','火鍋'],
+      ['guard','張手'], ['dunk','灌籃']
     ]
+    const visible = [true, !offense || team.length > 2, !offense || onBall || rebound,
+      !offense && !rebound, onBall && !clear]
     buttons.forEach((el, i) => {
-      el.firstChild.innerHTML = glyph(glyphs[items[i][0]])
-      el.querySelector('span').textContent = items[i][1]
-      el.hidden = (i === 1 && offense && team.length === 2) || (i === 2 && offense && !onBall && !rebound)
+      const [icon, label] = items[i]
+      if (el.dataset.icon !== icon) {
+        el.dataset.icon = icon
+        el.firstChild.innerHTML = glyph(glyphs[icon])
+      }
+      setText(el.querySelector('span'), label)
+      el.hidden = !visible[i]
     })
+    buttons[4].classList.toggle('in-range', dunk)
     hint.classList.toggle('alert', clear)
     hint.firstChild.textContent = s.phase === 'check' ? '換邊' : rebound ? '籃板' : offense ? '進攻' : '防守'
     hint.lastChild.textContent = s.phase === 'check' ? '交換球權' : clear ? '先將球帶出三分線' :
-      shooting ? '綠區放開' : rebound ? '靠近落點起跳' : onBall ? '按住投籃，綠區放開' :
-      target === index ? '準備接球' : offense ? '跑出空檔要球' : '貼身抄截，起跳阻攻'
+      rebound ? '靠近落點起跳' : onBall ? (shooting ? '放開出手 · ' : dunk ? '可灌籃 · 投籃 ' : '投籃命中率 · ') + pct + '%' :
+      target === index ? '準備接球' : offense ? '跑出空檔要球' : guarding ? '張手防守中' : '張手卡位，貼身抄球'
   }
 
-  function draw(s, pad, input, charge, replay) {
+  function draw(s, pad, input, replay) {
     ui.classList.toggle('replaying', !!replay)
     if (replay) ui.style.setProperty('--progress', replay.progress)
     const p = s.players[index], b = s.ball
     const offense = s.offense === index % 2, onBall = b.owner === index
-    const shooting = p.action === 'charge'
+    const shooting = p.action === 'aim'
     const seconds = Math.floor((s.elapsed ?? Math.max(0,s.t-3)) + 1e-6)
     setText(elapsed, two(Math.floor(seconds / 60)) + ':' + two(seconds % 60))
     setText(timer, two(Math.ceil(s.clock)))
@@ -147,7 +159,7 @@ function overlay(root, team, index) {
       }
       lastCount = countdown
     }
-    if (s.phase === 'play' && b.kind === 'held' && s.players[b.owner].action !== 'charge' && s.t >= lastBounce) {
+    if (s.phase === 'play' && b.kind === 'held' && s.players[b.owner].action !== 'aim' && s.t >= lastBounce) {
       const owner = s.players[b.owner]
       lastBounce = s.t + 1 / (1.98 + Math.min(1, Math.hypot(owner.vx,owner.vz) / 4.2) * .63)
       play('bounce')
@@ -163,14 +175,6 @@ function overlay(root, team, index) {
       plates[lastTarget]?.classList.remove('target')
       plates[target]?.classList.add('target')
       lastTarget = target
-    }
-    meter.hidden = !shooting
-    if (shooting) {
-      const { target, width } = shotWindow(s, index)
-      meter.style.setProperty('--charge', percent(charge))
-      meter.firstChild.style.left = percent(target - width / 2)
-      meter.firstChild.style.width = percent(width)
-      meter.classList.toggle('perfect', Math.abs(charge - target) <= width / 2)
     }
     actions(s, pad, onBall, offense, shooting, target)
     const energy = Math.floor(100 * Math.max(0, 1 - p.dashCD / DASH_COOLDOWN[p.character]))
@@ -198,12 +202,9 @@ export function playMatch({team,index,state,network,pause,end,keys}) {
   const queue = []
   let previous, received = 0, latest = { x:0, z:0 }, paused = false, finished = false
   let animation, last = performance.now(), accumulator = 0, finalTime = 0
-  let powerStart = 0, lastSent = 0, dirty = false
+  let lastSent = 0, dirty = false
   const inputDevice = controls(root,keys,v => {
-    if (v.shoot && !latest.shoot && state.phase === 'play' && !state.clear &&
-        state.ball.owner === index && ['idle','run'].includes(state.players[index].action)) powerStart = performance.now()
-    if (!v.shoot) powerStart = 0
-    const edge = ['dash','pass','shoot'].some(key => !!v[key] !== !!latest[key])
+    const edge = ['dash','pass','shoot','guard','dunk'].some(key => !!v[key] !== !!latest[key])
     const moved = latest.x !== v.x || latest.z !== v.z
     latest = v
     if (network && (edge || moved)) {
@@ -234,11 +235,7 @@ export function playMatch({team,index,state,network,pause,end,keys}) {
       const lag = network ? Math.max(0, (now - received) / 1000) : 0
       const over = state.phase === 'over'
       const replay = tape.frame(state, over ? finalTime : lag)
-      const player = state.players[index]
-      // Immediate local timing for normal shots. Queued shots start from the
-      // authoritative charge after a dash, check, incoming pass or clear.
-      const charge = network && powerStart ? (now - powerStart) / 1000 : player.charge + Math.min(.05, lag)
-      ui.draw(state, keys(), latest, charge, replay)
+      ui.draw(state, keys(), latest, replay)
       if (replay) view.draw(replay.state, dt, { replay:true, progress:replay.progress })
       else view.draw(network && previous ? sample(previous, state, lag / .05) : state, dt)
       if (over) {

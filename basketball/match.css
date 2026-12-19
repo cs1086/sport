@@ -125,16 +125,6 @@
 #hint span {padding-left:.82em; border-left:1px solid #ffffff4f}
 #hint.alert em {color:#ff9565}
 #feedback {font-size:1.12em; border-left:.24em solid var(--team)}
-#meter {
-  position:relative; width:min(17em,42vw); height:1.2em; background:#080d19ee; border:.17em solid #fff;
-  box-shadow:0 .08em .36em #0009; border-radius:.25em
-}
-#meter:before,#meter i,#meter b {position:absolute; top:0; height:100%; display:block}
-#meter:before {content:''; left:0; width:var(--charge); background:linear-gradient(to right,#ed5724,#ffa553)}
-#meter i {background:#40e78a; border-inline:1px solid #fff}
-#meter b {left:var(--charge); translate:-50% -24%; width:.3em; height:192%; background:#fff; box-shadow:0 0 0 .08em #081029}
-#meter.perfect {border-color:#8dffb8; box-shadow:0 0 1em #3fff83b8}
-
 /* Keep the movement hint and primary controls away from the lane. */
 .buttons {
   position:absolute; bottom:calc(var(--bottom) + .65em); left:var(--left); right:var(--right);
@@ -152,7 +142,7 @@
   display:grid; gap:.07em; place-items:center; align-content:center; font:inherit; transition:scale .09s,filter .09s
 }
 #overlay .buttons button[data-control=shoot] {
-  --size:5.65em; background:linear-gradient(140deg,#ff8745 5%,#ef4f17 82%);
+  order:1; --size:5.65em; background:linear-gradient(140deg,#ff8745 5%,#ef4f17 82%);
   box-shadow:0 .18em .62em #0407135c,inset 0 0 0 2px #a5360c; border-color:#ffc6a2
 }
 .buttons button b {height:1.65em}
@@ -201,7 +191,14 @@
 }
 @keyframes basket {from{transform:translateX(-16%); opacity:0}to{transform:none; opacity:1}}
 
-/* Thumb controls form a triangle. Keep their positions fixed on possession changes. */
+#overlay .buttons button[data-control=guard] {
+  background:linear-gradient(135deg,#285f9f,#102750); border-color:#83c7ff
+}
+#overlay .buttons button.in-range {
+  color:#161006; background:linear-gradient(130deg,#ffe16b,#ffac1b); border-color:#fff4b9;
+  box-shadow:0 0 1em #ffbd418a,inset 0 0 0 2px #aa6200
+}
+/* Guard and dunk share a thumb position. Keep their positions fixed on possession changes. */
 @media (pointer:coarse),(max-width:780px),(max-aspect-ratio:1/1) {
   #overlay {
     --pad-size:clamp(48px,min(7.65vw,14dvh),75px);
@@ -221,6 +218,9 @@
   }
   .buttons button[data-control=pass] {
     bottom:var(--thumb-bottom); right:calc(var(--thumb-right) + var(--pad-size) * 1.58)
+  }
+  .buttons button:is([data-control=guard],[data-control=dunk]) {
+    bottom:calc(var(--thumb-bottom) + 1.31 * var(--pad-size)); right:calc(var(--thumb-right) + var(--pad-size) * 1.43)
   }
   .buttons button[data-control=dash] {
     bottom:calc(var(--thumb-bottom) + var(--pad-size) * 1.78); right:calc(var(--thumb-right) + var(--pad-size) * .12)
@@ -242,7 +242,6 @@
   #stick.active {border-color:white; background-color:#0f1e3575}
   #stick.active b {background:#fff}
   .readout {bottom:var(--thumb-bottom)}
-  #meter {width:min(19em,35vw)}
   .tag {font-size:.9em}
   .tag.local {font-size:1.1em}
   .tag span {max-width:min(6em,13vw)}
@@ -270,7 +269,6 @@
   .matchName .avatar {width:3.8em}
   #overlay .matchName strong {max-width:8em}
   .readout {bottom:calc(var(--thumb-bottom) + 3.16 * var(--pad-size))}
-  #meter {width:min(56vw,20em)}
   .tag {font-size:clamp(9px,2.35vw,14px)}
   .tag.local {font-size:clamp(10px,2.85vw,16px)}
   .tag span {max-width:5.7em}
@@ -280,14 +278,9 @@
   .scoreboard {left:50%; translate:-50%; font-size:clamp(8.6px,2vw,10px)}
   .matchName,.replay-label {top:calc(var(--top) + 4.65em)}
   .readout {bottom:var(--thumb-bottom)}
-  #meter {width:32vw}
 }
 @media (max-height:520px) and (orientation:landscape) {
   .readout {bottom:max(3.5dvh,calc(env(safe-area-inset-bottom) + 5px))}
-  .readout:has(#meter:not([hidden])) {display:flex;align-items:center;gap:.7em}
-  #meter:not([hidden]) ~ #hint em,.readout:has(#meter:not([hidden])) #feedback {display:none}
-  #meter:not([hidden]) ~ #hint span {padding:0;border:0}
-  #meter {width:min(17em,25vw)}
 }
 @media (prefers-reduced-motion:reduce) {
   .shot-clock.urgent b,.score-call {animation:none}

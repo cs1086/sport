@@ -1,9 +1,9 @@
-import {createGame, step} from './sim.js?v=sport1'
-import {cleanName, lineup} from './roster.js?v=sport1'
+import {createGame, step} from './sim.js?v=sport2'
+import {cleanName, lineup} from './roster.js?v=sport2'
 
 // The Node server and the Pages host use the same room rules, input queue,
 // and snapshot format. A transport only needs readyState, bufferedAmount, send.
-export function createRooms(nextCode) {
+export function createRooms(nextCode, rules = {createGame, step}) {
   const rooms = new Map()
   const send = (ws, payload) => {
     if (ws.readyState === 1) ws.send(typeof payload === 'string' ? payload : JSON.stringify(payload))
@@ -52,7 +52,7 @@ export function createRooms(nextCode) {
     const r = ws.room
     if(r?.game) {
       if(m.type!=='input') return
-      const input = { x:axis(m.x), z:axis(m.z), shoot:!!m.shoot, dash:!!m.dash, pass:!!m.pass, steal:!!m.steal }
+      const input = { x:axis(m.x), z:axis(m.z), shoot:!!m.shoot, dash:!!m.dash, pass:!!m.pass, steal:!!m.steal, guard:!!m.guard, dunk:!!m.dunk }
       if(ws.pending.length < 5) ws.pending.push(input)
       else ws.pending[4] = input
       return
@@ -66,7 +66,7 @@ export function createRooms(nextCode) {
       if (m.type==='create'){
         let code
         do { code = nextCode() } while (rooms.has(code))
-        const slots = Array(m.size===2 ? 2 : 6).fill(null)
+        const slots = Array(m.size===2 && !rules.FIELD ? 2 : 6).fill(null)
         slots[0] = ws
         ws.room = {code,slots,host:ws,public:m.public===true}
         rooms.set(code,ws.room)
@@ -92,7 +92,7 @@ export function createRooms(nextCode) {
     if (m.type==='start') {
       if (ws!==r.host) return error(ws,'只有隊長能開始比賽')
       const team = lineup(r.slots.map(w=>w?.profile))
-      r.game = createGame({characters:team.map(p=>p.character),bots:team.map(p=>!!p.bot)})
+      r.game = rules.createGame({characters:team.map(p=>p.character),bots:team.map(p=>!!p.bot)})
       for(const w of r.slots) if(w) {w.input={};w.pending=[]}
       broadcast(r,{type:'start',team,state:r.game})
     }
@@ -109,7 +109,7 @@ export function createRooms(nextCode) {
       frame++
       for (const r of rooms.values()) {
         if (!r.game) continue
-        step(r.game,r.slots.map(ws=>ws && (ws.input = ws.pending.shift() ?? ws.input)))
+        rules.step(r.game,r.slots.map(ws=>ws && (ws.input = ws.pending.shift() ?? ws.input)))
         const done = r.game.phase==='over'
         if(frame%3===0 || done || r.game.event?.id!==r.lastEvent) {
           const {plan,seed,...state}=r.game

@@ -6,14 +6,17 @@ const CLOCK = 14
 const WIN = 11
 const STEP = 1 / 60
 const SPEED = [5.15, 4.9, 4.65]
+const DUNK_RANGE = [1.8, 1.8, 2.2]
+// PG, SF, C. Each row is close, midrange, then beyond the arc.
+const SHOOTING = [[.70, .48, .33], [.73, .52, .38], [.82, .42, .20]]
 export const DASH_COOLDOWN = [1.7, 2, 2.25]
 export const STEAL_COOLDOWN = 1.25
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const distance = (a, b = RIM) => Math.hypot(a.x - b.x, a.z - b.z)
 const angle = (p, q) => Math.atan2(q.x - p.x, q.z - p.z)
-const outside = p => Math.abs(p.x) >= 6.6 || distance(p) >= ARC
-const ready = p => p.action === 'idle' || p.action === 'run'
+const outside = p => Math.abs(p.x) >= 6.6 || distance(p) >= ARC - 1e-8
+const ready = p => p.action === 'idle' || p.action === 'run' || p.action === 'guard'
 const attack = (s, i) => i % 2 === s.offense
 
 // Reproducible decisions for replays and tests, independent of render frame rate.
@@ -31,7 +34,7 @@ function event(s, type, player, text, points = 0) {
 function player(character) {
   return {
     character, x: 0, y: 0, z: 0, vx: 0, vz: 0, yaw: 0, action: 'idle',
-    actionTime: 0, charge: 0, dashCD: 0, stealCD: 0, callTime: 0, keys: 0
+    actionTime: 0, dashCD: 0, stealCD: 0, callTime: 0, keys: 0
   }
 }
 
@@ -78,46 +81,47 @@ export function createGame({ characters = [0, 1], bot = false, bots, seed } = {}
   return s
 }
 
-// The HUD and shot resolver use the same green zone, including the corners.
-export function shotWindow(s, i) {
+// The HUD and shot resolver share the same shot chart, including both corners.
+export function shotChance(s, i) {
   const p = s.players[i]
-  const d = distance(p)
-  const width = outside(p)
-    ? [0.18, 0.23, 0.145][p.character] - Math.max(0, d - 7.5) * .019
-    : d < 3.2 ? .31 : .225
-  return { target: .58, width: Math.max(.095, width) }
+  return SHOOTING[p.character][outside(p) ? 2 : distance(p) < 3.2 ? 0 : 1]
+}
+
+export function canDunk(s, i) {
+  const p = s.players[i]
+  return s.phase === 'play' && !s.clear && s.ball.owner === i && s.ball.kind === 'held' &&
+    ready(p) && distance(p) <= DUNK_RANGE[p.character] + 1e-8
 }
 
 function action(p, name, duration) {
   p.action = name
   p.actionTime = duration
-  p.charge = 0
 }
 
 function claim(s, i, steal = false) {
   const p = s.players[i]
-  s.stats[i][steal ? 'steals' : 'rebounds']++
+  const fumble = s.ball.kind === 'loose' && s.ball.shooter === -1
+  const turnover = !attack(s, i)
+  if (steal || (fumble && turnover)) s.stats[i].steals++
+  else if (!fumble) s.stats[i].rebounds++
   const old = s.ball.owner
   if (old >= 0) action(s.players[old], 'stun', .38)
-  if (steal) action(p, 'idle', 0)
-  if (!attack(s, i)) {
+  if (steal || p.action === 'guard') action(p, 'idle', 0)
+  if (turnover) {
     s.offense = i % 2
     s.clear = !outside(p)
   }
-  s.clock = CLOCK
+  if (turnover || !fumble) s.clock = CLOCK
   hold(s, i)
-  const message = steal ? '抄截成功' : '搶下籃板'
-  event(s, steal ? 'steal' : 'rebound', i, s.clear ? message + ' · 先出三分線' : message)
+  const message = fumble ? '搶回球權' : steal ? '抄截成功' : '搶下籃板'
+  const type = fumble ? 'recover' : steal ? 'steal' : 'rebound'
+  event(s, type, i, s.clear ? message + ' · 先出三分線' : message)
 }
 
 function attemptSteal(s, i) {
   const p = s.players[i]
-  p.stealCD = STEAL_COOLDOWN
-  action(p, 'steal', .42)
-  p.yaw = angle(p, s.ball)
-  if (s.ball.kind !== 'held') return
   const q = s.players[s.ball.owner]
-  if (q.action === 'dash' || q.charge > .33 || q.y > .1) return
+  if (q.action === 'dash' || q.y > .1) return
   const d = distance(p, q)
   if (d < 1.35 && (d <= 1.02 || random(s) < .6)) claim(s, i, true)
 }
@@ -167,25 +171,16 @@ function flyPass(s) {
   if (t === 1) hold(s, b.target)
 }
 
-function beginShot(s, i) {
+function beginShot(s, i, dunk = false) {
   const p = s.players[i]
-  const d = distance(p)
-  const dunk = d <= (p.character === 2 ? 2.2 : 1.8) && p.charge >= .30
-  const { target, width } = shotWindow(s, i)
-  const error = Math.abs(p.charge - target)
-  const good = error <= width / 2
   const three = outside(p)
-  const layup = !dunk && d < 3.2
-  const text = dunk ? '灌籃' : layup ? '上籃' : good ? '完美出手' : p.charge < target ? '出手太早' : '出手太晚'
-  const accuracy = clamp(1 - (error - width / 2) * 3.5, 0, 1)
-  const chance = dunk ? 1 : layup
-    ? .68 + accuracy * .32
-    : good ? 1 : (three ? .05 : .18) + (three ? .70 : .66) * accuracy
+  const text = dunk ? '灌籃' : three ? '三分出手' : distance(p) < 3.2 ? '上籃' : '跳投'
   Object.assign(s.ball, {
     kind: 'gather', shooter: i, age: 0, points: three ? 3 : 2,
-    chance, dunk, text, good, startX: p.x, startZ: p.z
+    chance: dunk ? 1 : shotChance(s, i), dunk, text, startX: p.x, startZ: p.z
   })
   p.yaw = angle(p, RIM)
+  p.vx = p.vz = 0
   action(p, dunk ? 'dunk' : 'shoot', dunk ? .70 : .56)
 }
 
@@ -197,43 +192,54 @@ function loose(s, x, y, z, direction, speed, vy) {
   }
 }
 
-// Check contests once at release. A well-timed jump can swat the ball,
-// while an upright defender in the shooter's path reduces accuracy.
-function release(s) {
+// A defender has to meet the ball while it rises, from in front of the
+// shooter. The jump's ascent and landing both limit the reachable height.
+function swat(s) {
   const b = s.ball
   const p = s.players[b.shooter]
-  const rimX = Math.sin(p.yaw), rimZ = Math.cos(p.yaw)
-  const x = p.x + .49 * rimX, z = p.z + .49 * rimZ, y = 2.06 + p.y
-  let contest = 0
+  const forwardX = Math.sin(p.yaw), forwardZ = Math.cos(p.yaw)
   for (let j = 1 - s.offense; j < s.players.length; j += 2) {
     const q = s.players[j]
-    const d = distance(p, q)
-    if (d > 2.1 || q.action === 'stun' || q.action === 'steal') continue
-    const inFront = (q.x - p.x) * rimX + (q.z - p.z) * rimZ > -.15
-    const up = q.action === 'block' && q.y > .26
-    const reach = (q.character === 2 ? 1.94 : 1.68) - (b.dunk ? .48 : 0)
-    if (up && d < reach && (inFront || b.dunk || d < 1.05)) {
-      s.stats[j].blocks++
-      event(s, 'block', j, '火鍋封阻')
-      loose(s, x, y, z, p.yaw + Math.PI + (random(s) - .5), 4.1, 1.2)
-      return
-    }
-    const pressure = clamp((2.1 - d) * .52, 0, .60) + (up ? .32 : 0)
-    contest = Math.max(contest, pressure * (inFront ? 1 : .3))
+    if (q.action !== 'block' || q.actionTime > .55 || q.actionTime < .10) continue
+    if ((q.x - p.x) * forwardX + (q.z - p.z) * forwardZ <= 0) continue
+    if (distance(q, b) > [.86, .94, 1.04][q.character]) continue
+    if (b.y - .12 > q.y + [2.40, 2.55, 2.70][q.character]) continue
+    s.stats[j].blocks++
+    event(s, 'block', j, '火鍋封阻')
+    loose(s, b.x, b.y, b.z, p.yaw + Math.PI + (random(s) - .5), 4.1, 1.2)
+    return true
   }
-  const make = b.dunk || random(s) < b.chance - contest * (b.good ? .55 : 1)
+  return false
+}
+
+function gather(s) {
+  const b = s.ball
+  const p = s.players[b.shooter]
+  const t = clamp(((b.dunk ? .70 : .56) - p.actionTime) / (b.dunk ? .37 : .16), 0, 1)
+  const reach = .42 + (b.dunk ? .13 : .07) * t
+  b.x = p.x + reach * Math.sin(p.yaw)
+  b.z = p.z + reach * Math.cos(p.yaw)
+  b.y = p.y + 1.6 + (b.dunk ? .73 : .46) * t
+  if (t >= .5 && swat(s)) return
+  if (t < 1) return
+  const make = b.dunk || random(s) < b.chance
   const targetAngle = (random(s) - .5) * Math.PI * 1.16
   const duration = b.dunk ? .10 : .50 + distance(p) * .077
   Object.assign(b, {
     kind: 'shot', owner: -1, age: 0, make, duration, targetAngle,
-    x: b.dunk ? 0 : x, y: b.dunk ? 3.25 : y, z: b.dunk ? RIM.z : z,
+    x: b.dunk ? 0 : b.x, y: b.dunk ? 3.25 : b.y, z: b.dunk ? RIM.z : b.z,
     endX: make ? 0 : Math.sin(targetAngle) * .22,
     endZ: RIM.z + (make ? 0 : Math.cos(targetAngle) * .22)
   })
   b.startX = b.x
   b.startY = b.y
   b.startZ = b.z
-  event(s, 'shot', b.shooter, !b.dunk && contest > .2 ? '出手受干擾' : b.text)
+  event(s, 'shot', b.shooter, b.text)
+}
+
+// Once the shot clears the defender, D becomes a rebound jump.
+export function blockable(b) {
+  return b.kind === 'shot' && !b.dunk && b.age <= .15 && distance(b) > .40
 }
 
 function flyShot(s) {
@@ -242,6 +248,7 @@ function flyShot(s) {
   b.x = b.startX + (b.endX - b.startX) * t
   b.z = b.startZ + (b.endZ - b.startZ) * t
   b.y = b.startY + (RIM.y - b.startY) * t + 5.9 * b.duration ** 2 * t * (1 - t)
+  if (blockable(b) && swat(s)) return
   if (t < 1) return
   if (!b.make) {
     event(s, 'miss', b.shooter, '沒進 · 搶籃板')
@@ -286,7 +293,7 @@ function rebound(s, dt) {
     if (p.action === 'stun' || p.action === 'shoot' || p.action === 'dunk') continue
     const jumping = p.action === 'rebound' || p.action === 'block'
     const reach = (p.character === 2 ? 2.06 : 1.86) + (jumping ? p.y + .33 : 0)
-    if (b.y > reach || b.age < .17) continue
+    if (b.y > reach || b.age < (b.shooter === -1 ? .25 : .17)) continue
     const d = distance(b, p) - (jumping ? .32 : 0)
     if (d < best && (d < 1.05 || b.age > 4)) {
       index = i
@@ -313,10 +320,11 @@ function dash(s, i, x, z) {
   if (!s.bots[i]) event(s, 'dash', i, s.ball.owner === i ? '變向突破' : '衝刺')
 }
 
-const SHOOT = 1, DASH = 2, STEAL = 4, PASS = 8
+const SHOOT = 1, DASH = 2, STEAL = 4, PASS = 8, DUNK = 16
 function control(s, i, input, dt) {
   const p = s.players[i]
-  const keys = (input.shoot ? SHOOT : 0) | (input.dash ? DASH : 0) | (input.steal ? STEAL : 0) | (input.pass ? PASS : 0)
+  const keys = (input.shoot ? SHOOT : 0) | (input.dash ? DASH : 0) | (input.steal ? STEAL : 0) |
+    (input.pass ? PASS : 0) | (input.dunk ? DUNK : 0)
   const press = keys & ~p.keys
   p.keys = keys
   let x = Number.isFinite(input.x) ? clamp(input.x, -1, 1) : 0
@@ -324,46 +332,60 @@ function control(s, i, input, dt) {
   const length = Math.max(1, Math.hypot(x, z))
   x /= length
   z /= length
-  const onBall = s.ball.owner === i
+  const b = s.ball
+  const onBall = b.owner === i
+  const defending = !attack(s, i)
   if (ready(p)) {
     if ((press & PASS) && onBall && s.players.length > 2) {
       pass(s, i, {x, z})
     } else if ((press & DASH) && p.dashCD <= 0) {
       dash(s, i, x, z)
-    } else if (onBall && (press & SHOOT)) {
+    } else if (onBall && (press & (DUNK | SHOOT))) {
       if (s.clear) event(s, 'clear', i, '請先退到三分線外')
-      else action(p, 'charge', 0)
-    } else if ((press & SHOOT) && (s.ball.kind === 'loose' || s.ball.kind === 'shot')) {
-      action(p, 'rebound', .58)
-    } else if (!attack(s, i)) {
+      else if (press & DUNK) {
+        if (canDunk(s, i)) beginShot(s, i, true)
+        else event(s, 'range', i, '太遠了 · 靠近籃框再灌籃')
+      } else {
+        action(p, 'aim', 0)
+        p.vx = p.vz = 0
+      }
+    } else if ((press & SHOOT) && (b.kind === 'loose' || b.kind === 'shot')) {
+      const early = defending && b.kind === 'shot' && blockable(b)
+      action(p, early ? 'block' : 'rebound', .58)
+    } else if (defending) {
       if (press & SHOOT) action(p, 'block', .58)
-      else if ((press & STEAL) && p.stealCD <= 0) attemptSteal(s, i)
+      else if ((press & (STEAL | PASS)) && p.stealCD <= 0 && (b.kind === 'held' || b.kind === 'pass')) {
+        p.stealCD = STEAL_COOLDOWN
+        p.yaw = angle(p, b)
+        action(p, 'steal', .42)
+      }
     } else if ((press & PASS) && s.players.length > 2 && !onBall) {
       p.callTime = 1.6
       event(s, 'call', i, '要球')
     }
   }
-  if (p.action === 'charge') {
-    if (input.shoot) p.charge = Math.min(1, p.charge + dt)
-    if (!input.shoot || p.charge >= 1) beginShot(s, i)
-  }
+  if (p.action === 'aim' && !input.shoot) beginShot(s, i)
   // Holding shoot through the end of a dash or an incoming pass queues a shot.
   if (p.action === 'dash' || s.ball.target === i) p.keys &= ~SHOOT
   if (p.action === 'dash') return
   const mobile = ready(p)
+  const guarding = mobile && defending && input.guard && b.kind !== 'loose' && b.kind !== 'shot'
   const jumping = p.action === 'block' || p.action === 'rebound'
-  const speed = SPEED[p.character] * (onBall ? .94 : 1) * (mobile ? 1 : jumping ? .35 : 0)
+  const speed = SPEED[p.character] * (onBall ? .94 : 1) * (guarding ? .58 : mobile ? 1 : jumping ? .35 : 0)
   // Friction and acceleration are continuous across variable frame times.
   const response = 1 - Math.exp(-dt * (mobile ? 17 : jumping ? 8 : 33))
   p.vx += (speed * x - p.vx) * response
   p.vz += (speed * z - p.vz) * response
-  if (mobile) {
+  if (guarding) {
+    p.action = 'guard'
+    p.yaw = angle(p, b.owner >= 0 ? s.players[b.owner] : b)
+  } else if (mobile) {
     const running = Math.hypot(p.vx, p.vz) > .25
     p.action = running ? 'run' : 'idle'
     const faceBall = !onBall && (s.ball.target === i || (!attack(s, i) && distance(p, s.ball) < 3.3))
     p.yaw = running && !faceBall ? Math.atan2(p.vx, p.vz) : angle(p, onBall ? RIM : s.ball)
   } else if (jumping) p.yaw = angle(p, s.ball)
-  else if (p.action === 'charge') p.yaw = angle(p, RIM)
+  else if (p.action === 'aim') p.yaw = angle(p, RIM)
 }
 
 function animate(p, dt) {
@@ -382,10 +404,39 @@ function animate(p, dt) {
   }
 }
 
+// Resolve fresh steals after both teams have acted. A pass and an attempted
+// interception on the same tick must behave identically for either team.
+function defendDribble(s) {
+  const p = s.players[s.ball.owner]
+  for (let i = 1 - s.offense; i < s.players.length; i += 2) {
+    const q = s.players[i]
+    if (q.action === 'steal' && q.actionTime === .42) {
+      attemptSteal(s, i)
+      if (s.players[s.ball.owner] !== p) return
+    }
+    if (q.action !== 'guard' || (p.action !== 'run' && p.action !== 'dash')) continue
+    const d = distance(p, q)
+    if (d > 1.10 || d < .001) continue
+    const x = (q.x - p.x) / d, z = (q.z - p.z) / d
+    const approach = p.vx * x + p.vz * z
+    // Only a driver moving into the defender can lose the ball. A defender
+    // shuffling into a stationary player or chasing a retreat cannot strip it.
+    if (approach < Math.max(.85, Math.hypot(p.vx, p.vz) * .35) ||
+        approach <= q.vx * x + q.vz * z) continue
+    const direction = Math.atan2(x, z) + (random(s) < .5 ? -1 : 1) * 1.78
+    loose(s, p.x + x * .36, .87, p.z + z * .36, direction, 5.1, 1.9)
+    p.vx = -1.5 * x
+    p.vz = -1.5 * z
+    action(p, 'stun', .38)
+    event(s, 'loose', i, '防守擋下 · 搶球')
+    return
+  }
+}
+
 function movePlayers(s, dt) {
   for (const p of s.players) {
     if (p.action === 'dunk') {
-      if (s.ball.kind === 'gather') {
+      if (s.ball.kind === 'gather' && s.players[s.ball.shooter] === p) {
         const t = clamp((.7 - p.actionTime) / .37, 0, 1)
         p.x = s.ball.startX * (1 - t) - Math.sin(p.yaw) * .55 * t
         p.z = s.ball.startZ * (1 - t) + (RIM.z - Math.cos(p.yaw) * .55) * t
@@ -395,6 +446,7 @@ function movePlayers(s, dt) {
     p.x += p.vx * dt
     p.z += p.vz * dt
   }
+  if (s.ball.kind === 'held') defendDribble(s)
   // Soft shoulder contact. A crossover reduces the effective width briefly.
   for (let i = 0; i < s.players.length; i++) {
     const p = s.players[i]
@@ -406,7 +458,10 @@ function movePlayers(s, dt) {
       if (d >= width) continue
       const dx = (width - d) * (d < .001 ? 1 : (p.x - q.x) / d)
       const dz = (width - d) * (d < .001 ? 0 : (p.z - q.z) / d)
-      const weight = s.ball.owner === i ? .72 : s.ball.owner === j ? .28 : .5
+      // Keep the shooter's planted feet on the same side of the arc.
+      const weight = p.action === 'aim' || p.action === 'shoot' ? 0 :
+        q.action === 'aim' || q.action === 'shoot' ? 1 :
+        s.ball.owner === i ? .72 : s.ball.owner === j ? .28 : .5
       p.x += dx * weight
       p.z += dz * weight
       q.x -= dx * (1 - weight)
@@ -422,12 +477,12 @@ function movePlayers(s, dt) {
 function moveBall(s, dt) {
   const b = s.ball
   b.age += dt
-  if (b.owner >= 0) {
+  if (b.kind === 'gather') gather(s)
+  else if (b.owner >= 0) {
     const p = s.players[b.owner]
     b.x = p.x
     b.z = p.z
     b.y = 1 + p.y
-    if (b.kind === 'gather' && p.actionTime <= (b.dunk ? .33 : .4)) release(s)
   } else if (b.kind === 'pass') flyPass(s)
   else if (b.kind === 'shot') flyShot(s)
   else if (b.kind === 'loose') rebound(s, dt)
@@ -459,12 +514,11 @@ function botOffense(s, i) {
     s.plan = {
       x: deep ? side * (3 + random(s) * 2.8) : side * (.5 + random(s) * 3),
       z: 2.1 + random(s) * 3.15, deep,
-      delay: 1.2 + random(s) * 1.6, release: .345 + random(s) * .43,
+      delay: 1.2 + random(s) * 1.6,
       pass: random(s) < .52
     }
   }
   const plan = s.plan
-  if (p.action === 'charge') return { shoot: p.charge < plan.release }
   if (!ready(p)) return {}
   if (s.players.length > 2 && b.age > .24 && s.clock > 1.3) {
     const j = receiver(s, i, { x: 0, z: 0 })
@@ -481,14 +535,24 @@ function botOffense(s, i) {
   }
   if (plan.deep) plan.z = RIM.z + Math.sqrt(7.22 ** 2 - plan.x ** 2)
   const gap = space(s, i)
-  const near = distance(p) < 1.68
-  if (s.clock < .98 || (b.age > .48 && near) ||
+  if (canDunk(s, i)) return { dunk: true }
+  if (s.clock < .98 ||
       (b.age > plan.delay && (gap > 1.52 || b.age > plan.delay + 1.2))) {
     return { shoot: true }
   }
   let goal = seek(p, plan.x, plan.z, .83)
   if (!plan.deep && (b.age > plan.delay || distance(p, plan) < .58)) goal = seek(p, RIM.x, RIM.z, .85)
-  if (gap < 1.6 && b.age > .5 && p.dashCD === 0 && Math.hypot(goal.x, goal.z) > .5) goal.dash = true
+  for (let j = 1 - s.offense; j < s.players.length; j += 2) {
+    const q = s.players[j]
+    if (q.action !== 'guard' || distance(q, p) > 2.15) continue
+    // Cut across a planted defender before turning toward the basket.
+    const dx = q.x - p.x, dz = q.z - p.z
+    if (goal.x * dx + goal.z * dz < .15) continue
+    const side = dz * goal.x > dx * goal.z ? 1 : -1
+    goal = seek(p, p.x + dz * side, p.z - dx * side)
+    break
+  }
+  if (gap < 1.85 && b.age > .5 && p.dashCD === 0 && Math.hypot(goal.x, goal.z) > .5) goal.dash = true
   return goal
 }
 
@@ -515,14 +579,18 @@ function botInput(s, i, dt) {
   }
   const mark = s.players[i ^ 1]
   const onBall = b.owner === (i ^ 1)
-  const cushion = onBall ? 1.56 : 1.86
+  const cushion = onBall ? 1.35 : 1.86
   const d = Math.max(cushion, distance(mark))
   const input = seek(p, mark.x * (1 - cushion / d), mark.z + (RIM.z - mark.z) * cushion / d, onBall ? .78 : .68)
   if (ready(p)) {
-    if (b.kind === 'pass' && distance(p, b) < 1.6) input.steal = random(s) < dt * .96
-    else if (onBall && distance(p, mark) < 1.85) {
-      if (mark.charge > .32) input.shoot = random(s) < dt * 1.2
-      else if (distance(p, mark) < 1.32 && p.stealCD === 0) input.steal = random(s) < dt * .92
+    if (b.kind === 'pass' && b.age > .075 && distance(p, b) < 1.65 && !p.stealCD) {
+      input.steal = random(s) < dt * 1.8
+    } else if (b.kind === 'gather' && b.age > .065 && distance(p, b) < 1.65) {
+      input.shoot = random(s) < dt * (b.dunk ? 2 : 3.4)
+    } else if (onBall && distance(p, mark) < 1.95) {
+      input.guard = !s.clear && Math.cos(s.t * 2.6 + i) > -.18
+      if (mark.action === 'aim') input.shoot = random(s) < dt * 1.2
+      else if (b.age > .24 && distance(p, mark) < 1.32 && !p.stealCD) input.steal = random(s) < dt * .65
     }
   }
   return input
@@ -535,7 +603,7 @@ function tick(s, inputs, dt) {
   if (s.phase !== 'play') {
     for (const p of s.players) {
       p.vx = p.vz = 0
-      if (ready(p) || p.action === 'charge') action(p, 'idle', 0)
+      if (ready(p) || p.action === 'aim') action(p, 'idle', 0)
     }
     s.timer = Math.max(0, s.timer - dt)
     if (s.ball.kind === 'made') bounce(s.ball, dt)
@@ -552,13 +620,14 @@ function tick(s, inputs, dt) {
   movePlayers(s, dt)
   moveBall(s, dt)
   // A shot gathered before the buzzer still counts.
-  if (s.ball.kind === 'held' || s.ball.kind === 'pass') {
+  if (s.ball.kind === 'held' || s.ball.kind === 'pass' || (s.ball.kind === 'loose' && s.ball.shooter === -1)) {
     s.clock = Math.max(0, s.clock - dt)
     if (s.clock < 1e-8) {
       s.clock = 0
       s.phase = 'check'
       s.timer = 1.3
-      event(s, 'turnover', s.ball.owner < 0 ? s.ball.target : s.ball.owner, '進攻超時 · 交換球權')
+      const responsible = s.ball.owner >= 0 ? s.ball.owner : s.ball.target >= 0 ? s.ball.target : s.offense
+      event(s, 'turnover', responsible, '進攻超時 · 交換球權')
     }
   }
 }

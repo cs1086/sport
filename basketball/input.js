@@ -11,7 +11,7 @@ export function controls(root, keys, onChange, pause) {
   let x = 0, z = 0, stickId = null
 
   function emit() {
-    const [layout, dashKey, passKey, shootKey] = keys()
+    const [layout, dashKey, passKey, shootKey, guardKey, dunkKey] = keys()
     const alt = layout === 'WASD'
     const active = code => Number(down.has(code))
     const pressed = Array.from(touches.values())
@@ -25,6 +25,9 @@ export function controls(root, keys, onChange, pause) {
       dash: held('dash', dashKey) || down.has('ShiftLeft') || down.has('ShiftRight'),
       shoot: held('shoot', shootKey) || down.has('Space')
     }
+    // Extra basketball actions are absent from the other sports' layouts.
+    if (guardKey) input.guard = held('guard', guardKey)
+    if (dunkKey) input.dunk = held('dunk', dunkKey)
     for (const button of buttons) button.classList.toggle('pressed', input[button.dataset.control])
     onChange(input)
   }
@@ -37,7 +40,9 @@ export function controls(root, keys, onChange, pause) {
       pause()
       return
     }
-    if (!/^(Arrow(Up|Left|Down|Right)|Key[WASDJLK]|Space|Shift(Left|Right))$/.test(e.code)) return
+    if (!/^(Arrow(Up|Left|Down|Right)|Space|Shift(Left|Right))$/.test(e.code) &&
+        !(e.code.startsWith('Key') && (keys().slice(1).includes(e.code.slice(3)) ||
+          (keys()[0] === 'WASD' && /^Key[WASD]$/.test(e.code))))) return
     if (!press && !down.has(e.code)) return
     e.preventDefault()
     if (e.repeat) return

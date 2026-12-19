@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090b15">
+  <title>霓虹拳陣｜貓哥體育</title>
+  <link rel="icon" href="../art/cat.svg">
+  <link rel="stylesheet" href="../fonts/tc.css">
+  <link rel="stylesheet" href="./menu.css">
+  <link rel="stylesheet" href="./play.css">
+  <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+  <script type="module" src="./menu.js"></script>
+<meta property="og:site_name" content="貓哥體育">
+<link rel="stylesheet" href="../home-link.css">
+</head>
+<body>
+<section id="select">
+  <header>
+    <div class="mark"><a class="sport-home" href="../" aria-label="返回運動大廳" title="返回貓哥體育">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+</a><div>霓虹<span>拳陣</span><small>NEON CLASH</small></div></div>
+    <div id="mode" role="group" aria-label="對戰模式">
+      <button data-mode="cpu" aria-pressed="true">挑戰電腦</button>
+      <button data-mode="versus" aria-pressed="false">同機雙人</button>
+    </div>
+    <nav aria-label="遊戲設定"></nav>
+  </header>
+  <main>
+    <div id="portraits">
+      <button data-side="0"></button>
+      <button data-side="1"></button>
+      <strong class="versus" aria-hidden="true">VS</strong>
+    </div>
+    <div id="picks">
+      <div id="level">
+        <h2>電腦難度</h2>
+        <div role="group" aria-label="電腦難度">
+          <button data-level="0">新手</button><button data-level="1">普通</button><button data-level="2">高手</button>
+        </div>
+      </div>
+      <div id="friends" hidden><h2>同機雙人</h2><p>雙人共用鍵盤或觸控操作</p></div>
+      <div class="characters">
+        <h2 id="choosing" aria-live="polite"></h2>
+        <div id="choices" role="group" aria-label="角色選單"></div>
+      </div>
+      <button id="battle">開始對戰</button>
+    </div>
+  </main>
+</section>
+<section id="fight" aria-label="霓虹拳陣" hidden></section>
+<dialog id="sheet" aria-labelledby="dialog-title"></dialog>
+<div id="toast" hidden role="status"></div>
+</body>
+</html>

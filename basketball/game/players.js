@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport1'
+import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport2'
 
 const { sin, cos, PI, min, max, abs, sqrt, atan2, exp } = Math
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
@@ -65,13 +65,14 @@ function animateAthlete(actor,index,scene,shadowMap) {
   let stride=index*.137, bounce=0, dribbleHand=-1, previousAction, yaw, run=0
   let lean=0, tilt=0, chest=0, height=.9, lastTime, lastX, lastZ, catchAge=0
   let lagX=0, lagZ=0, brace=0, hairLag=0, hairSwing=0, wasAirborne=false, landing=0
+  let aimStart=0, crouch=0
 
   return function pose(state,dt,ball) {
     const p=state.players[index], b=state.ball
     const {x,y,z,action,actionTime:remain}=p
     const t=state.t, has=b.owner===index, defense=index%2!==state.offense
     const reset=lastTime==null || t<lastTime || t-lastTime>.32 || Math.hypot(x-lastX,z-lastZ)>1.6
-    const dash=action==='dash', charge=action==='charge'
+    const dash=action==='dash', aiming=action==='aim', guarding=action==='guard'
     const shot=action==='shoot', dunk=action==='dunk', block=action==='block'
     const board=action==='rebound', jump=shot||dunk||block||board
     const pass=b.kind==='pass' && b.passer===index
@@ -89,8 +90,13 @@ function animateAthlete(actor,index,scene,shadowMap) {
       catchAge=has?1:0
       previousAction=null
       landing=0
+      crouch=guarding?1:0
       hairSwing=hairLag=brace=0
     }
+    if(aiming && previousAction!==action) aimStart=reset?t-.19:t
+    const held=aiming?t-aimStart:0
+    crouch=damp(crouch,guarding?1:0,24,dt)
+    const active=jump||has?0:crouch
     lastTime=t; lastX=x; lastZ=z
     if(has && !catchAge) bounce=.5
     catchAge=has?catchAge+dt:0
@@ -100,7 +106,7 @@ function animateAthlete(actor,index,scene,shadowMap) {
     landing=max(0,landing-dt)
     const adjust=reset?1:1-exp(-dt*25)
     const yawDelta=turn(heading-yaw)
-    yaw+=yawDelta*(1-exp(-dt*(shot||dunk||pass?44:dash||charge?27:15)))
+    yaw+=yawDelta*(1-exp(-dt*(shot||dunk||pass?44:dash||aiming||guarding?27:15)))
     root.position.set(x,y,z)
     root.rotation.y=yaw
     const sx=sin(yaw),cz=cos(yaw)
@@ -119,35 +125,46 @@ function animateAthlete(actor,index,scene,shadowMap) {
       pressure+=clamp((1.12-Math.hypot(dx,dz))/.39)*clamp((dx*cz-dz*sx)*2,-1,1)
     }
     brace=damp(brace,clamp(pressure,-1,1),14,dt)
-    const steal=action==='steal'?sin(PI*clamp(remain/.42)**2):0
+    const swipe=action==='steal'?clamp(1-remain/.42):0
+    const take=has && state.event?.type==='steal' && state.event.player===index
+      ? 1-smooth((t-state.event.time)/.24) : 0
+    const steal=max(take,smooth(swipe/.23)*(1-smooth((swipe-.38)/.62)))
     const stunned=action==='stun'?sin(PI*clamp(remain/.38)):0
-    const dip=charge?sin(PI*clamp(p.charge/.58)):0
-    const air=jump?smooth(remain/.165):0
+    // A held shot settles into one balanced set position. The jump and
+    // wrist snap always use the same timing, independent of how long it sits.
+    const dip=aiming?smooth(held/.113):0
+    const elapsed=jump?(dunk ? .70 : shot ? .56 : .58)-remain:0
+    const air=jump?smooth(remain/.165)*smooth(elapsed/.091):0
     const cross=dash?smooth(1-remain/.27):0
-    const stretch=dunk?smooth((.69-remain)/.32):0
-    const gather=charge?smooth((p.charge-.06)/.37):(shot||dunk?1:0)
-    const dribbling=has && !charge && !jump
-    run=damp(run,jump||charge?0:drive,19,dt)
+    const stretch=dunk?smooth((elapsed-.07)/.30):0
+    const cock=dunk?sin(PI*smooth(elapsed/.34)):0
+    const sweep=block?smooth((elapsed-.13)/.235):0
+    const contest=block?sin(PI*clamp(elapsed/.58)):0
+    const gather=aiming?smooth(held/.19):(shot||dunk?1:0)
+    const dribbling=has && !aiming && !jump
+    run=damp(run,jump||aiming?0:drive,19,dt)
     const cadence=1.44+min(speed,7)*.153
     stride=(stride+dt*cadence)%1
     if(catchAge>=.127) bounce=(bounce+dt*(1.98+run*.63))%1
     const dribble=dash?abs(cos(PI*cross)):1-(2*bounce-1)**2
     const phase=2*PI*stride
-    const guard=defense && !jump ? 1-.62*run : 0
+    const guard=defense && !jump ? mix(.58*(1-.62*run),1,active) : 0
     const sway=sin(phase)*run
     const shift=.017*sin(3.7*t+index)
     const guardShift=sin(2.47*t+index*1.48)*guard
     const impact=sin(PI*landing/.18)
     const neutral=.929-.114*guard-.074*run-.09*steal-.07*impact-.034*abs(brace)
-    const loaded=neutral-.087*dip-.045*(charge?1:0)-.064*(dash?1:0)
+    const loaded=neutral-.091*dip-.073*active-.064*(dash?1:0)
     const stance=loaded+.017*run*cos(2*phase)+.58*shift
     height=mix(height,mix(stance,.975,air),adjust)
-    const forwardLean=.145+.165*run*forward+.16*accel+.21*steal+.111*guard+.055*impact
+    const forwardLean=.145+.165*run*forward+.16*accel+.274*steal+.111*guard+.055*impact
     const windup=forwardLean+.221*(dash?1:0)+.118*dip-.36*stunned-.152*gather
-    lean=mix(lean,mix(windup,dunk ? .135 : shot?-.049:.04,air),adjust)
-    tilt=mix(tilt,-.13*bank-.118*run*lateral+.083*brace+.036*sway,adjust)
-    chest=mix(chest,.18*sway*forward+.14*brace+(dribbling ? .14*dribbleHand : 0)-.32*steal,adjust)
-    pelvis.position.set(-.032*sway-.043*brace+.026*guardShift,height,0)
+    const airborne=dunk ? .213*stretch-.173*cock : shot?-.049:.04+.137*contest
+    lean=mix(lean,mix(windup,airborne,air),adjust)
+    tilt=mix(tilt,-.13*bank-.118*run*lateral+.083*brace+.036*sway-.083*steal-.105*contest-.156*stretch*air,adjust)
+    const twist=.18*sway*forward+.14*brace+(dribbling ? .14*dribbleHand : 0)
+    chest=mix(chest,twist-.391*steal+.294*contest+(.31*stretch-.42*cock)*air,adjust)
+    pelvis.position.set(-.032*sway-.043*brace+(.026+.05*active)*guardShift,height,.082*steal)
     pelvis.rotation.set(.066,-.083*sway*forward,.021*sway)
     body.position.copy(pelvis.position)
     body.rotation.set(lean,chest,tilt,'YXZ')
@@ -165,21 +182,21 @@ function animateAthlete(actor,index,scene,shadowMap) {
 
     // The release coordinates match sim.js in metres, regardless of height.
     const r=radius/scale
-    if(shot || dunk || charge) {
+    if(shot || dunk || aiming) {
       const transition=action!==previousAction
       if(reset)pocket.set(0,0,0)
       else if(transition)pocket.copy(localBall)
-      const lift=shot?smooth((.56-remain)/.16):stretch
+      const lift=shot?smooth(elapsed/.16):stretch
       const release=(dunk?3.25-.92:2.06)/scale
-      localBall.set(mix(dribbleHand*.146,-.076,gather)*(1-lift),
-        mix(1.075-.125*dip,1.704,gather),.438)
-      localBall.y=mix(localBall.y,release,lift)
-      localBall.z=mix(localBall.z,(dunk ? .55 : .49)/scale,lift)
+      localBall.set(mix(dribbleHand*.146,-.076,gather)*(1-lift)-.294*cock,
+        mix(1.075-.125*dip,1.638+.44*shift,gather),.394)
+      localBall.y=mix(localBall.y,release,lift)+.179*cock
+      localBall.z=mix(localBall.z,(dunk ? .55 : .49)/scale,lift)-.376*cock
       // Preserve the bounce into the pickup, including a quick tap from
       // below the knee. A replay beginning mid-shot has no prior pocket.
       if(pocket.y>0 && !reset) {
-        const gatherTime=charge ? p.charge : (dunk ? .7 : .56)-remain
-        localBall.lerp(pocket,1-smooth(gatherTime/.083))
+        const gatherTime=aiming ? held : elapsed
+        localBall.lerp(pocket,1-smooth(gatherTime/(aiming ? .169:.124)))
       }
     } else if(has && jump) {
       localBall.set(0,1.31+.685*air,.387)
@@ -188,6 +205,7 @@ function animateAthlete(actor,index,scene,shadowMap) {
       const peak=.97-.154*run-.075*abs(brace)
       localBall.set(side*(.445+.073*abs(brace)),r+dribble*(peak-r),.304+run*.189)
       if(has && catchAge<.127) localBall.lerp(tmp.set(0,1.29,.389),1-smooth(catchAge/.127))
+      if(take)localBall.lerp(tmp.set(.166,.903,.788),take)
     }
     if(has) {
       ball.position.set(x+scale*(localBall.x*cz+localBall.z*sx),y+scale*localBall.y,
@@ -204,16 +222,16 @@ function animateAthlete(actor,index,scene,shadowMap) {
       const legMove=foot<stanceEnd?1-2*foot/stanceEnd:2*smooth(swing)-1-.31*sin(2*PI*swing)
       // Side shuffles have a wider base and shorter steps than a sprint.
       // Keep a gap even when a defender suddenly changes direction.
-      const spread=mix(.234+.113*guard,.109+.187*abs(lateral),run)
+      const spread=mix(.234+.113*guard,.109+.187*abs(lateral),run)+active*(.113+.127*run)
       const shuffle=clamp(lateral*excursion,-.192,.192)
-      const roll=jump ? .359*air : lift*(.57+.47*cos(PI*swing))
+      const roll=jump ? (.359+.211*cock-.135*contest)*air : lift*(.57+.47*cos(PI*swing))
       hip.set(s*.092*style.build,0,0).applyQuaternion(pelvis.quaternion).add(pelvis.position)
       ankle.set(s*spread+shuffle*legMove, .102+.235*lift,
         .088*s*(1-run)+excursion*legMove*forward-.073*lift+.289*s*steal)
       if(jump) {
         ankle.x=s*(.211-.068*air)
-        ankle.y=.102+air*(dunk&&s===1 ? .354 : .056)
-        ankle.z=air*((dunk ? .314 : .067)*s-(dunk ? .18 : .076))
+        ankle.y=.102+air*(dunk&&s===1 ? .36+.101*cock : .056+.107*contest)
+        ankle.z=air*((dunk ? .314+.135*cock : .067+.092*contest)*s-(dunk ? .18 : .076+.127*contest))
       }
       // The raised toe and heel follow the shoe's local pitch. Clear the
       // hardwood, including the frame before the jump starts to rise.
@@ -238,9 +256,9 @@ function animateAthlete(actor,index,scene,shadowMap) {
         ankle.x=mix(hip.x,ankle.x,shorten)
         ankle.z=mix(hip.z,ankle.z,shorten)
       }
-      solve(thigh,calf,hip,ankle,pole.set(.248*s+.205*lateral*run,0,1),.46,.444)
+      solve(thigh,calf,hip,ankle,pole.set((.248+.28*active)*s+.205*lateral*run,0,1),.46,.444)
       shoe.position.copy(ankle)
-      const footYaw=s*(.133+.138*guard)+lateral*.43*run
+      const footYaw=s*(.133+.138*guard+.154*active)+lateral*.43*run
       shoe.rotation.set(roll,footYaw,0,'YXZ')
       const shadowYaw=yaw+footYaw
       l.shadow.position.set(x+scale*(ankle.x*cz+ankle.z*sx+.066*sin(shadowYaw)),.016,
@@ -252,7 +270,12 @@ function animateAthlete(actor,index,scene,shadowMap) {
       // solved behind it. Finger direction remains independent of the elbow.
       shoulder.set(s*.202*style.build,.538+.034*air,0)
         .applyQuaternion(body.quaternion).add(body.position)
-      if(dunk && s===-1) shoulder.addScaledVector(tmp.set(.032,.043,.038),stretch*air)
+      if(dunk && s===-1) {
+        const reach=max(0,1-scale)
+        shoulder.addScaledVector(tmp.set(.029,.051+reach,.046+.46*reach),stretch*air)
+      }
+      if(block && s===-1) shoulder.addScaledVector(tmp.set(.024,.047,.034),contest)
+      if(steal && s===1) shoulder.z+=.048*steal
       const armCycle=legMove*forward
       const lead=s*guardShift
       wrist.set(s*(.333+.341*guard-.058*lead),height+.049+.231*guard+shift*s+.146*lead,
@@ -262,7 +285,7 @@ function animateAthlete(actor,index,scene,shadowMap) {
         .148-.374*armCycle+.292*shuffleArm),run)
       pole.set(s*.53,-.721,-.86)
       let oriented=false
-      if(charge && localBall.y<.93) {
+      if((aiming || shot || dunk) && localBall.y<.93) {
         if(s===dribbleHand) {
           wrist.copy(localBall)
           wrist.y=max(localBall.y+r+.04,.818)
@@ -271,40 +294,54 @@ function animateAthlete(actor,index,scene,shadowMap) {
           fingers.set(.139*s,-.073,1)
           oriented=true
         }
-      } else if(charge || shot || dunk || (has && jump)) {
+      } else if(aiming || shot || dunk || (has && jump)) {
         if(dunk && s===1) {
-          wrist.set(.63,height+.255,-.19)
+          // The free arm counterbalances the windmill, then sweeps out
+          // behind the hips while the shooting wrist rolls over the rim.
+          wrist.lerp(tmp.set(.526+.173*cock,height+.238+.236*cock,-.311*stretch+.393*cock),air)
+          normal.set(-.29,-.843,.432)
+          fingers.set(.776,-.219,-.597)
+          oriented=true
         } else {
           oriented=true
           const follow=shot?smooth((.4-remain)/.127):0
           if(s===-1 && !board) {
             normal.set(.18, .56+.41*gather,.84-.36*gather).normalize()
-            fingers.set(0,.83-.39*follow,.49+.49*follow)
+            fingers.set(.031,.594-.844*gather,1)
             if(dunk) {
-              normal.set(.39,.78,.51).normalize()
-              fingers.set(.054,1,.212)
+              normal.set(.29+.391*cock,.829,.417-.194*cock).normalize()
+              fingers.set(-.133*cock,-.313,.918)
             }
           } else {
             normal.set(-s,.138,.145).normalize()
             fingers.set(0,.69,.71)
           }
-          const contact=dunk ? -.036 : .029
-          wrist.copy(localBall).addScaledVector(normal,-r-contact).addScaledVector(fingers,-.077)
+          // Position the palm along its actual tangent. Subtracting a
+          // finger vector skewed into the ball would leave a visible gap.
+          fingers.addScaledVector(normal,-normal.dot(fingers)).normalize()
+          wrist.copy(localBall).addScaledVector(normal,-r-.021).addScaledVector(fingers,-.071)
           if(follow) {
             wrist.lerp(tmp.set(s<0?-.147:.459,s<0?2.082:1.76,.399),follow)
             normal.set(.08,1,0).normalize()
             fingers.set(0,-.61,1)
           }
           if(dunk && !has) {
-            const slam=smooth((.33-remain)/.152)
-            wrist.lerp(tmp.set(-.084,2.094,.477),slam)
-            fingers.set(.163,-slam,.938)
+            const slam=smooth((.33-remain)/.104)
+            wrist.lerp(tmp.set(-.084,2.127,.434),slam)
+            normal.lerp(tmp.set(.09,-.735,-.679),slam)
+            fingers.set(.163,-.918*slam,.938)
           }
           if(jump && !has) wrist.lerp(tmp.set(.438*s,1.056,.274),1-air)
           pole.set(s*.311,-1,.51)
         }
       } else if(dribbling) {
-        if(catchAge<.127) {
+        if(take) {
+          wrist.copy(localBall).add(tmp.set(.166*s,.066,-.093))
+          normal.set(-s,-.389,.521)
+          fingers.set(-.224*s,-.126,.971)
+          if(s===-1) wrist.lerp(tmp.set(-.556,height+.227,-.095),take)
+          oriented=true
+        } else if(catchAge<.127) {
           const primary=s===dribbleHand
           const tuck=smooth(catchAge/.127)
           normal.set(-s,.08,.217)
@@ -332,13 +369,44 @@ function animateAthlete(actor,index,scene,shadowMap) {
         normal.set(-s*.6,.04,.88)
         fingers.set(s*.33,.714,.45)
         oriented=true
-      } else if(jump) {
-        const contests=s===-1 || board
-        wrist.lerp(tmp.set(s*(contests ? .274 : .658),contests?2.115:1.803,.359),air)
-        normal.set(-s*.26,.133,1); fingers.set(0,1,.157)
+      } else if(block) {
+        // Reach vertically first, then swat across the shot line at the
+        // apex. The other arm and both feet trail the shoulder rotation.
+        if(s===-1) {
+          wrist.lerp(tmp.set(-.413+.478*sweep,2.154-.208*sweep,.173+.438*sweep),air)
+          normal.set(.39,-.135-.57*sweep,1)
+          fingers.set(.168+.255*sweep,1,.152+.473*sweep)
+        } else {
+          wrist.lerp(tmp.set(.743,1.8-.497*sweep,.166-.437*sweep),air)
+          normal.set(-.249,-.413,1)
+          fingers.set(.886,.431-.748*sweep,.059)
+        }
         oriented=true
-      } else if(steal && s===1) {
-        wrist.lerp(tmp.set(-.083,1.014,.849),steal)
+      } else if(board) {
+        wrist.lerp(tmp.set(s*.274,2.115,.359),air)
+        normal.set(-s*.26,.133,1)
+        fingers.set(0,1,.157)
+        oriented=true
+      } else if(steal) {
+        if(s===1) {
+          const rake=smooth((swipe-.073)/.445)
+          wrist.lerp(tmp.set(.511-.803*rake,clamp(b.y,.741,1.32)-.091*rake,.908),steal)
+          normal.set(-.72,.273,.21)
+          fingers.set(-.097,-.173,1)
+        } else {
+          wrist.lerp(tmp.set(-.661,height+.391,-.286),steal)
+          normal.set(-.13,-.859,.45)
+          fingers.set(-.872,-.23,-.377)
+        }
+        oriented=true
+      } else if(guarding) {
+        // Wide stance, one hand cutting off the passing lane and the
+        // other tracking the low dribble. Keep both up during a shuffle.
+        wrist.set(s*(.792-.041*lead),height+.54+.188*lead+shift,.293+.092*lead)
+        normal.set(-.112*s,.019-.189*lead,1)
+        fingers.set(.93*s,.279+.452*lead,.16)
+        pole.set(.21*s,-1,-.35)
+        oriented=true
       } else if(p.callTime>0 && s===1) {
         wrist.set(.402+.126*sin(t*21),1.985,.114)
       } else if(defense && run<.7) {
@@ -400,7 +468,7 @@ export function createPlayers(scene,characters) {
         ball.position.z+=offset*dz
       }
     }
-    spin+=delta*(b.owner<0 ? 10.1 : b.kind==='held' ? 1.6 : 0)
+    spin+=delta*(b.owner<0 ? 10.1 : b.kind==='held' && state.players[b.owner].action!=='aim' ? 1.6 : 0)
     ball.rotation.set(spin,.33,spin*.231)
     ballShadow.position.set(ball.position.x,.018,ball.position.z)
     ballShadow.scale.setScalar(1+ball.position.y*.32)

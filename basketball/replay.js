@@ -11,7 +11,6 @@ export function sample(a, b, t) {
       const before = a.players[i], player = pose(before, p)
       if (before.action === p.action) {
         player.actionTime = mix(before.actionTime, p.actionTime)
-        player.charge = mix(before.charge, p.charge)
       }
       return player
     }),

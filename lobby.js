@@ -41,7 +41,8 @@ document.querySelector('#help').addEventListener('click', () => {
 for (const card of cards) card.addEventListener('click', tick)
 document.addEventListener('keydown', event => {
   if (help.open || event.ctrlKey || event.metaKey || event.altKey) return
-  const step = {ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1}[event.key]
+  const row = cards[2]?.offsetTop > cards[0].offsetTop ? 2 : 1
+  const step = {ArrowRight:1, ArrowDown:row, ArrowLeft:-1, ArrowUp:-row}[event.key]
   if (!step) return
   event.preventDefault()
   const current = cards.indexOf(document.activeElement)
