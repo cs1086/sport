@@ -1,0 +1,17 @@
+# 貓哥野球美術來源
+
+下列五項素材取自 [Poly Haven](https://polyhaven.com/license)，採用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。遊戲只載入本機資源，無須在遊玩時連線至素材網站。列出作者方便追溯與替換。
+
+| 素材頁 | 作者 | public/venue/ 中的檔案 |
+| --- | --- | --- |
+| [Grass Ground](https://polyhaven.com/a/grass_ground) | Charlotte Baglioni | grass.webp、grass-nr.webp |
+| [Dirt Floor](https://polyhaven.com/a/dirt_floor) | eye-candy.xyz | clay.webp、clay-nr.webp |
+| [Kloppenheim 03 Pure Sky](https://polyhaven.com/a/kloppenheim_03_puresky) | Greg Zaal、Jarod Guest | day.webp |
+| [Industrial Sunset 02 Pure Sky](https://polyhaven.com/a/industrial_sunset_02_puresky) | Sergej Majboroda、Jarod Guest | sunset.webp |
+| [Qwantani Night Pure Sky](https://polyhaven.com/a/qwantani_night_puresky) | Greg Zaal、Jarod Guest | night.webp |
+
+地面使用 1024 × 1024 的漫反射、OpenGL 法線、粗糙度貼圖。帶 -nr 後綴的 WebP 使用 RG 兩通道存放法線 XY 分量，B 通道為粗糙度，均以線性資料讀取。地面著色器在 public/venue.js，草地重複單位約 2.51 公尺，泥土約 2.07 公尺。天空使用色調映射後的全景圖轉為 3072 × 1536 WebP。public/lighting.js 另產生 512 × 256 環境圖供粗糙度反射使用。
+
+球員、球衣印字、動作與球具由 public/players.js 及 public/baseball.js 建構。球場結構、觀眾、海港與電子看板由 public/stadium.js 及 public/venue.js 建構。標誌與介面為專案繪製。貓哥傳奇的截圖僅供比對，沒有打包入遊戲。球隊及制服均為虛構設計。
+
+沿用 Three.js 與 PeerJS 的 MIT 授權、Barlow Condensed 與 Noto Sans TC 的 SIL OFL 1.1 授權。網頁建置會將原授權文字複製至 licenses/。測試工具及離線轉檔工具不隨遊戲發行。

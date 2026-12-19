@@ -1,0 +1,25 @@
+.sport-home {
+  width: 44px;
+  height: 44px;
+  margin-right: 6px;
+  border-radius: 7px;
+  border: 1px solid #ffffff4d;
+  background: #0c1421de;
+  display: grid;
+  place-items: center;
+  color: white;
+  flex: none;
+}
+.sport-home:hover, .sport-home:focus-visible {
+  color: #ffcf38;
+  border-color: currentColor;
+}
+.sport-home svg { width: 23px; height: 23px }
+@media (max-width: 400px) {
+  .sport-home + img { display: none }
+  .sport-home { margin-right: 2px }
+}
+@media (max-width: 345px) {
+  #brand:has(.sport-home) { font-size: 16px }
+  .brand:has(.sport-home) { font-size: 15px }
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5ed">
+  <title>貓哥運動場｜Mao Ge Sports</title>
+  <meta name="description" content="選擇棒球或籃球，馬上單人開打，也可以開房邀朋友一起玩。">
+  <link rel="icon" href="./art/cat.svg">
+  <link rel="stylesheet" href="./fonts/tc.css">
+  <link rel="stylesheet" href="./lobby.css">
+  <script type="module" src="./lobby.js"></script>
+</head>
+<body>
+  <header>
+    <div class="logo"><img src="./art/cat.svg" alt=""><div>貓哥運動場<span lang="en">MAO GE SPORTS</span></div></div>
+    <div class="tools">
+      <button id="sound" type="button" title="關閉音效" aria-label="關閉音效">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/>
+          <path class="waves" d="M16 8.5q3 3.5 0 7M19 5.5q5.5 6.5 0 13"/>
+          <path class="muted" d="m16 9 6 6m0-6-6 6"/>
+        </svg>
+      </button>
+      <button id="help" type="button" aria-label="遊戲說明" title="遊戲說明" aria-haspopup="dialog">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7.6 8a4.43 4.43 0 1 1 7 3.45c-1.65 1.15-2.6 1.4-2.6 3.55M12 19.6v.1" stroke-width="3.1"/></svg>
+      </button>
+    </div>
+  </header>
+  <main>
+    <h1><span>選擇運動</span></h1>
+    <nav aria-label="運動項目">
+      <a class="sport" href="./baseball/" aria-label="棒球">
+    <img class="cover" src="./art/baseball.webp" alt="" fetchpriority="high">
+    <span class="title"><strong>棒球</strong><span lang="en">BASEBALL</span></span>
+    <span class="go"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h25M17 5l11 11-11 11"/></svg></span>
+  </a>
+<a class="sport" href="./basketball/" aria-label="籃球">
+    <img class="cover" src="./art/basketball.webp" alt="" fetchpriority="high">
+    <span class="title"><strong>籃球</strong><span lang="en">BASKETBALL</span></span>
+    <span class="go"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h25M17 5l11 11-11 11"/></svg></span>
+  </a>
+    </nav>
+    <footer>
+      <span class="keyboard"><kbd>←</kbd><kbd>→</kbd>切換</span>
+      <span class="keyboard"><kbd>Enter</kbd>進入遊戲</span>
+      <span class="touch">輕觸運動項目開始遊戲</span>
+    </footer>
+  </main>
+  <dialog aria-labelledby="help-title">
+    <form method="dialog"><button type="submit" aria-label="關閉"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></form>
+    <h2 id="help-title">遊戲說明</h2>
+    <h3>棒球</h3><p>選擇守位與球隊，按「快速開打」。移動游標瞄準，按空白鍵投球或揮棒。</p>
+<h3>籃球</h3><p>取暱稱、選球員，進入「單人練習」。方向鍵移動，按住 D 蓄力，在綠色區域放開投籃。</p>
+    <h3>和朋友一起玩</h3>
+    <p>在同一款運動中建立房間，把五碼房號分享給朋友。等朋友加入，由房主按「開始比賽」。</p>
+    <p>手機可以直接觸控操作。想換項目時，先退出比賽，再按大廳左上角的返回箭頭。</p>
+  </dialog>
+</body>
+</html>

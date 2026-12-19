@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hant" data-pages>
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#091523">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>貓哥野球｜Mao Ge Baseball</title>
+<link rel="icon" href="./icon.svg">
+<link rel="stylesheet" href="./main.css">
+<script type="importmap">{"imports":{"three":"./three/three.module.min.js","three/addons/":"./addons/"}}</script>
+<link rel="stylesheet" href="../home-link.css">
+</head>
+<body>
+<canvas id="scene" aria-label="港灣球場"></canvas>
+<section id="lobby">
+  <div class="shade"></div>
+  <div id="brand"><a class="sport-home" href="../" aria-label="返回運動大廳" title="返回運動大廳">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+</a><img src="./icon.svg" alt=""><div>貓哥野球<small>MAO GE BASEBALL</small></div></div>
+  <div id="seats" role="group" aria-label="選擇守位"></div>
+  <div id="location">
+    <svg aria-hidden="true" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 12Q17-3 32 12L17 30Z"/><path d="m10 20 7-7 7 7-7 8z"/><circle cx="17" cy="20" r="1.2" fill="currentColor"/></svg>
+    <div>港灣球場<small>SUNPORT PARK</small></div><i></i>
+    <span data-icon="sun"></span><button id="weather" title="切換球場時段">日場　・　晴朗</button>
+  </div>
+  <div id="chooser">
+    <div class="topline"><b>選擇守位</b><span id="people"></span></div>
+    <div id="ticket">
+      <div id="art">
+        <div class="jersey" aria-hidden="true"></div>
+        <div id="portrait"></div>
+        <div id="role"><b id="short">SS</b><strong id="posName">游擊手</strong><small id="english">SHORTSTOP</small></div>
+      </div>
+      <div class="paper">
+        <label id="nickname"><span data-icon="person"></span><input aria-label="球員名稱" type="text" maxlength="10" autocomplete="nickname" placeholder="輸入球員名稱"><span data-icon="pen"></span></label>
+        <div class="teams" role="group" aria-label="選擇球隊"><button data-team="1"><i>H</i>港灣藍隊</button><button data-team="0"><i>S</i>烈日橘隊</button></div>
+        <div id="setup"><b>比賽局數</b><div><button data-inn="1">1 局</button><button data-inn="3" class="on">3 局</button></div></div>
+        <div id="roomInfo" hidden><button id="copy" title="複製房號"><span id="roomKey"></span><span data-icon="copy"></span></button><button id="members">成員</button><button id="exitRoom">離開</button></div>
+        <button id="start" class="primary"><span data-icon="play"></span><b>快速開打</b><span class="chev" aria-hidden="true"></span></button>
+        <div id="multi"><button id="create"><span data-icon="plus"></span>建立房間</button><button id="join"><span data-icon="group"></span>加入房間</button></div>
+      </div>
+    </div>
+    <div id="fill"><span data-icon="bot"></span>空缺守位由 AI 自動補上</div>
+  </div>
+</section>
+<section id="hud" hidden>
+  <div id="board">
+    <div id="runs"><div><i>S</i>烈日 <b>0</b></div><div><i>H</i>港灣 <b>0</b></div></div>
+    <div id="diamond"><i></i><i></i><i></i><b>1 ▲</b></div>
+    <div id="counts"><div>B<i></i><i></i><i></i></div><div>S<i></i><i></i></div><div>O<i></i><i></i></div></div>
+  </div>
+  <div id="view"><button id="camera" class="round" aria-label="切換視角" title="切換視角（V）" data-icon="camera"></button><button id="chat" class="round" aria-label="聊天" title="聊天（Enter）" data-icon="chat"></button></div>
+  <div id="banner" role="status" hidden></div>
+  <div id="floatNames"></div>
+  <div id="gameLog"></div>
+  <div id="zone" hidden><div id="reticle"></div><div id="target"></div></div>
+  <div id="beat" hidden><div></div><i></i></div>
+  <div id="feedback" role="status"></div>
+  <div id="hint"></div>
+  <div id="bottom">
+    <button id="identity" aria-label="查看球員數據" title="查看本場表現"><b></b><span><strong></strong><small></small></span><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M5 20v-7m7 7V4m7 16V9"/></svg></button>
+    <div id="options">
+      <div id="pitches" role="group" aria-label="選擇球種"><button data-pitch="fast">直球</button><button data-pitch="curve">曲球</button><button data-pitch="change">變速</button></div>
+      <label id="power">力道<input aria-label="力道" type="range" min="0" max="100" value="45"><b>45%</b></label>
+    </div>
+    <div id="fieldActions" role="group" aria-label="傳球目標"><button data-base="1">1 一壘</button><button data-base="2">2 二壘</button><button data-base="3">3 三壘</button><button data-base="4">4 本壘</button></div>
+    <div id="baseActions"><button id="back">退壘 S</button><button id="forward">進壘 W</button></div>
+    <button id="act" class="primary"></button>
+  </div>
+  <div id="stick" hidden><i></i></div>
+  <canvas id="radar" width="360" height="270" hidden></canvas>
+  <div id="chatLog"></div>
+  <form id="say" hidden><select aria-label="頻道"><option value="team">隊頻</option><option value="all">全場</option></select><input placeholder="輸入戰術或訊息" aria-label="訊息" maxlength="65"><button>送出</button></form>
+</section>
+<nav aria-label="遊戲工具">
+ <button class="round" id="visuals" aria-label="畫面設定" title="畫面設定"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
+ <button class="round" id="audio" aria-label="開關音效" title="開關音效" data-icon="sound"></button>
+ <button class="round" id="how" aria-label="玩法說明" title="玩法說明" data-icon="help"></button>
+ <button class="round" id="quit" aria-label="離開比賽" title="離開比賽" data-icon="exit" hidden></button>
+</nav>
+<div id="toast" role="status" hidden></div>
+<dialog id="modal"><div class="sheet"><button class="close" data-icon="close" aria-label="關閉"></button><div id="content"></div></div></dialog>
+<div id="load" role="status"><img src="./icon.svg" alt=""><strong>貓哥野球<small>MAO GE BASEBALL</small></strong><div></div><b>球場準備中</b><button id="retry" class="primary" hidden>重新載入</button></div>
+<script type="module" src="./main.js"></script>
+</body></html>

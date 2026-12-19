@@ -1,0 +1,295 @@
+#match {
+  position:fixed; inset:0; isolation:isolate; overflow:hidden; background:#0b1019; color:#fff;
+  touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none
+}
+.loading {position:absolute; inset:0; display:grid; place-items:center; font:900 1.35rem var(--cn)}
+#match canvas,#overlay {position:absolute; inset:0; width:100%; height:100%}
+#overlay {
+  --accent:#ff713b; --midnight:#080e19; --matte:linear-gradient(120deg,#1d2839f5,#070c15f5);
+  --stroke:1px solid #ffffff42; --elev:0 .25em .8em #0207144a,0 .06em .16em #0306106b;
+  --top:max(2.5dvh,env(safe-area-inset-top)); --bottom:max(3.2dvh,env(safe-area-inset-bottom));
+  --left:max(2.2vw,env(safe-area-inset-left)); --right:max(2.2vw,env(safe-area-inset-right));
+  font:900 clamp(12px,min(1.15vw,1.9dvh),21px)/1.2 var(--cn);
+  pointer-events:none; background:linear-gradient(#0005,transparent 15%,transparent 81%,#03050e66)
+}
+#overlay .gold,#overlay.gold {--team:#ffc53d; --tone:#ffd562; --type:#111624}
+#overlay .blue,#overlay.blue {--team:#215ce8; --tone:#7db4ff; --type:white}
+#overlay :is(b,i,em,strong) {font-style:normal}
+#overlay button,#stick {pointer-events:auto; touch-action:none}
+#overlay button {translate:none; line-height:1}
+#overlay .square {
+  position:absolute; top:var(--top); right:var(--right); width:max(44px,3em); height:max(44px,3em);
+  color:#fff; background:var(--matte); border:var(--stroke); border-radius:.3em;
+  box-shadow:var(--elev); font-size:1em; display:grid; place-items:center; padding:0
+}
+#overlay .square svg {transform:none; width:1.45em; height:1.45em}
+#overlay .square:hover {color:var(--accent)}
+#overlay .square:active {scale:.94}
+.matchName,.scoreboard,.score,.score span,.score-call,.replay-label,.energy,.buttons,.move,#hint,#stick {display:flex; align-items:center}
+.matchName,.scoreboard,.score-call,.replay-label {
+  position:absolute; background:var(--matte); border:var(--stroke); border-radius:.22em; box-shadow:var(--elev); overflow:hidden
+}
+.matchName,.scoreboard,.replay-label {top:var(--top)}
+.matchName,.replay-label {left:var(--left)}
+.matchName {
+  gap:.72em; padding-right:1.05em; height:4.6em; border-left:.2em solid var(--team);
+  background:linear-gradient(112deg,#0b101b 55%,#0b101bcf)
+}
+.matchName .avatar {height:100%; width:4.55em; background-color:var(--team); clip-path:polygon(0 0,100% 0,88% 100%,0 100%)}
+.matchName>div {min-width:6.9em}
+.matchName strong,.score-call div span,.tag span {
+  display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:9em
+}
+#overlay .matchName strong {font:900 1.09em/1.26 var(--cn); max-width:min(9em,12vw)}
+.matchName span {display:flex; align-items:center; gap:.47em; color:#e4e8f5; font-size:.76em; margin:.12em 0}
+#overlay .matchName :is(em,b) {font:900 1.18em/1.1 Barlow,sans-serif; letter-spacing:.04em}
+.matchName span em {color:var(--tone)}
+.matchName span b {padding-left:.5em; border-left:1px solid #ffffff55}
+.energy {gap:.32em}
+.energy svg {height:.85em; width:.85em; color:var(--tone)}
+.energy i {
+  width:100%; height:.38em; background:#495267; transform:skewX(-18deg);
+  mask:repeating-linear-gradient(to right,#000 0 calc(10% - 1.5px),transparent calc(10% - 1.5px) 10%)
+}
+.energy b {display:block; height:100%; width:var(--energy,100%); background:var(--tone)}
+
+/* Symmetric broadcast score bug. Period time and possession clock stay distinct. */
+.scoreboard {left:50%; translate:-50%; height:3.8em; background:#080e19}
+.scoreboard .score {height:100%; position:relative; width:8.88em}
+.scoreboard .score.blue {flex-direction:row-reverse}
+.scoreboard .score span {
+  flex:1; justify-content:center; height:100%; font-size:1.15em; letter-spacing:.04em;
+  white-space:nowrap; isolation:isolate; position:relative; overflow:hidden; color:var(--type);
+  background:linear-gradient(145deg,#ffffff23 0%,transparent 42%,#04091224),var(--team)
+}
+.scoreboard .score span svg {
+  position:absolute; width:5.6em; height:5.6em; top:-.9em; left:-2.7em;
+  z-index:-1; opacity:.15; transform:rotate(18deg); stroke-width:.86
+}
+.scoreboard .blue span svg {left:auto; right:-2.7em; scale:-1 1}
+#overlay .score strong {font:400 2.36em/1 Anton,sans-serif; text-align:center; width:1.52em}
+.score.attack:after {
+  content:''; position:absolute; bottom:0; right:.5em; width:2.57em; height:.18em;
+  background:var(--tone); box-shadow:0 -.08em .62em var(--team)
+}
+.score.blue.attack:after {right:auto; left:.5em}
+.period,.shot-clock {
+  display:grid; align-content:center; text-align:center; height:100%; gap:.13em; background:#1b2434
+}
+.period {width:5.32em}
+.shot-clock {width:3.1em; background:#2b1b19; color:#ff8653}
+.scoreboard :is(.period,.shot-clock) span {font-size:.69em; letter-spacing:.06em}
+#overlay .scoreboard :is(.period,.shot-clock) b {font:400 1.65em/1.04 Anton,sans-serif; letter-spacing:.025em}
+.shot-clock.urgent {color:#fff; background:#d93618}
+.shot-clock.urgent b {animation:shot-warning 1s ease-out infinite}
+@keyframes shot-warning {0%{scale:1.1} 25%{scale:1}}
+
+/* Floating indicators stay small so a player's silhouette is always readable. */
+.tag {
+  position:absolute; top:0; left:0; will-change:transform; padding-bottom:.42em; color:white;
+  font:800 .76em/1.4 system-ui,sans-serif; text-align:center; white-space:nowrap
+}
+.tag span {
+  padding:.06em .48em; background:#080e19e8; border-radius:.2em; max-width:min(7.5em,15vw);
+  border-left:.23em solid var(--tone); box-shadow:0 .12em .34em #01030a52
+}
+.tag.local {z-index:1; font:900 1em/1.15 Barlow,sans-serif; letter-spacing:.07em; padding-bottom:.54em}
+.tag.local span {background:var(--team); color:var(--type); padding:.13em .55em .18em; border:1px solid #ffffff85}
+.tag.local:after,.tag.possession:after,.tag.target:after {
+  content:''; position:absolute; bottom:0; left:50%; translate:-50%;
+  border:.4em solid transparent; border-top:.48em solid var(--team); border-bottom:none;
+  filter:drop-shadow(0 1px 1px #0008)
+}
+.tag.possession:not(.local) span {background:var(--team); color:var(--type)}
+.tag.target:not(.local) span {box-shadow:0 0 0 1px white,0 .12em .34em #01030a52}
+.tag.target:before,.tag.calling:before {
+  content:'傳球'; display:block; width:max-content; margin:0 auto .2em; font:900 .93em/1.45 var(--cn);
+  color:#0b1221; background:#fff; padding:0 .45em; border-radius:.16em; box-shadow:0 .1em .2em #0005
+}
+.tag.target.local:before {content:'接球'}
+.tag.calling:before {content:'要球'; background:#ffb06e}
+#count {
+  position:absolute; top:35%; left:50%; translate:-50%; font:900 min(17dvh,23vw)/1 Barlow,sans-serif;
+  color:white; text-shadow:0 .032em var(--accent),0 .057em .15em #030716b0; transform:skewX(-7deg)
+}
+.readout {
+  position:absolute; bottom:calc(var(--bottom) + 1.07em); left:50%; translate:-50%;
+  display:grid; justify-items:center; gap:.75em; text-align:center; white-space:nowrap
+}
+#hint,#feedback {
+  border-radius:.25em; box-shadow:var(--elev); font:900 .95em/1.42 var(--cn); background:var(--matte);
+  color:#fff; border:var(--stroke); padding:.42em .95em
+}
+#hint {gap:.84em}
+#hint em {color:var(--tone)}
+#hint span {padding-left:.82em; border-left:1px solid #ffffff4f}
+#hint.alert em {color:#ff9565}
+#feedback {font-size:1.12em; border-left:.24em solid var(--team)}
+#meter {
+  position:relative; width:min(17em,42vw); height:1.2em; background:#080d19ee; border:.17em solid #fff;
+  box-shadow:0 .08em .36em #0009; border-radius:.25em
+}
+#meter:before,#meter i,#meter b {position:absolute; top:0; height:100%; display:block}
+#meter:before {content:''; left:0; width:var(--charge); background:linear-gradient(to right,#ed5724,#ffa553)}
+#meter i {background:#40e78a; border-inline:1px solid #fff}
+#meter b {left:var(--charge); translate:-50% -24%; width:.3em; height:192%; background:#fff; box-shadow:0 0 0 .08em #081029}
+#meter.perfect {border-color:#8dffb8; box-shadow:0 0 1em #3fff83b8}
+
+/* Keep the movement hint and primary controls away from the lane. */
+.buttons {
+  position:absolute; bottom:calc(var(--bottom) + .65em); left:var(--left); right:var(--right);
+  gap:1.17em; align-items:flex-end; justify-content:flex-end
+}
+.buttons .move {align-self:center; margin-right:auto; gap:.65em; padding:.57em .9em; border-radius:.23em; border:var(--stroke); background:var(--matte)}
+#overlay .buttons kbd {
+  font:800 .9em/1.45 system-ui,sans-serif; display:block; min-width:1.75em; padding:0 .32em; border-radius:.21em;
+  color:#0b101c; background:#f8faff; box-shadow:0 .11em .06em #8a94a7
+}
+#overlay .buttons button {
+  --size:4.45em; position:relative; width:var(--size); height:var(--size); flex:none; border-radius:50%;
+  color:#fff; background:linear-gradient(145deg,#263449ed 0%,#0b1424f2 78%); border:1px solid #d0dcf799;
+  box-shadow:0 .16em .44em #02041161,inset 0 0 0 2px #090f19; padding:0 0 .28em;
+  display:grid; gap:.07em; place-items:center; align-content:center; font:inherit; transition:scale .09s,filter .09s
+}
+#overlay .buttons button[data-control=shoot] {
+  --size:5.65em; background:linear-gradient(140deg,#ff8745 5%,#ef4f17 82%);
+  box-shadow:0 .18em .62em #0407135c,inset 0 0 0 2px #a5360c; border-color:#ffc6a2
+}
+.buttons button b {height:1.65em}
+.buttons button b svg {height:100%; width:auto; aspect-ratio:1}
+.buttons button[data-control=shoot] b {height:2em}
+.buttons button span {font-size:.9em; line-height:1.17}
+.buttons button[data-control=shoot] span {font-size:1.04em}
+.buttons button kbd {position:absolute; bottom:-.79em; left:50%; translate:-50%}
+#overlay .buttons button:hover {border-color:white}
+#overlay .buttons button.pressed {scale:.91; filter:brightness(1.32); border-color:white}
+#overlay .buttons .cooldown {cursor:default}
+.buttons button.cooldown :is(span,b) {opacity:.22}
+.buttons .cooldown:before {
+  content:''; position:absolute; inset:-2px; border-radius:50%;
+  background:conic-gradient(#ff9969 var(--ready),#49526199 0);
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0)
+}
+#overlay .buttons button i {position:absolute; font:400 1.5em/1 Anton,sans-serif; text-shadow:0 1px 2px #000}
+#stick {display:none}
+#match:not([hidden])~dialog .modalbody:has(.finalscore) .square {display:none}
+
+/* The replay clock runs only during a made basket's dead-ball interval. */
+.replay-label,.score-call {display:none}
+.replaying :is(.buttons,.matchName,.readout,.nameplates,#count) {visibility:hidden}
+.replaying .replay-label,.replaying .score-call {display:flex}
+.replay-label {
+  padding:.65em 1em; gap:.6em; letter-spacing:.06em; border:0;
+  background:linear-gradient(110deg,#dc4217,#f66124)
+}
+.replay-label:after {
+  content:''; background:white; position:absolute; bottom:0; left:0; width:100%; height:.18em;
+  transform-origin:left; transform:scaleX(var(--progress))
+}
+.replay-label svg {width:1em; height:1em}
+.score-call {
+  bottom:calc(var(--bottom) + .6em); left:var(--left); height:5.6em; gap:1em;
+  border-left:.26em solid var(--team); animation:basket .25s cubic-bezier(.22,.68,.32,1)
+}
+.score-call .avatar {height:100%; width:5.2em; background-color:var(--team)}
+.score-call div {min-width:7em}
+.score-call div span {font-size:.95em; color:var(--tone); margin-bottom:.12em}
+#overlay .score-call strong {font:900 1.52em/1.24 var(--cn)}
+#overlay .score-call b {
+  font:400 2.8em/1 Anton,sans-serif; height:100%; width:2em; display:grid; place-items:center; color:var(--type);
+  background:var(--team); padding-left:.15em; clip-path:polygon(15% 0,100% 0,100% 100%,0 100%)
+}
+@keyframes basket {from{transform:translateX(-16%); opacity:0}to{transform:none; opacity:1}}
+
+/* Thumb controls form a triangle. Keep their positions fixed on possession changes. */
+@media (pointer:coarse),(max-width:780px),(max-aspect-ratio:1/1) {
+  #overlay {
+    --pad-size:clamp(48px,min(7.65vw,14dvh),75px);
+    --thumb-bottom:max(6dvh,calc(env(safe-area-inset-bottom) + 6px));
+    --thumb-left:max(4vw,calc(env(safe-area-inset-left) + 6px));
+    --thumb-right:max(4vw,calc(env(safe-area-inset-right) + 6px));
+    font-size:clamp(10.5px,min(1.9vw,2.65dvh),16px)
+  }
+  .buttons {position:absolute; inset:0; display:block}
+  #overlay .buttons kbd,.buttons .move {display:none}
+  #overlay .buttons button {
+    --size:var(--pad-size); position:absolute; font-size:calc(var(--pad-size) * .225);
+    padding:0; gap:.17em
+  }
+  #overlay .buttons button[data-control=shoot] {
+    --size:calc(var(--pad-size) * 1.34); bottom:calc(var(--thumb-bottom) + .28 * var(--pad-size)); right:var(--thumb-right)
+  }
+  .buttons button[data-control=pass] {
+    bottom:var(--thumb-bottom); right:calc(var(--thumb-right) + var(--pad-size) * 1.58)
+  }
+  .buttons button[data-control=dash] {
+    bottom:calc(var(--thumb-bottom) + var(--pad-size) * 1.78); right:calc(var(--thumb-right) + var(--pad-size) * .12)
+  }
+  #stick {
+    display:grid; place-items:center; position:absolute; bottom:var(--thumb-bottom); left:var(--thumb-left);
+    width:calc(2.1 * var(--pad-size)); aspect-ratio:1; border-radius:50%;
+    background:radial-gradient(circle,#0814278f 40%,#0814275c 41%); border:2px solid #f7fbff99;
+    box-shadow:0 2px 9px #0003,inset 0 0 0 3px #05112855
+  }
+  #stick:before {
+    content:''; position:absolute; inset:4%; border-radius:50%; background:repeating-conic-gradient(from -4deg,#ffffffbd 0 8deg,transparent 8deg 90deg);
+    mask:radial-gradient(farthest-side,transparent 88%,#000 89%)
+  }
+  #stick b {
+    display:block; width:45%; aspect-ratio:1; border-radius:50%; background:linear-gradient(#ffffffef,#cad3dfeb);
+    box-shadow:0 .28em 1em #0207135c,inset 0 .14em white; border:1px solid #19203280
+  }
+  #stick.active {border-color:white; background-color:#0f1e3575}
+  #stick.active b {background:#fff}
+  .readout {bottom:var(--thumb-bottom)}
+  #meter {width:min(19em,35vw)}
+  .tag {font-size:.9em}
+  .tag.local {font-size:1.1em}
+  .tag span {max-width:min(6em,13vw)}
+}
+@media (max-width:740px) and (orientation:landscape) {
+  .matchName {gap:.4em; padding-right:.48em; height:4em}
+  .matchName .avatar {width:3.5em}
+  .matchName>div {min-width:5.2em}
+  #overlay .matchName strong {max-width:9vw}
+  .matchName span b {display:none}
+  .readout {font-size:1em}
+}
+@media (max-aspect-ratio:1/1),(max-width:580px) {
+  #overlay {
+    font-size:clamp(10px,3.02vw,18px); --pad-size:clamp(48px,min(14.4vw,7.5dvh),79px);
+    background:linear-gradient(#02081570,transparent 20%,transparent 68%,#07122491 82%,#040a14ee);
+    --top:max(2dvh,calc(env(safe-area-inset-top) + 5px));
+    --left:max(3.5vw,calc(env(safe-area-inset-left) + 4px));
+    --right:max(3.5vw,calc(env(safe-area-inset-right) + 4px));
+    --thumb-bottom:max(5.7dvh,calc(env(safe-area-inset-bottom) + 14px))
+  }
+  .scoreboard {left:var(--left); translate:none; font-size:min(1em,calc((93vw - 56px) / 26.3))}
+  .matchName,.replay-label {top:calc(var(--top) + max(52px,4.65em))}
+  .matchName {height:4em}
+  .matchName .avatar {width:3.8em}
+  #overlay .matchName strong {max-width:8em}
+  .readout {bottom:calc(var(--thumb-bottom) + 3.16 * var(--pad-size))}
+  #meter {width:min(56vw,20em)}
+  .tag {font-size:clamp(9px,2.35vw,14px)}
+  .tag.local {font-size:clamp(10px,2.85vw,16px)}
+  .tag span {max-width:5.7em}
+}
+@media (max-width:580px) and (orientation:landscape) {
+  #overlay {font-size:10px}
+  .scoreboard {left:50%; translate:-50%; font-size:clamp(8.6px,2vw,10px)}
+  .matchName,.replay-label {top:calc(var(--top) + 4.65em)}
+  .readout {bottom:var(--thumb-bottom)}
+  #meter {width:32vw}
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .readout {bottom:max(3.5dvh,calc(env(safe-area-inset-bottom) + 5px))}
+  .readout:has(#meter:not([hidden])) {display:flex;align-items:center;gap:.7em}
+  #meter:not([hidden]) ~ #hint em,.readout:has(#meter:not([hidden])) #feedback {display:none}
+  #meter:not([hidden]) ~ #hint span {padding:0;border:0}
+  #meter {width:min(17em,25vw)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .shot-clock.urgent b,.score-call {animation:none}
+  #overlay .buttons button {transition:none}
+}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d10">
+  <title>貓哥籃球</title>
+  <meta property="og:title" content="貓哥籃球">
+  <link rel="icon" href="./art/mark.svg">
+  <link rel="preload" href="./art/guard.webp" as="image">
+  <link rel="stylesheet" href="./fonts/noto-sans-tc/900.css?v=arena2">
+  <link rel="stylesheet" href="./style.css?v=arena2">
+  <link rel="stylesheet" href="./match.css?v=arena2">
+  <script type="importmap">{"imports":{"three":"./three/three.module.js?v=arena2"}}</script>
+<link rel="stylesheet" href="../home-link.css">
+</head>
+<body>
+  <div id="menu">
+    <div id="artwork" aria-hidden="true">
+      <img src="./art/guard.webp" alt="" fetchpriority="high">
+      <img src="./art/forward.webp" alt="">
+      <img src="./art/center.webp" alt="">
+    </div>
+    <header>
+      <div class="brand"><a class="sport-home" href="../" aria-label="返回運動大廳" title="返回運動大廳">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+</a><img src="./art/mark.svg" alt=""><span>貓哥<i>籃球</i></span></div>
+      <nav aria-label="遊戲設定" id="tools"></nav>
+    </header>
+    <main></main>
+    <aside id="signature"></aside>
+    <footer><span id="status" role="status">連線中</span><div id="hints"></div></footer>
+  </div>
+  <section id="match" hidden></section>
+  <dialog aria-labelledby="modal-title"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <script src="./peerjs.min.js?v=arena2"></script>
+  <script type="module" src="./app.js?v=arena2"></script>
+</body>
+</html>

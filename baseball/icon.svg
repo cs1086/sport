@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 100">
+  <title>貓哥野球</title>
+  <g stroke-linejoin="round">
+    <path fill="#081421" stroke="#081421" stroke-width="7" d="M5 9 30 19Q52 9 74 19L99 9 95 48 98 59 84 67 84 73 52 96 20 73 20 67 6 59 9 48Z"/>
+    <path fill="#ffca57" stroke="#ffedbb" stroke-width="1.8" d="M5 9 30 19Q52 9 74 19L99 9 95 48 98 59 84 67 84 73 52 96 20 73 20 67 6 59 9 48Z"/>
+    <path fill="#101e2f" d="M11 17 32 26Q52 16 72 26L93 17 89 47 92 57 78 64 78 70 52 89 26 70 26 64 12 57 15 47Z"/>
+    <path fill="#e79c30" d="m17 25 11 5-9 8Zm70 0-11 5 9 8Z"/>
+    <path fill="#fff7e5" d="M21 41Q24 23 52 23T83 41L61 54 52 47 43 54Z"/>
+    <g fill="none" stroke="#ad3c25">
+      <path stroke-width="1.6" d="M30 27Q45 33 37 50M74 27Q59 33 67 50"/>
+      <path stroke-width="5.2" stroke-dasharray="1.8 3.6" d="M32 28Q44 33 37 49M72 28Q60 33 67 49"/>
+    </g>
+    <path fill="#ffcf63" d="m22 46 18 9-9 1Zm60 0-18 9 9 1Z"/>
+    <path fill="#fff7e5" d="m18 55 20 6 14-6 14 6 20-6-14 10v4L52 83 32 69v-4Z"/>
+    <path fill="#0a1c30" d="M43 61h18l-9 8Zm-8 3-23-3 21 6Zm34 0 23-3-21 6ZM40 71l12 4 12-4-12 9Z"/>
+  </g>
+</svg>

@@ -1,0 +1,305 @@
+import * as field from './ballpark.js';
+import {cancelInput,installGame, paint,reset,playSound} from './match.js';
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+const icons={
+ moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
+ sound:'M11 4 5 9H2v6h3l6 5z M15 8q4 4 0 8 M18 5q7 7 0 14',
+ off:'M11 4 5 9H2v6h3l6 5z M16 9l6 6m0-6-6 6',
+ help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4 2.82q-1 .35-1 2 M12 17h.01',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5',
+ person:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z',
+ pen:'M3 17 17 3q1-1 2 0l2 2q1 1 0 2L7 21l-5 1z M15 5l4 4',
+ plus:'M12 5v14M5 12h14',
+ group:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M17 4q6 4 0 8m2 3q3 1 3 5',
+ play:'M6 3 21 12 6 21Z',bot:'M4 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18V9Q2 7 4 7 M12 3V7M8 12v3m8-3v3',
+ exit:'M9 4H3v16h6m-1-8h13m-5-5 5 5-5 5',close:'M5 5l14 14M19 5 5 19',
+ camera:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ chat:'M3 4h18v13H9l-6 4zM8 10h8',
+ copy:'M8 8h13v13H8zM4 16H3V3h13v1'
+};
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(k==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[k]+'"/></svg>';
+all('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
+const names={P:['投手','PITCHER'],C:['捕手','CATCHER'],'1B':['一壘手','FIRST BASE'],'2B':['二壘手','SECOND BASE'],'3B':['三壘手','THIRD BASE'],SS:['游擊手','SHORTSTOP'],LF:['左外野','LEFT FIELD'],CF:['中外野','CENTER FIELD'],RF:['右外野','RIGHT FIELD']};
+const labels=Object.keys(names);
+const modal=$('#modal'),nickname=$('#nickname input');
+const pages=document.documentElement.hasAttribute('data-pages');
+let offline,peer,busy=false;
+let ws,id,room,team=1,pos='SS',innings=3,ready=false,sound=true,snapshot=null,timer;
+nickname.value=localStorage.getItem('sunportName')||'小海';
+const playerName=()=>nickname.value.trim()||'小海';
+const say=text=>{clearTimeout(timer);$('#toast').hidden=false;$('#toast').textContent=text;timer=setTimeout(()=>$('#toast').hidden=true,2600)};
+function send(m){
+  if(ws?.readyState===1)ws.send(JSON.stringify(m));
+  else say('連線中，請稍候');
+}
+const show=(k,title,body)=>{
+  cancelInput();
+  $('#content').innerHTML='<div class="eyebrow">'+k+'</div><h2>'+title+'</h2>'+body;
+  if(!modal.open)modal.showModal();
+};
+$('.close').onclick=()=>modal.close();
+modal.addEventListener('click',e=>{if(e.target===modal)modal.close()});
+const periods={day:'日場',sunset:'夕照',night:'夜場'};
+const settings={high:'高畫質',lite:'流暢'};
+const timeLabel={day:'日場　・　晴朗',sunset:'夕照　・　日落',night:'夜場　・　燈光'};
+function refreshControls(){
+  $('#weather').textContent=timeLabel[field.timeOfDay];
+  $('#location span[data-icon]').innerHTML=field.timeOfDay==='night'?icon('moon'):icon('sun');
+  for(const el of all('[data-time],[data-quality]')){
+    const current=el.dataset.time?el.dataset.time===field.timeOfDay:el.dataset.quality===field.quality;
+    el.classList.toggle('on',current);
+    el.setAttribute('aria-pressed',String(current));
+  }
+  document.documentElement.dataset.period=field.timeOfDay;
+}
+function changeView(time,quality){
+  field.setVisuals(time,quality);
+  refreshControls();
+}
+$('#weather').onclick=()=>{
+  const times=Object.keys(periods);
+  changeView(times[(times.indexOf(field.timeOfDay)+1)%times.length],field.quality);
+};
+$('#visuals').onclick=()=>{
+  const choices=(type,map)=>'<div class="choices">'+Object.entries(map).map(([id,name])=>
+    '<button data-'+type+'="'+id+'">'+name+'</button>').join('')+'</div>';
+  show('BROADCAST  /  DISPLAY','畫面設定',
+    '<h3>球場時段</h3>'+choices('time',periods)+
+    '<h3>畫質</h3>'+choices('quality',settings)+
+    '<p>高畫質提供即時陰影。流暢模式降低解析度並保留球路和落點提示。</p>'+
+    '<p>設定會儲存在此瀏覽器，僅影響你的畫面。'+(snapshot?'比賽仍在進行。':'')+'</p>');
+  refreshControls();
+  for(const el of all('[data-time],[data-quality]'))el.onclick=()=>changeView(el.dataset.time||field.timeOfDay,el.dataset.quality||field.quality);
+};
+refreshControls();
+
+const statNumber=n=>Number.isFinite(n)?n:0;
+const metrics=items=>'<div class="metrics">'+items.map(([n,label])=>'<div><b>'+statNumber(n)+'</b>'+label+'</div>').join('')+'</div>';
+const matchStats=st=>metrics([[st.ab,'打數'],[st.h,'安打'],[st.rbi,'打點'],[st.r,'得分'],[st.putouts,'刺殺'],[st.assists,'助殺']]);
+$('#identity').onclick=()=>{
+  if(!snapshot)return;
+  const st=snapshot.stats[id];
+  const traits=snapshot.traits;
+  const features=traits?'<h3>球員能力</h3>'+metrics([[traits.run,'跑壘 m/s'],[traits.field,'守備 m/s'],[traits.reach,'接球半徑 m']])+
+    '<p>按住接球鍵時可擴大接球範圍。打擊力道越高，瞄準容許誤差越小。</p>':'';
+  show('PLAYER  /  '+pos,'本場表現',matchStats(st)+features+'<p>比賽仍在進行。</p>');
+};
+$('#retry').onclick=()=>location.reload();
+function loadFailure(text){
+  $('#load').hidden=false;
+  $('#load b').textContent=text;
+  $('#retry').hidden=false;
+}
+$('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中斷，請重新載入球場'));
+
+$('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
+<h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間分享房號。每隊最多 9 人。每半局 3 出局換邊。</p>
+<h3>守備　WASD 或方向鍵</h3><p>朝落點橘圈移動，按住空白鍵擴大接球範圍。持球時按 1、2、3、4 傳向各壘或本壘。按 V 切換全場視角，點球員名牌看本場數據，手機用左側搖桿。</p>
+<h3>打擊　瞄準 ＋ 空白鍵</h3><p>移動滑鼠或觸碰九宮格瞄準。等下方指針進入黃色區域，點擊畫面、按空白鍵或按揮棒。力道越大，命中範圍越小。</p>
+<h3>跑壘　W 進壘，S 退壘</h3><p>打出球會自動起跑。可主動多跑一壘或退回，接近壘包時用空白鍵滑壘。輪到你再打時，由 AI 接替壘上的跑者。</p>
+<h3>投球　選球種和位置</h3><p>選擇球種，調整力道，瞄準後按空白鍵或投球鈕。超時由 AI 代投。按 Enter 傳送訊息。</p>
+${pages?'<h3>連線方式</h3><p>單人賽切到背景會暫停。多人房用 PeerJS 配對，同一瀏覽器可開兩個分頁測試。跨裝置使用 WebRTC 直連，若連線逾時可改用其他網路。請只與信任的朋友分享房號。房主請保持分頁開啟，離開後房間會關閉。</p>':''}`);
+try { sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off' } catch {}
+$('#audio').innerHTML=icon(sound?'sound':'off');
+$('#audio').onclick=()=>{
+  sound=!sound;
+  try { localStorage.setItem('sport.sound',sound?'on':'off') } catch {}
+  $('#audio').innerHTML=icon(sound?'sound':'off');
+  say(sound?'音效開啟':'音效關閉');
+};
+document.addEventListener('click',e=>{if(sound&&e.target.closest('button'))playSound('tap')});
+function renderSeats(){
+  document.body.classList.toggle('orange',team===0);
+  const r=room?.players||[];
+  for(const p of labels){
+    const occupant=r.find(o=>o.team===team&&o.pos===p&&o.id!==id);
+    const el=$('#seat-'+p);
+    el.className='seat'+(p===pos?' picked':'')+(occupant?' is-human':'');
+    el.disabled=!!occupant;
+    el.setAttribute('aria-pressed',String(p===pos));
+    el.querySelector('span').textContent=occupant?occupant.name.slice(0,4):names[p][0];
+  }
+  $('#people').textContent=busy?'連線中…':room?r.length+' / 18 人':'單人練賽';
+  $('#people').classList.remove('off');
+  $('#short').textContent=pos;$('#posName').textContent=names[pos][0];$('#english').textContent=names[pos][1];
+  all('[data-team]').forEach(el=>{
+    const active=+el.dataset.team===team;
+    el.classList.toggle('on',active);el.setAttribute('aria-pressed',String(active));
+  });
+  const host=room?.host===id;
+  $('#setup').hidden=!!room&&!host;
+  $('#roomInfo').hidden=!room;
+  $('#multi').hidden=!!room;
+  $('#roomKey').textContent=room?.code||'';
+  $('#start').disabled=busy||!!room&&!host;
+  $('#start b').textContent=!room?'快速開打':host?'開始比賽':'等候房主開賽';
+  $('#fill').innerHTML=icon('bot')+(room?(pages?'房主請保持分頁開啟，空位由 AI 補上':'分享房號邀請隊友，空位由 AI 補上'):'空缺守位由 AI 自動補上');
+  field.choose(team,pos);
+}
+function pick(t,p){
+  if(room)send({type:'seat',team:t,pos:p,name:playerName()});
+  else {team=t;pos=p;renderSeats();}
+}
+for(const p of labels){
+  const b=document.createElement('button');b.id='seat-'+p;
+  b.innerHTML='<small>'+p+'</small><span></span>';b.className='seat';b.onclick=()=>pick(team,p);
+  $('#seats').append(b);
+}
+all('[data-team]').forEach(el=>el.onclick=()=>{
+  const t=+el.dataset.team;
+  const available=[pos,...labels].find(k=>!room?.players.some(p=>p.team===t&&p.id!==id&&p.pos===k));
+  if(available)pick(t,available);else say('這一隊已滿');
+});
+all('[data-inn]').forEach(el=>el.setAttribute('aria-pressed',String(+el.dataset.inn===innings)));
+all('[data-inn]').forEach(el=>el.onclick=()=>{
+  innings=+el.dataset.inn;
+  all('[data-inn]').forEach(e=>{
+    e.classList.toggle('on',el===e);e.setAttribute('aria-pressed',String(el===e));
+  });
+});
+nickname.onchange=()=>{localStorage.setItem('sunportName',playerName());if(room)pick(team,pos)};
+function pending(value){
+  busy=value;
+  for(const el of all('#create,#join,#joinForm button'))el.disabled=value;
+  $('#start').disabled=value||!!room&&room.host!==id;
+  if(value){
+    $('#people').textContent='連線中…';
+    if($('#joinForm')&&modal.open)$('#error').textContent='正在連線…';
+  }else if(!room)$('#people').textContent='單人練賽';
+}
+function restoreLocal(){
+  if(!peer)return;
+  peer.close();
+  peer=null;
+  ws=offline;
+  ws.send('{"type":"hello"}');
+  pending(false);
+}
+async function enter(type,code){
+  if(busy)return;
+  if(pages&&(type==='join'||type==='create')){
+    pending(true);
+    try{
+      await import('./peerjs.min.js');
+      const {peerGameSocket}=await import('./peer-game.js');
+      peer=peerGameSocket();
+      ws=peer;
+      const active=peer;
+      active.onmessage=e=>{
+        if(active!==peer)return;
+        const msg=JSON.parse(e.data);
+        if(msg.type==='room'||msg.type==='error')pending(false);
+        handle(msg);
+        // Let the transport deliver its reason for leaving before closing it.
+        if(msg.type==='left')queueMicrotask(()=>{if(peer===active)restoreLocal()});
+        else if(msg.type==='error'&&!room)restoreLocal();
+      };
+    }catch(e){
+      console.error(e);
+      restoreLocal();
+      pending(false);
+      handle({type:'error',text:'多人連線載入失敗，可先選單人練賽'});
+      return;
+    }
+  }
+  send({type,code,team:type==='join'?undefined:team,pos,name:playerName(),innings});
+}
+$('#start').onclick=()=>enter(room?'start':'solo');
+$('#create').onclick=()=>enter('create');
+$('#join').onclick=()=>{
+  show('JOIN ROOM','加入房間','<form id="joinForm"><input placeholder="房間代碼" name="room" aria-label="房間代碼" maxlength="5" minlength="5" required autocomplete="off"><p id="error"></p><button class="primary">進入房間</button></form>');
+  $('#joinForm input').focus();
+  $('#joinForm').onsubmit=e=>{e.preventDefault();enter('join',$('#joinForm input').value.toUpperCase())};
+};
+$('#copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(room.code);say('已複製房間代碼 '+room.code)}
+  catch{say('房間代碼 '+room.code)}
+};
+$('#members').onclick=()=>{
+  show('ROSTER','房間成員','<div id="roster"></div>');
+  for(const p of room.players){
+    const el=document.createElement('div');el.className='entry';
+    el.textContent=(p.team?'港灣':'烈日')+'　'+p.pos+'　'+p.name+(p.id===room.host?'（房主）':'');$('#roster').append(el);
+  }
+};
+$('#exitRoom').onclick=()=>send({type:'leave'});
+$('#quit').onclick=()=>{
+  const notice=room.solo?'這場單人比賽將結束。':pages&&room.host===id?'你是房主。離開將結束所有人的比賽。':'離開後將由 AI 接替你的守位。';
+  show('LEAVE GAME','離開比賽？','<p>'+notice+'</p><button class="primary" id="leave">離開比賽</button>');
+  $('#leave').onclick=()=>send({type:'leave'});
+};
+function finish(g){
+  const st=g.stats[id],host=room.host===id;
+  const count=v=>Number.isFinite(v)?v:0;
+  const result=g.score[team]===g.score[1-team]?'平手':g.score[team]>g.score[1-team]?'你贏了！':'惜敗';
+  show('FINAL  /  '+count(g.innings)+' INNINGS',result,'<h3>烈日　'+count(g.score[0])+'　：　'+count(g.score[1])+'　港灣</h3>'+
+    matchStats(st)+
+    (host?'<button class="primary" id="replay">再打一場</button>':'<p>等待房主決定下一場</p>')+
+    '<button id="home" class="link">回到選位</button>');
+  if(host)$('#replay').onclick=()=>{modal.close();enter('start')};
+  $('#home').onclick=()=>send({type:host&&!room.solo?'lobby':'leave'});
+}
+function back(){
+  modal.close();snapshot=null;reset();$('#toast').hidden=true;
+  $('#lobby').hidden=false;$('#hud').hidden=$('#quit').hidden=true;
+  renderSeats();field.frame(null);
+}
+function handle(m){
+  if(m.type==='hello'){
+    id=m.id;
+    if(!ready){
+      renderSeats();
+      try{field.init(m.positions);ready=true}
+      catch(e){console.error(e);loadFailure('球場載入失敗，請確認 WebGL 2 已啟用');return;}
+      $('#load').hidden=true;
+    }else renderSeats();
+  }else if(m.type==='error'){
+    if($('#error')&&modal.open)$('#error').textContent=m.text;
+    else say(m.text);
+  }else if(m.type==='left'){if(!room&&!snapshot)return;room=null;back();}
+  else if(m.type==='room'){
+    room=m;
+    const p=m.players.find(p=>p.id===id);
+    if(!p)return;
+    team=p.team;pos=p.pos;
+    if(!m.started){
+      if(snapshot)back();
+      if($('#joinForm'))modal.close();
+      renderSeats();
+    }else if(snapshot?.phase==='over'&&room.host===id)finish(snapshot);
+  }else if(m.type==='frame'){
+    const g=m.s;
+    if(!snapshot||snapshot.phase==='over'&&g.phase!=='over'){
+      modal.close();reset();$('#lobby').hidden=true;$('#hud').hidden=$('#quit').hidden=false;
+    }
+    field.frame(g,id);
+    paint(g,id,sound);
+    snapshot=g;if(g.phase==='over')finish(g);
+  }else if(m.type==='chat'){
+    const item=document.createElement('div');item.textContent=(m.teamOnly?'隊伍 · ':'')+m.name+'　'+m.text;
+    $('#chatLog').append(item);setTimeout(()=>item.remove(),6000);
+  }
+}
+async function connect(){
+  if(pages){
+    try{
+      const {localGameSocket}=await import('./local-game.js');
+      offline=ws=localGameSocket();
+      ws.onmessage=e=>handle(JSON.parse(e.data));
+    }catch(e){
+      console.error(e);
+      loadFailure('遊戲載入失敗，請重新整理');
+    }
+    return;
+  }
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+  ws.onmessage=e=>handle(JSON.parse(e.data));
+  ws.onclose=()=>{
+    if(room){room=null;back();say('連線中斷，已返回選位')}
+    $('#people').textContent='重新連線中';$('#people').classList.add('off');
+    if(!ready)$('#load b').textContent='等待伺服器連線';
+    setTimeout(connect,1500);
+  };
+}
+installGame(send,say,names);
+connect();
