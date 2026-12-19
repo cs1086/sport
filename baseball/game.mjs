@@ -19,12 +19,22 @@ const RUN_SPEED = traits.run / BASE_LENGTH
 export const FIELD_SPEED = 8.4
 const BAG_REACH = .32
 const BASE_FOR = { '1B': 1, '2B': 2, '3B': 3, C: 4 }
+const OUTFIELD = new Set(['LF', 'CF', 'RF'])
 const WALL = 100
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const at = ([x, y], z = 0) => ({ x, y, z })
 export const bag = n => at(BAGS[n])
 const mix = (a, b, t) => a + (b - a) * t
+// Count time already spent securing the ball. A late button press still
+// needs a short arm action, but never repeats the entire crow hop.
+function throwTiming(fielder, range, held = 0) {
+  if (!OUTFIELD.has(fielder.pos)) return { duration: .1 + range / 39, windup: 0, drag: 0 }
+  const windup = Math.max(.18, .72 - held)
+  const flight = Math.max(.1, range / 28)
+  // Progress t + drag*t*(1-t) slows smoothly through the mean of 28 m/s.
+  return { duration: windup + flight, windup, drag: Math.min(.12, range * .002) }
+}
 // 18.44 m from rubber to plate, less the pitcher's extension. Approximate
 // drag by losing 10% of the release speed over the flight.
 export const RELEASE_DISTANCE = 18.44 - 1.84
@@ -46,20 +56,22 @@ export function pitchFlight(pitch, elapsed) {
 }
 // Both the rules and the renderer sample the same path, in phase-local time.
 // Continue at the instantaneous rolling speed when crossing the fielding mark.
-export function liveBallAt({kind, from, to, duration, range}, elapsed) {
-  const time = Math.max(0, elapsed)
+export function liveBallAt({kind, from, to, duration: total, range, windup = 0, drag = 0}, elapsed) {
+  const time = Math.max(0, elapsed - windup)
+  const duration = total - windup
   const t = Math.min(1, time / duration)
   const beyond = Math.max(0, time - duration)
   let travel = t
   let z
   if (kind === 'throw') {
+    travel += drag * t * (1 - t)
     z = mix(from.z, 1.15, t) + 3 * t * (1 - t) * duration ** 2
   } else if (kind === 'fly' || kind === 'ground') {
     const fly = kind === 'fly'
-    const drag = fly ? 1.4 : 1.1
+    const friction = fly ? 1.4 : 1.1
     const exitSpeed = (fly ? .6 : .9) / duration
     if (!fly) travel += .1 * t * (1 - t)
-    travel += exitSpeed * -Math.expm1(-drag * beyond) / drag
+    travel += exitSpeed * -Math.expm1(-friction * beyond) / friction
     travel = Math.min(travel, WALL / range)
     if (fly) {
       z = .09 + (1 - t) * (from.z - .09 + 4.905 * t * duration ** 2)
@@ -200,6 +212,7 @@ export class Game {
     }
     if (typeof msg.glove === 'boolean') c.gloveUntil = msg.glove ? this.time + 0.35 : 0
     if (msg.act === 'catch') c.reachUntil = this.time + 0.45
+    if (this.phase === 'throw' && this.play.thrower === id && this.elapsed < this.ballPath.windup) return
     if (msg.act === 'jump' && p.team !== this.batting && p.id !== this.holder &&
       this.time - p.jumpAt >= .9 && (this.play || p !== this.pitcher)) {
       p.jumpAt = this.time
@@ -496,8 +509,9 @@ export class Game {
       // Runners take a lead on potential fly outs, then return on a catch.
       if (!this.play.air && this.phase === 'play' && r.target < 4 &&
         r.progress > r.start + 0.85 && r.target === r.start + 1 && this.byId.get(r.id).bot) {
-        const pursuit = Math.min(...this.defense.map(p => distance(p, this.ball))) / FIELD_SPEED
-        const relay = distance(this.ball, bag(r.target + 1)) / 39
+        const nearest = this.defense.reduce((best, p) => distance(p, this.ball) < distance(best, this.ball) ? p : best)
+        const pursuit = distance(nearest, this.ball) / FIELD_SPEED
+        const relay = throwTiming(nearest, distance(this.ball, bag(r.target + 1))).duration
         if (pursuit + relay > (r.target + 1 - r.progress) / RUN_SPEED) r.target++
       }
       r.target = Math.min(r.target, ceiling)
@@ -541,6 +555,8 @@ export class Game {
         play.carryBase = null
       }
       if (!p.bot) {
+        // Plant the thrower's feet until the ball leaves the hand.
+        if (this.phase === 'throw' && p.id === play.thrower && this.elapsed < this.ballPath.windup) continue
         if (c.movingUntil > this.time && (play || p.pos !== 'P')) {
           p.x = clamp(p.x + c.vx * traits.field * dt, -94, 94)
           p.y = clamp(p.y + c.vy * traits.field * dt, -8, 102)
@@ -639,20 +655,20 @@ export class Game {
     const end = relay ? { x: relay.x, y: relay.y } : bag(base)
     const from = this.byId.get(this.holder)
     const range = distance(from, end)
-    const duration = .1 + range / 39
+    const timing = throwTiming(from, range, this.elapsed)
     this.play.carryBase = null
     this.play.thrower = from.id
     this.play.receiver = relay || this.receiverAt(end, from)
-    this.ballPath = { kind: 'throw', from: this.ball, to: end, range, duration }
+    this.ballPath = { kind: 'throw', from: this.ball, to: end, range, ...timing }
     this.holder = null
     this.throwBase = base
-    this.phaseFor(phase, duration)
+    this.phaseFor(phase, timing.duration)
     this.message = relay ? '傳給' + relay.name + ' 中繼' :
       (phase === 'pickoff' ? '牽制' : '傳向') + BASE_NAMES[base]
   }
 
   trackThrow() {
-    const { to, from, range } = this.ballPath
+    const { to, from, range, windup, drag } = this.ballPath
     const play = this.play
     this.ball = liveBallAt(this.ballPath, this.elapsed)
     if (this.elapsed < this.duration) return
@@ -665,7 +681,7 @@ export class Game {
     // bag, then let the defense chase the loose ball like any other roller.
     const dx = range > .01 ? (to.x - from.x) / range : 0
     const dy = range > .01 ? (to.y - from.y) / range : (to.y > 0 ? 1 : -1)
-    const speed = Math.max(12, range / this.duration)
+    const speed = Math.max(12, range / (this.duration - windup) * (1 - drag))
     const runout = Math.min(14, speed * .6, dy < 0 ? Math.max(1, to.y + 8) / -dy : Infinity)
     const end = { x: to.x + dx * runout, y: to.y + dy * runout }
     const duration = 2 * runout / speed
@@ -724,7 +740,7 @@ export class Game {
       const force = this.forced(r)
       const n = force ? r.start + 1 : r.target
       const d = distance(f, bag(n))
-      const flight = .1 + d / 39
+      const flight = throwTiming(f, d, this.elapsed).duration
       const teammate = this.receiverAt(bag(n), f)
       const canCover = distance(teammate, bag(n)) <= (teammate.bot ? FIELD_SPEED * flight : 0) + 1.5
       const carry = d <= 2 || (BASE_FOR[f.pos] === n && d < 12) || !canCover

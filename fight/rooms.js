@@ -1,6 +1,6 @@
-import { createGame, step } from './sim.js?v=5'
+import { createGame, step } from './sim.js?v=6'
 
-import { roster, isFighter } from './roster.js?v=5'
+import { roster, isFighter } from './roster.js?v=6'
 const buttons = ['up', 'down', 'dash', 'punch', 'kick', 'special', 'super']
 
 function input(message) {

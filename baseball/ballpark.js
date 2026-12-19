@@ -1,10 +1,10 @@
 import * as T from 'three';
-import {matchBall,celebration} from './baseball.js?v=sport5';
-import {createBroadcast} from './broadcast.js?v=sport5';
-import {createLights} from './lighting.js?v=sport5';
-import {buildStadium} from './stadium.js?v=sport5';
-import {battingLoad,makePlayer,loadPlayerMaps,swingPhase} from './players.js?v=sport5';
-import {bag, FIELD_SPEED, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport5';
+import {matchBall,celebration} from './baseball.js?v=sport6';
+import {createBroadcast} from './broadcast.js?v=sport6';
+import {createLights} from './lighting.js?v=sport6';
+import {buildStadium} from './stadium.js?v=sport6';
+import {battingLoad,makePlayer,loadPlayerMaps,swingPhase,THROW_RELEASE} from './players.js?v=sport6';
+import {bag, FIELD_SPEED, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport6';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -23,6 +23,7 @@ const models=new Map(),dots=[];
 let batMode=false;
 const angle=new T.Vector3();
 const release=vec(0,1.727,-RELEASE_DISTANCE),heldPoint=vec();
+const throwOffset=vec();
 let phaseStart=0, shownTime=0, pendingSwing=false;
 const pointer=$('#beat i'),target=$('#target');
 const beatScale=84;
@@ -70,6 +71,14 @@ function pitchPosition(position,b,progress){
   const weight=(1-progress)**2;
   position.set(b.x+release.x*weight,b.z+(release.y-1.727)*weight,
     -b.y+(release.z+RELEASE_DISTANCE)*weight);
+}
+function fieldPosition(position,b,path,elapsed){
+  position.set(b.x,b.z,-b.y);
+  if(!path?.windup)return;
+  // Blend the last wrist offset out over the flight, even for the trail.
+  // The ball reaches the same point and at the same instant as the umpire.
+  const remaining=clamp((path.duration-elapsed)/(path.duration-path.windup),0,1);
+  position.addScaledVector(throwOffset,remaining*remaining);
 }
 
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
@@ -350,6 +359,8 @@ function draw(now,force=false){
     }
     const hit=inPlay(g);
     const idle=g.phase==='ready';
+    const windup=g.ballPath?.windup||0;
+    const preparing=windup>0&&g.elapsed<=windup;
     const faceHome=me.team!==g.batting;
     if(!result||!lastMode)track(g,me,dt);
     park.userData.setScore?.(g.score[1],g.score[0],g.inning,g);
@@ -410,7 +421,12 @@ function draw(now,force=false){
         progress=idle?clamp((g.elapsed-g.duration+.7)*.72/.7,0,.72):Math.min(1,.72+g.elapsed*.98);
       }else if(p.pos==='C'&&!hit){pose='catcher';yaw=Math.PI;}
       else if(p.id===g.thrower&&(g.phase==='throw'||g.phase==='pickoff')){
-        pose='throw';progress=Math.min(1,.45+g.elapsed*1.4);
+        pose='throw';
+        if(windup){
+          const end=g.ballPath.to;
+          yaw=Math.atan2(end.x-x,y-end.y);
+          progress=preparing?THROW_RELEASE*g.elapsed/windup:Math.min(1,THROW_RELEASE+(g.elapsed-windup)*1.4);
+        }else progress=Math.min(1,.45+g.elapsed*1.4);
       }else if(model.jump){
         pose='jump';progress=model.jump;
       }else if(p.glove||p.id===g.holder)pose='catch';
@@ -418,6 +434,10 @@ function draw(now,force=false){
       person(model,x,y,t,pose,progress,yaw,attack,dt,g.phase);
       if(p.id===g.pitcher&&idle)model.releasePoint.getWorldPosition(release);
       if(p.id===g.holder&&!idle)model.releasePoint.getWorldPosition(heldPoint);
+      if(preparing&&p.id===g.thrower){
+        model.releasePoint.getWorldPosition(throwOffset);
+        throwOffset.x-=g.ball.x;throwOffset.y-=g.ball.z;throwOffset.z+=g.ball.y;
+      }
       if(p.id===localId&&!batMode&&!homer){
         meRing.visible=true;meRing.scale.setScalar(1.14);
         meRing.position.copy(model.root.position);meRing.position.y+=.135;
@@ -436,14 +456,14 @@ function draw(now,force=false){
       ball.visible=shadow.visible=true;
       const b=g.ball,path=g.ballPath;
       if(g.phase==='pitch')pitchPosition(ball.position,b,g.pitch.progress);
-      else ball.position.set(b.x,b.z,-b.y);
+      else fieldPosition(ball.position,b,path,g.elapsed);
       if(g.holder)ball.position.copy(heldPoint);
       const dist=camera.position.distanceTo(ball.position);
-      const scale=g.holder?.68:g.phase==='pitch'?.77+dist*.032:Math.max(.82,dist*.092);
+      const scale=(g.holder||preparing) ? .68 : g.phase==='pitch' ? .77+dist*.032 : Math.max(.82,dist*.092);
       const ground=path?fieldHeight(b.x,b.y):.006;
       // The distant ball is enlarged for readability. Keep its lower edge
       // above the turf and mound, and stop its spin when the roll ends.
-      if(path)ball.position.y=Math.max(b.z,ground+ball.geometry.parameters.radius*scale);
+      if(path)ball.position.y=Math.max(ball.position.y,ground+ball.geometry.parameters.radius*scale);
       if(path&&path.kind!=='throw'){
         const dx=b.x-path.from.x,dy=b.y-path.from.y;
         ball.rotation.set(-Math.hypot(dx,dy)/.09,-Math.atan2(dx,dy),0,'YXZ');
@@ -465,10 +485,11 @@ function draw(now,force=false){
             // Sample a fixed stretch of time on this path only. Copying
             // previous screen positions leaves gaps and stale pitch trails.
             const at=g.elapsed-.015*(i+1);
-            if(at<=0)continue;
+            if(at<=windup)continue;
             const tail=liveBallAt(path,at);
             const radius=m.geometry.parameters.radius*m.scale.x;
-            m.position.set(tail.x,Math.max(tail.z,fieldHeight(tail.x,tail.y)+radius),-tail.y);
+            fieldPosition(m.position,tail,path,at);
+            m.position.y=Math.max(m.position.y,fieldHeight(tail.x,tail.y)+radius);
             m.visible=m.position.distanceTo(ball.position)>ball.geometry.parameters.radius*scale;
           }
         }
@@ -495,6 +516,7 @@ export function frame(g,id) {
     const start=performance.now()-g.elapsed*1000;
     if(game?.phase!==g.phase||game.ballPath?.kind!==g.ballPath?.kind||game.carryBase!==g.carryBase||g.elapsed<game.elapsed){
       phaseStart=start;shownTime=g.elapsed;
+      throwOffset.set(0,0,0);
     }else if(Math.abs(start-phaseStart)>100)phaseStart=start;
     else phaseStart+=(start-phaseStart)*.12;
   }else if(g.phase==='ready')pointer.style.left='0%';

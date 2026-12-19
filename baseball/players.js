@@ -5,6 +5,7 @@ const { sin, cos, sqrt, PI, abs, max, min, exp } = Math
 const V = THREE.Vector3
 const up = new V(0, 1, 0)
 const down = new V(0, -1, 0)
+export const THROW_RELEASE = .55
 const white = 0xfffaf0, ink = 0x161b2b, shoe = 0x252d3d
 const teams = [
   { main: 0xf35327, dark: 0x922e25, light: 0xffc869, letter: 'S', name:'SOLAR' },
@@ -723,7 +724,7 @@ export function makePlayer(team,number) {
     const dive=diving?smooth(p,0,1):0
     const jump=jumping?p:0, reachUp=smooth(jump,0,.48)
     const swing=pose==='swing'?p:0
-    const release=pitching?.72:.55
+    const release=pitching?.72:THROW_RELEASE
     const wind=smooth(p,0,release-.2)
     const drive=smooth(p,release-.27,release)
     const finish=smooth(p,release,1)

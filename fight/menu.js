@@ -1,7 +1,7 @@
-import { roster } from './roster.js?v=5'
-import {unlock,play,setSound} from './sound.js?v=5'
-import {$,square,icon,toast} from './ui.js?v=5'
-import {connectRoom,roomCode} from './online.js?v=5'
+import { roster } from './roster.js?v=6'
+import {unlock,play,setSound} from './sound.js?v=6'
+import {$,square,icon,toast} from './ui.js?v=6'
+import {connectRoom,roomCode} from './online.js?v=6'
 
 let mode='cpu',side=0,level=1,sound=true
 let connection,room,session
@@ -15,7 +15,7 @@ if(invited && roomCode.test(invited)){
   joinCode.value=invited
 }
 // Keep the menu responsive while the browser downloads the WebGL engine.
-const arenaModule=import('./play.js?v=5').catch(error=>({error}))
+const arenaModule=import('./play.js?v=6').catch(error=>({error}))
 try{sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off'}catch{}
 if(!sound)setSound(false)
 const tag=i=>i===0?'P1':mode==='cpu'?'CPU':'P2'
@@ -106,13 +106,14 @@ function show(title,body){
 }
 function help(){
   const online=mode==='online'
+  const versus=mode==='versus'
   show('操作說明',`
     <p>${online?'建立房間後把房號或邀請連結分享給好友。各自選擇不同角色，雙方按下準備就會開打。房主離開時房間會關閉。':'點左右大圖切換要選角的一方，再點下方角色。鍵盤可按左右鍵選角、上下鍵換邊。選到對方角色時，兩人交換。'}每回合 99 秒，先拿兩勝即可獲勝。</p>
-    <table><thead><tr><th>操作</th><th>${online?'按鍵一':'P1'}</th><th>${online?'按鍵二':'P2'}</th></tr></thead><tbody>
-    ${[['移動','A / D','← / →'],['跳躍 / 蹲下','W / S','↑ / ↓'],['衝刺','左 Shift','右 Shift'],['拳 / 踢','F / G','J / K'],['必殺技','H','L'],['超必殺','R','I']].map(([a,b,c])=>`<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}
+    <table><thead><tr><th>操作</th><th>${versus?'P1':'按鍵'}</th>${versus?'<th>P2</th>':''}</tr></thead><tbody>
+    ${[['移動','← / →','J / L'],['跳躍 / 蹲下','↑ / ↓','I / K'],['衝刺','A','U'],['拳 / 踢','Q / W','7 / 8'],['必殺技','E','9'],['超必殺','R','0']].map(([a,b,c])=>`<tr><th>${a}</th><td>${b}</td>${versus?`<td>${c}</td>`:''}</tr>`).join('')}
     </tbody></table>
-    <p>後退防禦，蹲著後退可擋低踢。方向鍵連按兩下可衝刺。命中後連按拳、踢、必殺，能量滿時可接超必殺。</p>
-    <p>觸控裝置直接按畫面按鈕。${online?'連線時兩組按鍵皆可用。開啟選單不會暫停對戰。':'鍵盤按 Esc 暫停，'}V 隱藏或顯示介面。</p>`)
+    <p>${versus?'P1 ':''}也可用 1、2、3、4 代替 Q、W、E、R。按住後退可防禦，蹲著後退可擋低踢。連按兩次左或右可衝刺。命中後依序接拳、踢、必殺，能量滿時可接超必殺。</p>
+    <p>觸控裝置直接按畫面按鈕。${online?'雙方使用相同鍵位。按 Esc 開啟選單時對戰仍會繼續。':'按 Esc 暫停。'}按 V 隱藏或顯示介面。</p>`)
 }
 function menu(){
   session?.match?.dispose()

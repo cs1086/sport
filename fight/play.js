@@ -1,14 +1,21 @@
-import { roster, isFighter } from './roster.js?v=5'
-import { createGame, step, MAX_HP, MAX_METER } from './sim.js?v=5'
-import { createArena } from './arena.js?v=5'
-import { play, unlock, setSound, setMatchMusic } from './sound.js?v=5'
+import { roster, isFighter } from './roster.js?v=6'
+import { createGame, step, MAX_HP, MAX_METER } from './sim.js?v=6'
+import { createArena } from './arena.js?v=6'
+import { play, unlock, setSound, setMatchMusic } from './sound.js?v=6'
 
 const names=roster.map(f=>f.name)
 const finishers=roster.map(f=>f.skill)
 const elements=roster.map(f=>f.palette[1])
 const layouts=[
-  {KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',KeyF:'punch',KeyG:'kick',KeyH:'special',KeyR:'super',ShiftLeft:'dash'},
-  {ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyJ:'punch',KeyK:'kick',KeyL:'special',KeyI:'super',ShiftRight:'dash'}
+  {
+    ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'dash',
+    KeyQ:'punch',KeyW:'kick',KeyE:'special',KeyR:'super',
+    Digit1:'punch',Digit2:'kick',Digit3:'special',Digit4:'super'
+  },
+  {
+    KeyJ:'left',KeyL:'right',KeyI:'up',KeyK:'down',KeyU:'dash',
+    Digit7:'punch',Digit8:'kick',Digit9:'special',Digit0:'super'
+  }
 ]
 const icon=(d)=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>`
 const pauseIcon=icon('M8 5v14m8-14v14')
@@ -52,9 +59,9 @@ function controller(index) {
     </div>`
 }
 const commands=[
-  ['left right','A D','← →','移動'],['up','W','↑','跳'],['down','S','↓','蹲'],
-  ['dash','左 Shift','右 Shift','衝刺'],['punch','F','J','拳'],['kick','G','K','踢'],
-  ['special','H','L','必殺'],['super','R','I','超必殺']
+  ['left right','← →','J L','移動'],['up','↑','I','跳'],['down','↓','K','蹲'],
+  ['dash','A','U','衝刺'],['punch','Q','7','拳'],['kick','W','8','踢'],
+  ['special','E','9','必殺'],['super','R','0','超必殺']
 ]
 function controls(index,tag='P'+(index+1),player=null) {
   const live=player!==null
@@ -97,8 +104,8 @@ function layout(ids,versus,local) {
   <dialog class="hold" aria-labelledby="pause-title">
     <span>${remote?'ONLINE · P'+(local+1):'TIME OUT'}</span><h2 id="pause-title">${remote?'連線對戰進行中':'暫停對戰'}</h2>
     ${remote?'<p class="live-notice">開啟選單時對戰仍會繼續。</p>':''}
-    <div class="command-list">${remote?controls(0,'YOU')+controls(1,'或'):controls(0)+(versus?controls(1):'')}</div>
-    <p>後退防禦，蹲著後退可擋低踢。連按兩次方向鍵可衝刺。<br>命中後接招，依序按拳、踢、必殺、超必殺。</p>
+    <div class="command-list">${controls(0,remote?'YOU':'P1')+(versus?controls(1):'')}</div>
+    <p>按住後退可防禦，蹲著後退可擋低踢。連按兩次左或右可衝刺。<br>命中後依序接拳、踢、必殺、超必殺。<br>${versus?'P1 ':''}也可用 1、2、3、4 代替 Q、W、E、R。</p>
     <button id="resume">繼續對戰</button>
     <div>${remote?'':'<button id="restart">重新開始</button>'}<button id="quit">${remote?'離開房間':'返回選角'}</button></div>
   </dialog>`
@@ -110,12 +117,6 @@ function inputFor(root,versus,signal,togglePause,toggleHud,local,onChange) {
   const taps=[new Set(),new Set()]
   const pads=[...root.querySelectorAll('.fight-pad')]
   const guides=[...root.querySelectorAll('[data-guide]')]
-  function keyset(index){
-    const guide=guides[0]
-    if(guide.dataset.keys===String(index))return
-    guide.dataset.keys=index
-    guide.querySelectorAll('[data-bind] kbd').forEach((key,i)=>key.textContent=commands[i][index+1])
-  }
   function sync(){
     for(const pad of pads){
       const i=Number(pad.dataset.pad)
@@ -167,13 +168,13 @@ function inputFor(root,versus,signal,togglePause,toggleHud,local,onChange) {
     }
     if(root.querySelector('dialog[open]'))return
     if(e.code==='KeyV'){toggleHud();return}
-    const second=layouts[1][e.code]
-    const key=layouts[0][e.code]||((versus||local!==null||e.code.startsWith('Arrow'))&&second)
+    // Both online clients use the primary layout, even when seated on the right.
+    const keyboard=versus&&layouts[1][e.code]?1:0
+    const key=layouts[keyboard][e.code]
     if(!key)return
     e.preventDefault()
     unlock()
-    if(local!==null)keyset(second?1:0)
-    set(e.code,local??(versus&&second?1:0),key)
+    set(e.code,local??keyboard,key)
   },listens)
   window.addEventListener('keyup',e=>{if(held.has(e.code))set(e.code)},listens)
   function read(i){
@@ -281,8 +282,8 @@ function display(root,ids) {
         // Guard reverses when the players cross. Mark the same input on
         // the virtual pad and on whichever keyboard the local player uses.
         const left=p.facing>0
-        const arrows=view.guide.dataset.keys==='1'||(!view.guide.dataset.keys&&i===1&&root.dataset.mode==='versus')
-        const guardKey=arrows?(left?'←':'→'):(left?'A':'D')
+        const second=root.dataset.mode==='versus'&&i===1
+        const guardKey=second?(left?'J':'L'):(left?'←':'→')
         if(view.guard.textContent!==guardKey)view.guard.textContent=guardKey
         view.backward.classList.toggle('guard-key',left)
         view.forward.classList.toggle('guard-key',!left)

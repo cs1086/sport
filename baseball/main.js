@@ -1,6 +1,6 @@
-import * as field from './ballpark.js?v=sport5';
-import {cancelInput,installGame, paint,reset} from './match.js?v=sport5';
-import {unlockAudio,setSound,setMusic,playSound} from './audio.js?v=sport5';
+import * as field from './ballpark.js?v=sport6';
+import {cancelInput,installGame, paint,reset} from './match.js?v=sport6';
+import {unlockAudio,setSound,setMusic,playSound} from './audio.js?v=sport6';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  music:'M9 18V6l12-3v12 M9 10l12-3 M9 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M21 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
@@ -258,7 +258,7 @@ async function enter(type,code){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport5');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport6');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -365,7 +365,7 @@ function handle(m){
 async function connect(){
   if(pages){
     try{
-      const {localGameSocket}=await import('./local-game.js?v=sport5');
+      const {localGameSocket}=await import('./local-game.js?v=sport6');
       offline=ws=localGameSocket();
       ws.onmessage=e=>handle(JSON.parse(e.data));
     }catch(e){

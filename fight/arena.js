@@ -1,13 +1,14 @@
 import * as T from 'three'
-import { createFighters } from './fighters.js?v=5'
-import { createEffects } from './fx.js?v=5'
+import { studioLight,contactPass } from './lighting.js?v=6'
+import { createFighters } from './fighters.js?v=6'
+import { createEffects } from './fx.js?v=6'
 
 const clamp = (n,min,max) => Math.max(min,Math.min(max,n))
 const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches
 
 // Only the skinned fighters enter the reflection. Project onto the same plane
 // used for the sole contacts, then break up the reflection with wet tile ripples.
-function makeFloor(scene) {
+function makeFloor(scene,fighters) {
   const target = new T.WebGLRenderTarget(512,288)
   const matrix = new T.Matrix4()
   const eye = new T.PerspectiveCamera()
@@ -57,7 +58,7 @@ function makeFloor(scene) {
   const map = new T.DataTexture(bytes,size,size)
   map.needsUpdate=true
   const geo=new T.PlaneGeometry(1,1)
-  const contacts=Array.from({length:2},()=>[0,1].map(n=>{
+  const contacts=Array.from({length:2},()=>[0,1,2,3].map(n=>{
     const shape = new T.Mesh(geo,new T.MeshBasicMaterial({
       map, color:0x050418, transparent:true, depthWrite:false
     }))
@@ -71,16 +72,24 @@ function makeFloor(scene) {
       const scale=Math.min(.6,(low?408:696)/Math.max(w,h))
       target.setSize(Math.round(w*scale)||1,Math.round(h*scale)||1)
     },
-    render(g,camera,aim,renderer) {
+    render(g,camera,aim,renderer,light,actors) {
       for(let i=0;i<2;i++){
         const p=g.players[i]
         const [body,sole]=contacts[i]
         body.position.set(p.x,.006,0)
         body.scale.set(2.3+p.y*.28,1.96,1)
-        body.material.opacity=.8/(1+p.y*1.2)
+        body.material.opacity=.64/(1+p.y*1.2)
         sole.position.set(p.x,.009,.09)
         sole.scale.set(1.48,.63,1)
-        sole.material.opacity=.98/(1+p.y*4)
+        sole.material.opacity=.71/(1+p.y*4)
+        for(let j=0;j<2;j++){
+          const foot=fighters.getTarget(i,j?'front':'back')
+          const shadow=contacts[i][j+2]
+          const height=Math.max(0,foot.y-.023)
+          shadow.position.set(foot.x,.012,foot.z)
+          shadow.scale.set(j?.84:.62,j?.51:.87,1)
+          shadow.material.opacity=.98/(1+height*17)
+        }
       }
       eye.projectionMatrix.copy(camera.projectionMatrix)
       eye.position.copy(camera.position)
@@ -89,6 +98,7 @@ function makeFloor(scene) {
       eye.updateMatrixWorld()
       matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
       floor.visible=false
+      light.render(renderer,scene,actors,aim.x,Math.abs(g.players[1].x-g.players[0].x),Math.max(g.players[0].y,g.players[1].y)*.5)
       renderer.setRenderTarget(target)
       renderer.render(scene,eye)
       renderer.setRenderTarget(null)
@@ -113,27 +123,21 @@ export function createArena(stage) {
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(24,1,.1,100)
   const aim=new T.Vector3()
-  const fighters=createFighters(scene)
-  const floor=makeFloor(scene)
+  const low=matchMedia('(pointer:coarse)').matches
+  const light=studioLight(low)
+  const contacts=contactPass(renderer,low)
+  const fighters=createFighters(scene,light.uniforms)
+  const floor=makeFloor(scene,fighters)
   const roof=stage.querySelector('.rooftop')
   const flash=new T.PointLight(0xffffff,0,4.3)
   const effects=createEffects(stage.querySelector('.effects'))
-  const sun=(color,power,x,y,z)=>{
-    const key=new T.DirectionalLight(color,power)
-    key.position.set(x,y,z)
-    scene.add(key)
-  }
-  sun(0xffebe0,2.18,-3,6,5)
-  sun(0x68caff,3.1,-4,4,-4)
-  sun(0xff606f,2.75,5,2,-5)
-  scene.add(flash,new T.HemisphereLight(0xd8eaff,0x766885,1.25))
   let w=0,h=0,pan=0,zoom=4.1,clock=0,shake=0,focus=0,lift=0,first=true
-  const low=matchMedia('(pointer:coarse)').matches
+  scene.add(flash)
   const calm=reduced()
   function resize(){
     w=stage.clientWidth||1
     h=stage.clientHeight||1
-    const scale=Math.min(devicePixelRatio||1,2,Math.sqrt((low?1450000:2621440)/(w*h)))
+    const scale=Math.min(Math.max(devicePixelRatio||1,low?1:1.45),2,Math.sqrt((low?1550000:3500000)/(w*h)))
     renderer.setPixelRatio(scale)
     renderer.setSize(w,h,false)
     camera.aspect=w/h
@@ -169,7 +173,12 @@ export function createArena(stage) {
     }
     const mix=first?1:1-Math.exp(-dt*9)
     const minHeight=(gap+2.14)/camera.aspect
-    const height=Math.max(3.97+(rising*.39)-(calm?0:focus),minHeight)
+    // Move in just enough for facial expressions at close range. Keep
+    // space above the tallest hair and for jump arcs under the HUD.
+    const guardHeight=Math.max(...g.players.map(p=>p.y+(p.crouch?1.72:2.06)))
+    const close=clamp((3.6-gap)/2.4,0,1)
+    const height=Math.max(3.55-.39*close+rising*.59-(calm?0:focus*.6),
+      guardHeight*1.46,minHeight)
     zoom+=(height-zoom)*mix
     zoom=Math.max(zoom,minHeight-.15)
     const margin=Math.max(0,(zoom*camera.aspect-gap)/2-1.03)
@@ -177,15 +186,15 @@ export function createArena(stage) {
     lift+=(Math.max(0,rising-.38)*.42-lift)*mix
     const dx=calm?0:Math.sin(clock*161)*shake
     const dy=calm?0:Math.sin(clock*229)*shake*.66
-    aim.set(pan+dx,zoom*.313+lift+dy,0)
+    aim.set(pan+dx,zoom*.324+lift+dy,0)
     camera.position.set(aim.x,aim.y+1.02,zoom/(2*Math.tan(Math.PI/15)))
     camera.lookAt(aim)
     camera.updateMatrixWorld()
     const offset=calm?0:-pan*.009
     roof.style.transform='translate3d('+(offset*100-dx*1.6)+'%,'+((dy+lift)*6)+'%,0) scale(1.085)'
     fighters.update(g,clock,g.hitstop?0:dt)
-    floor.render(g,camera,aim,renderer)
-    renderer.render(scene,camera)
+    floor.render(g,camera,aim,renderer,light,fighters.root)
+    contacts.draw(scene,camera)
     effects.draw(g,events,dt,clock,fighters,project,h/zoom,cinematic,calm)
     shake*=Math.exp(-dt*13)
     focus*=Math.exp(-dt*6)
@@ -194,6 +203,8 @@ export function createArena(stage) {
   }
   return {update,dispose(){
     observer.disconnect()
+    contacts.dispose()
+    light.dispose()
     floor.dispose()
     fighters.dispose()
     renderer.dispose()

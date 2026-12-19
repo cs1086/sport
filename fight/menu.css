@@ -60,6 +60,11 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #switch{gap:6px;color:#ecedfb;font-size:.86em}
 #switch svg{width:1em;height:1em}
 #directions{font:700 .78em/1.4 system-ui;color:#b4c4dd}
+#friends .touch{display:none}
+@media(pointer:coarse),(max-width:700px){
+  #friends .touch{display:block}
+  #friends .keys{display:none}
+}
 #choosing span:after{content:attr(data-count);margin-left:.55em;padding:.02em .42em .12em;background:#ffce21;color:#13172b;border-radius:3px;font:italic 900 1em/1 Barlow}
 #select #choices{display:grid;grid-template-columns:repeat(10,var(--thumb));gap:clamp(5px,.68vw,14px);justify-content:center}
 #choices button:focus-visible{outline-color:white}

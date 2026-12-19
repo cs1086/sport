@@ -47,7 +47,7 @@ function mix() {
   const now = context.currentTime
   output.gain.setTargetAtTime(audible() ? 1 : 0, now, .006)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport5').then(({matchScore})=>{
+    loading=import('./score.js?v=sport6').then(({matchScore})=>{
       score=matchScore(context,output,'baseball')
       mix()
     }).catch(()=>{loading=null})
@@ -190,10 +190,13 @@ export function playTransition(before, state, play) {
     const last=before.runners?.find(r=>r.id===runner.id)
     if(!last?.diving&&!last?.sliding)play(runner.diving?'dive':'slide')
   }
+  if (state.phase==='throw' || state.phase==='pickoff') {
+    const windup = state.ballPath?.windup ?? 0
+    if ((state.elapsed ?? 0) >= windup && (before.phase !== state.phase || before.elapsed < windup)) play('throw')
+  }
   if (before.phase===state.phase) return
   if (state.ballPath?.kind==='wild') play('wild')
   if (state.phase==='pitch') play('pitch')
-  if (state.phase==='throw'||state.phase==='pickoff') play('throw')
   if (state.phase==='over') play('end')
   if (before.phase==='pitch') {
     const bunt = state.bunted || state.contactReport?.bunt

@@ -25,6 +25,7 @@
 }
 #fight .stage{isolation:isolate}
 #fight .rooftop{
+  filter:brightness(.87) saturate(.92) blur(clamp(.45px,.085vw,1.55px));
   background:url('./roof.webp') no-repeat center 81%/cover;z-index:-2;will-change:transform;
 }
 #fight .stage:before{content:'';z-index:-1;pointer-events:none;background:

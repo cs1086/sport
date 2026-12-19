@@ -1,5 +1,5 @@
-import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport5';
-import {updateAudio,resetAudio} from './audio.js?v=sport5';
+import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport6';
+import {updateAudio,resetAudio} from './audio.js?v=sport6';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>$(s).hidden=!v;
 const keys=new Set(), move=[0,0];
