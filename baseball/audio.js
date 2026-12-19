@@ -201,7 +201,7 @@ export function playTransition(before, state, play) {
   else if (state.outs>before.outs) play('out',.14)
   if (before.phase===state.phase) return
   if (state.phase==='pitch') play('pitch')
-  if (state.phase==='throw') play('throw')
+  if (state.phase==='throw'||state.phase==='pickoff') play('throw')
   if (state.phase==='over') play('end')
   if (before.phase==='pitch') {
     const bunt = state.bunted || state.contactReport?.bunt

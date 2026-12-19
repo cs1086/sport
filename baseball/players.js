@@ -582,11 +582,11 @@ export function makePlayer(team,number) {
   function update(pose='idle',time=0,progress=0,offense=false,gait=0,stride=0,buntAim) {
     const bunting=pose==='bunt'
     const batting=pose==='batter'||pose==='swing'||bunting
-    const sliding=pose==='slide'
+    const sliding=pose==='slide', diving=pose==='dive', jumping=pose==='jump'
     const pitching=pose==='pitch', throwing=pose==='throw'
     const catcher=pose==='catcher', portrait=pose==='portrait'
     const catching=pose==='catch', cheering=pose==='cheer'
-    const attack=offense||batting||sliding
+    const attack=offense||batting||sliding||diving
     club.visible=batting
     helmet.visible=attack||catcher
     hat.visible=!helmet.visible
@@ -594,6 +594,8 @@ export function makePlayer(team,number) {
     glove.visible=!attack
     const pulse=sin(2.9*time+id*1.4)
     const p=min(1,max(0,progress))
+    const dive=diving?smooth(p,0,1):0
+    const jump=jumping?p:0, reachUp=smooth(jump,0,.48)
     const swing=pose==='swing'?p:0
     const release=pitching?.72:.55
     const wind=smooth(p,0,release-.2)
@@ -676,6 +678,17 @@ export function makePlayer(team,number) {
         1.306+.126*lift-.42*reachBack+.482*separation-.049*extend-.981*finish,
         .304-.786*separation+(pitching?1.401:1.281)*extend-.207*finish)
       glove.rotation.set(-.16,-.76-.64*separation,.64*wind-1.52*drive)
+    } else if(diving) {
+      // The runner's hands, not the centre of the torso, reach the bag.
+      // Pitch the chest over the hips, with the eyes still facing forward.
+      y=.881-.69*dive
+      z=-.834*dive
+      lean=.31+1.137*dive
+      nod=.032-.208*dive
+      const height=y+.49*cos(lean)-.402+.26*dive
+      const forward=z+.49*sin(lean)+.353+.254*dive
+      l.set(.239,height,forward)
+      r.set(-.235,height+.019,forward-.068)
     } else if(sliding) {
       y=.149
       lean=-1.047
@@ -699,13 +712,16 @@ export function makePlayer(team,number) {
       l.set(.454,y+1.066,.124)
       r.set(-.41,y+1.075,.132)
       glove.rotation.set(-.1,-.24,-.5)
-    } else if(catching) {
-      y=.752
-      lean=.315
-      stance=.378
-      l.set(.043,1.063,.709)
-      r.set(-.132,1.018,.591)
-      glove.rotation.set(-.23,-.084,.319)
+    } else if(catching||jumping) {
+      // Keep the ground shadow in place while the hips and both feet rise
+      // by the simulated height. Lead with the glove, then tuck the knees.
+      y=.752+jump+.169*reachUp
+      lean=.315-.286*reachUp
+      stance=.378-.23*reachUp
+      nod=.015-.495*reachUp
+      l.set(.043+.166*reachUp,y+.311+.775*reachUp,.709-.514*reachUp)
+      r.set(-.132+.04*reachUp,y+.266+.419*reachUp,.591-.229*reachUp)
+      glove.rotation.set(-.23+.16*reachUp,-.084,.319-.44*reachUp)
     } else if(portrait) {
       yaw=-.126
       lean=.015
@@ -751,14 +767,15 @@ export function makePlayer(team,number) {
       }
     }
     hips.position.set(x,y,z)
-    hips.rotation.set(lean*.31,hipYaw,roll*.26,'YXZ')
+    hips.rotation.set(lean*(.31+.69*dive),hipYaw,roll*.26,'YXZ')
     body.position.copy(hips.position)
     body.rotation.set(lean,yaw,roll,'YXZ')
     face.position.set(0,.749,.037).applyQuaternion(body.quaternion).add(body.position)
     face.rotation.set(nod,look,roll*.41,'YXZ')
     glove.position.copy(l)
     releasePoint.position.copy(r)
-    shade.scale.set(sliding?.44:.47,1,sliding?.96:.32)
+    shade.scale.set(sliding?.44:.47,1,sliding?.96:.32+.77*dive)
+    shade.position.z=-.62*dive
     for(const {side:s,upper,lower,palm,hand,battingGlove,thigh,shin,foot,underfoot} of sides) {
       if(hand){
         hand.visible=!attack
@@ -770,6 +787,7 @@ export function makePlayer(team,number) {
       if(!batting)battingGlove.rotation.set(.23,-s*.47,-s*.09)
       origin.set(s*.193,.49,0).applyQuaternion(body.quaternion).add(body.position)
       pole.set(s*.62,-.81,-.73)
+      if(diving)pole.set(s,.114,-.41)
       if(batting){
         // Elbow bend planes travel with the chest. Opening them outward
         // prevents an elbow flipping inside the jersey as the bat passes.
@@ -795,6 +813,13 @@ export function makePlayer(team,number) {
         footYaw+=1.592+(s>0?.246+.28*step:.89*(smooth(swing,.18,.66)-smooth(swing,.82,1)))
         if(s>0)foot.position.y+=.102*sin(PI*smooth(swing,0,.367))
         else toe=.53*(smooth(swing,.25,.71)-smooth(swing,.82,1))
+      } else if(diving) {
+        foot.position.set(s*(.126+.058*dive),.084+(.063+s*.032)*dive,z-.819*sin(lean))
+        toe=1.21*dive
+      } else if(jumping) {
+        foot.position.y+=jump+(.114+s*.046)*reachUp
+        foot.position.z=(s*.177-.098)*reachUp
+        toe=.38*reachUp
       } else if(sliding) {
         foot.position.set(s*.141,.112,s>0?.467:.023)
         toe=-1.24
@@ -829,6 +854,7 @@ export function makePlayer(team,number) {
       underfoot.scale.set(.186*contactWeight,1,.317*contactWeight)
       origin.set(s*.093,-.004,0).applyQuaternion(hips.quaternion).add(hips.position)
       pole.set(sin(hipYaw)+s*(catcher?.98:.19),sliding?1:0,cos(hipYaw))
+      if(diving)pole.set(s*(.19+.62*dive),-.75*dive,1-dive)
       limb(thigh,shin,origin,foot.position,pole,.438)
     }
   }

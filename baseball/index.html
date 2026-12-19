@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>貓哥野球｜貓哥體育</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./main.css?v=sport3">
+<link rel="stylesheet" href="./main.css?v=sport4">
 <script type="importmap">{"imports":{"three":"./three/three.module.min.js","three/addons/":"./addons/"}}</script>
 <meta property="og:site_name" content="貓哥體育">
 <link rel="stylesheet" href="../home-link.css">
@@ -56,7 +56,13 @@
   <div id="gameLog"></div>
   <div id="zone" hidden><div id="reticle"></div><div id="target"></div></div>
   <div id="beat" hidden><span>揮棒時機</span><div></div><i></i></div>
-  <div id="throwKeys" hidden>傳球　<kbd>1</kbd> 一壘　<kbd>2</kbd> 二壘　<kbd>3</kbd> 三壘　<kbd>4</kbd> 本壘</div>
+  <div id="throwKeys" hidden>傳球　<kbd>D</kbd> 一壘　<kbd>W</kbd> 二壘　<kbd>A</kbd> 三壘　<kbd>S</kbd> 本壘</div>
+  <div id="pickoffs" role="group" aria-label="牽制目標" hidden>
+    牽制
+    <button data-pickoff="1" aria-keyshortcuts="D"><kbd>D</kbd> 一壘</button>
+    <button data-pickoff="2" aria-keyshortcuts="W"><kbd>W</kbd> 二壘</button>
+    <button data-pickoff="3" aria-keyshortcuts="A"><kbd>A</kbd> 三壘</button>
+  </div>
   <div id="feedback" role="status"></div>
   <div id="hint"></div>
   <div id="bottom">
@@ -64,10 +70,18 @@
     <div id="options">
       <div id="pitches" role="group" aria-label="選擇球種"><button data-pitch="fast">直球</button><button data-pitch="curve">曲球</button><button data-pitch="change">變速</button></div>
       <label id="power">力道<input aria-label="力道" type="range" min="0" max="100" value="45"><b>45%</b></label>
+      <button id="strongSwing" aria-pressed="false" aria-keyshortcuts="F" hidden>強振 F</button>
     </div>
-    <div id="fieldActions" role="group" aria-label="傳球目標"><button data-base="1"><kbd>1</kbd> 一壘</button><button data-base="2"><kbd>2</kbd> 二壘</button><button data-base="3"><kbd>3</kbd> 三壘</button><button data-base="4"><kbd>4</kbd> 本壘</button></div>
-    <div id="baseActions"><button id="back">退壘 S</button><button id="forward">進壘 W</button></div>
-    <button id="bunt" hidden aria-pressed="false" aria-label="按住短打" aria-keyshortcuts="B">短打</button>
+    <div id="fieldActions" role="group" aria-label="傳球目標">
+      <button id="relay" aria-keyshortcuts="E"><kbd>E</kbd> 中繼</button>
+      <button data-base="1" aria-keyshortcuts="D 1"><kbd>D</kbd> 一壘</button>
+      <button data-base="2" aria-keyshortcuts="W 2"><kbd>W</kbd> 二壘</button>
+      <button data-base="3" aria-keyshortcuts="A 3"><kbd>A</kbd> 三壘</button>
+      <button data-base="4" aria-keyshortcuts="S 4"><kbd>S</kbd> 本壘</button>
+    </div>
+    <div id="baseActions"><button id="back">退壘 S</button><button id="forward">進壘 W</button><button id="dive" aria-keyshortcuts="G">撲壘 G</button></div>
+    <button id="jump" aria-keyshortcuts="W" hidden>跳接 W</button>
+    <button id="bunt" hidden aria-pressed="false" aria-label="按住短打" aria-keyshortcuts="C">短打</button>
     <button id="act" class="primary"></button>
   </div>
   <div id="stick" hidden><i></i></div>
@@ -84,5 +98,5 @@
 <div id="toast" role="status" hidden></div>
 <dialog id="modal"><div class="sheet"><button class="close" data-icon="close" aria-label="關閉"></button><div id="content"></div></div></dialog>
 <div id="load" role="status"><img src="./icon.svg" alt=""><strong>貓哥野球<small>MAO GE BASEBALL</small></strong><div></div><b>球場準備中</b><button id="retry" class="primary" hidden>重新載入</button></div>
-<script type="module" src="./main.js?v=sport3"></script>
+<script type="module" src="./main.js?v=sport4"></script>
 </body></html>

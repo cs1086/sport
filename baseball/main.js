@@ -1,6 +1,6 @@
-import * as field from './ballpark.js?v=sport3';
-import {cancelInput,installGame, paint,reset} from './match.js?v=sport3';
-import {unlockAudio,setSound,setMusic,playSound} from './audio.js?v=sport3';
+import * as field from './ballpark.js?v=sport4';
+import {cancelInput,installGame, paint,reset} from './match.js?v=sport4';
+import {unlockAudio,setSound,setMusic,playSound} from './audio.js?v=sport4';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  music:'M9 18V6l12-3v12 M9 10l12-3 M9 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M21 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
@@ -96,12 +96,13 @@ $('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中
 
 $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間分享房號。每隊最多 9 人。每半局 3 出局換邊。</p>
-<h3>守備　WASD 或方向鍵</h3><p>朝落點橘圈移動，按住空白鍵擴大接球範圍。持球時按 1 傳一壘、2 傳二壘、3 傳三壘、4 傳本壘，也可以直接點壘包按鈕。按 V 切換全場視角，點球員名牌看本場數據，手機用左側搖桿。</p>
-<h3>打擊　瞄準 ＋ 空白鍵</h3><p>藍色菱形預告球通過本壘的位置。移動滑鼠或觸碰九宮格，讓黃圈套住菱形。下方黃條顯示揮棒時機。白色指針越靠近黃區中心，揮棒時機越準。點擊畫面、按空白鍵或按揮棒出手。力道用下方滑桿調整，力道越大，命中範圍越小。</p>
-<h3>短打　按住 B</h3><p>按住 B 或短打鈕，對準來球並保持到球碰棒。向左瞄準點往三壘，向右點往一壘。球到本壘前放開可收棒。兩好球後短打界外會三振。</p>
+<h3>守備　方向鍵移動，W 跳接</h3><p>用方向鍵或手機左側搖桿移向橘圈，按住空白鍵擴大接球範圍。球從頭頂飛過時，按 W 跳起接球。按 V 切換視角，點球員名牌查看本場數據。</p>
+<h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘</h3><p>持球後可跑去踩壘，或按對應鍵、點壘包按鈕傳球。確認有人補位再傳，以免暴傳。距離太遠時，按 E 傳給沒在守壘的二壘手或游擊手中繼。</p>
+<h3>打擊　F 強振，空白鍵揮棒</h3><p>藍色菱形預告球通過本壘的位置。移動滑鼠或觸碰九宮格，讓黃圈套住菱形。下方黃條顯示揮棒時機。白色指針越靠近黃區中心，時機越準。按空白鍵、點擊畫面或按揮棒出手。按 F 立即將力道調為 100%，仍需瞄準並選好時機揮棒。可用滑桿降低力道，放大命中範圍。</p>
+<h3>短打　按住 C 配合方向鍵</h3><p>按住 C 或短打鈕，對準來球並保持到球碰棒。用方向鍵調整，往左點向三壘，往右點向一壘。手機用另一指瞄準。球到本壘前放開可收棒。兩好球後短打界外會三振。</p>
 <h3>球場聲音</h3><p>喇叭控制全部聲音。比賽中可單獨關閉音符按鈕，保留打擊、傳球和接球音效。</p>
-<h3>跑壘　W 進壘，S 退壘</h3><p>打出球會自動起跑。可主動多跑一壘或退回，接近壘包時用空白鍵滑壘。輪到你再打時，由 AI 接替壘上的跑者。</p>
-<h3>投球　選球種和位置</h3><p>選擇球種，調整力道，瞄準後按空白鍵或投球鈕。超時由 AI 代投。按 Enter 傳送訊息。</p>
+<h3>跑壘　W 進壘，S 退壘</h3><p>打出球會自動起跑。接近壘包時按 R 滑壘或 G 撲壘。小心投手牽制，可按 S 退壘或 G 撲回。輪到你再打時，由 AI 接替壘上的跑者。</p>
+<h3>投球與牽制</h3><p>選擇球種、調整力道，用方向鍵或點選九宮格瞄準，再按空白鍵或投球鈕。投手開始投球前，按 D 牽制一壘、W 二壘、A 三壘，或直接點畫面上的牽制目標。只會列出有跑者的壘包。超時由 AI 代投。按 Enter 傳送訊息。</p>
 ${pages?'<h3>連線方式</h3><p>單人賽切到背景會暫停。多人房用 PeerJS 配對，同一瀏覽器可開兩個分頁測試。跨裝置使用 WebRTC 直連，若連線逾時可改用其他網路。請只與信任的朋友分享房號。房主請保持分頁開啟，離開後房間會關閉。</p>':''}`);
 try {
   sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off';
@@ -203,7 +204,7 @@ async function enter(type,code){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport3');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport4');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -305,7 +306,7 @@ function handle(m){
 async function connect(){
   if(pages){
     try{
-      const {localGameSocket}=await import('./local-game.js?v=sport3');
+      const {localGameSocket}=await import('./local-game.js?v=sport4');
       offline=ws=localGameSocket();
       ws.onmessage=e=>handle(JSON.parse(e.data));
     }catch(e){

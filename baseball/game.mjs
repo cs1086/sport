@@ -16,11 +16,14 @@ const BASE_LENGTH = Math.hypot(19.4, 19.4)
 // Shared display / simulation parameters. Both teams use the same rules.
 const traits = Object.freeze({run:7.7,field:9.4,reach:3.5})
 const RUN_SPEED = traits.run / BASE_LENGTH
+export const FIELD_SPEED = 8.4
+const BAG_REACH = .32
+const BASE_FOR = { '1B': 1, '2B': 2, '3B': 3, C: 4 }
 const WALL = 100
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const at = ([x, y], z = 0) => ({ x, y, z })
-const bag = n => at(BAGS[n])
+export const bag = n => at(BAGS[n])
 const mix = (a, b, t) => a + (b - a) * t
 // 18.44 m from rubber to plate, less the pitcher's extension. Approximate
 // drag by losing 10% of the release speed over the flight.
@@ -41,9 +44,44 @@ export function pitchFlight(pitch, elapsed) {
     ball: {x: x * .3, y: RELEASE_DISTANCE * (1 - travel) - past, z: .95 + y * .42 - past * .09},
   }
 }
+// Both the rules and the renderer sample the same path, in phase-local time.
+// Continue at the instantaneous rolling speed when crossing the fielding mark.
+export function liveBallAt({kind, from, to, duration, range}, elapsed) {
+  const time = Math.max(0, elapsed)
+  const t = Math.min(1, time / duration)
+  const beyond = Math.max(0, time - duration)
+  let travel = t
+  let z
+  if (kind === 'throw') {
+    z = mix(from.z, 1.15, t) + 3 * t * (1 - t) * duration ** 2
+  } else if (kind === 'fly' || kind === 'ground') {
+    const fly = kind === 'fly'
+    const drag = fly ? 1.4 : 1.1
+    const exitSpeed = (fly ? .6 : .9) / duration
+    if (!fly) travel += .1 * t * (1 - t)
+    travel += exitSpeed * -Math.expm1(-drag * beyond) / drag
+    travel = Math.min(travel, WALL / range)
+    if (fly) {
+      z = .09 + (1 - t) * (from.z - .09 + 4.905 * t * duration ** 2)
+        + .58 * Math.abs(Math.sin(9 * beyond)) * Math.exp(-1.9 * beyond)
+    }
+  } else {
+    // A bunt or a loose throw decelerates all the way to a stop.
+    travel = t * (2 - t)
+  }
+  if (z == null) {
+    const fall = kind === 'wild' ? .38 : .26
+    const bounce = Math.max(0, time - fall)
+    z = .09 + (from.z - .09) * Math.max(0, 1 - time / fall)
+      + (kind === 'bunt' ? .22 : .32) * Math.abs(Math.sin(12 * bounce)) * Math.exp(-3 * bounce)
+  }
+  return { x: mix(from.x, to.x, travel), y: mix(from.y, to.y, travel), z }
+}
+
 const emptyBases = () => [null, null, null]
 const runner = (id, start, credit = id) => ({
-  id, credit, start, progress: start, target: start, sliding: false, ...bag(start),
+  id, credit, start, progress: start, target: start, lead: 0, returnAt: null,
+  sliding: false, diving: false, ...bag(start),
 })
 
 function moveTo(fielder, target, step) {
@@ -76,7 +114,7 @@ export class Game {
       const human = players.find(p => p.team === team && p.pos === pos)
       return {
         team, pos, bot: !human, id: human?.id ?? ('cpu-' + team + '-' + pos),
-        name: human?.name ?? BOT_NAMES[team][i], glove: false,
+        name: human?.name ?? BOT_NAMES[team][i], glove: false, jump: 0,
         control: controls(), ...at(START[pos]),
       }
     }))
@@ -116,6 +154,7 @@ export class Game {
     this.defense = this.players.filter(p => p.team !== this.batting)
     this.pitcher = this.defense.find(p => p.pos === 'P')
     this.batter = this.byId.get(this.order[this.batting][this.cursors[this.batting]])
+    this.runners = this.runners.map(r => runner(r.id, r.start, r.credit))
     // With a short human lineup a batter may still be on base. A teammate
     // pinch-runs, preserving the run credit of the original batter.
     const onBase = this.runners.find(r => r.id === this.batter.id)
@@ -127,9 +166,11 @@ export class Game {
     for (const p of this.players) {
       Object.assign(p, at(START[p.pos]))
       p.glove = false
+      p.jump = 0
+      p.jumpAt = -1
       p.control.gloveUntil = p.control.reachUntil = p.control.movingUntil = 0
     }
-    this.pitch = this.landing = this.throwBase = this.play = null
+    this.pitch = this.landing = this.throwBase = this.play = this.ballPath = null
     this.delivery = null
     this.contactReport = null
     this.swung = false
@@ -159,6 +200,22 @@ export class Game {
     }
     if (typeof msg.glove === 'boolean') c.gloveUntil = msg.glove ? this.time + 0.35 : 0
     if (msg.act === 'catch') c.reachUntil = this.time + 0.45
+    if (msg.act === 'jump' && p.team !== this.batting && p.id !== this.holder &&
+      this.time - p.jumpAt >= .9 && (this.play || p !== this.pitcher)) {
+      p.jumpAt = this.time
+      c.reachUntil = this.time + .72
+    }
+    if (msg.act === 'pickoff' && p === this.pitcher && this.phase === 'ready' &&
+      !this.delivery && this.duration - this.elapsed > .7) return this.pickoff(msg.base)
+    if (p.team === this.batting && (this.phase === 'ready' || this.phase === 'pickoff') &&
+      (msg.act === 'retreat' || msg.act === 'dive')) {
+      const r = this.runners.find(r => r.id === id)
+      if (r) {
+        r.returnAt = this.time
+        if (msg.act === 'dive' && r.lead > 0) r.diving = true
+      }
+      return
+    }
     if (msg.act === 'pitch' && p === this.pitcher && this.phase === 'ready' && !this.delivery) {
       // Commit at the start of the windup. Both peers see the same lead-in
       // and the batter cannot read the selected pitch before release.
@@ -169,18 +226,24 @@ export class Game {
       this.buntAim = msg.held ? [...c.aim] : null
     } else if (msg.act === 'swing' && p === this.batter && this.phase === 'pitch' && !this.swung && !this.buntAim) {
       this.swing(c.aim, c.power)
+    } else if (msg.act === 'relay' && this.phase === 'held' && this.holder === id) {
+      this.relay()
     } else if (msg.act === 'throw' && this.phase === 'held' && this.holder === id &&
       Number.isInteger(msg.base) && msg.base >= 1 && msg.base <= 4) {
       this.throwTo(msg.base)
-    } else if (this.play && p.team === this.batting) {
+    } else if (this.play && this.play.time < 19 && this.phase !== 'pickoff' && p.team === this.batting) {
       const r = this.runners.find(runner => runner.id === id)
       if (!r) return
       if (msg.act === 'advance') r.target = Math.min(4, r.target + 1)
       if (msg.act === 'retreat') {
         r.target = Math.max(this.forced(r) ? r.start + 1 : r.start, Math.floor(r.progress))
+        if (r.target < r.progress) r.sliding = r.diving = false
       }
-      if (msg.act === 'slide' && Math.ceil(r.progress) - r.progress < 7 / BASE_LENGTH &&
-        r.target > r.progress && r.progress % 1 !== 0) r.sliding = true
+      if ((msg.act === 'slide' || msg.act === 'dive') && !r.diving && !r.sliding &&
+        Math.ceil(r.progress) - r.progress < 7 / BASE_LENGTH && r.target > r.progress && r.progress % 1 !== 0) {
+        r.diving = msg.act === 'dive'
+        r.sliding = msg.act === 'slide'
+      }
     }
   }
 
@@ -192,6 +255,10 @@ export class Game {
       dt -= delta
       this.time += delta
       this.elapsed += delta
+      for (const f of this.defense) {
+        const t = (this.time - f.jumpAt) / .72
+        f.jump = t < 1 ? .85 * 4 * t * (1 - t) : 0
+      }
       if (this.phase === 'result') {
         if (this.elapsed >= this.duration) this.nextPlay()
         continue
@@ -199,6 +266,7 @@ export class Game {
       if (this.play) this.play.time += delta
       this.moveDefense(delta)
       if (this.phase === 'ready') {
+        this.takeLeads(delta)
         if (this.elapsed >= this.duration) {
           const pending = this.delivery
           if (pending) this.startPitch(pending.type, pending.aim, pending.power)
@@ -209,11 +277,42 @@ export class Game {
       } else {
         this.updateRunners(delta)
         if (this.phase === 'play') this.trackBall()
-        else if (this.phase === 'throw') this.trackThrow()
+        else if (this.phase === 'throw' || this.phase === 'pickoff') this.trackThrow()
         else if (this.phase === 'held') this.checkPossession()
-        if (this.play && this.play.time > 19) this.finishPlay()
+        // If everyone abandons a loose ball, allow runners to complete
+        // their current advances before committing the play.
+        if (this.play && this.play.time >= 19 && this.runners.every(r => r.progress === r.target)) this.finishPlay()
       }
     }
+  }
+
+  takeLeads(dt) {
+    for (const r of this.runners) {
+      const returning = r.returnAt !== null || this.duration - this.elapsed <= .7
+      const speed = r.diving ? traits.run * 1.3 : traits.run
+      r.lead = clamp(r.lead + (returning ? -speed : 1.9) * dt, 0, 3.3)
+      if (!r.lead) r.diving = false
+      const start = bag(r.start), next = bag(r.start + 1)
+      r.x = mix(start.x, next.x, r.lead / BASE_LENGTH)
+      r.y = mix(start.y, next.y, r.lead / BASE_LENGTH)
+    }
+  }
+
+  pickoff(base) {
+    if (!this.runners.some(r => r.start === base)) return
+    // As on a batted ball, resolve the lead runner before the trailing ones.
+    this.runners.sort((a, b) => b.start - a.start)
+    for (const r of this.runners) {
+      r.progress = r.start + r.lead / BASE_LENGTH
+      // A manual retreat or dive overrides the runner's reaction delay.
+      const reaction = this.byId.get(r.id).bot ? .12 + this.random() * .24 : .42
+      r.returnAt ??= this.time + (r.start === base ? reaction : 0)
+    }
+    this.play = {
+      time: 0, pickoff: base, air: false, dropped: false,
+      outCount: 0, pending: [], assists: new Set(),
+    }
+    this.throwTo(base, null, 'pickoff')
   }
 
   autoPitch() {
@@ -363,7 +462,7 @@ export class Game {
     const nearest = this.defense.slice().sort((a, b) =>
       distance(a, this.landing) - distance(b, this.landing))
     this.play = {
-      time: 0, fly, flight, range, mark: this.landing, dropped: false, air: fly,
+      time: 0, flight, range, dropped: false, air: fly, carryBase: null,
       fielder: featured || nearest[0],
       backup: nearest.find(p => p.bot && p !== (featured || nearest[0])),
       outCount: 0, batterOut: false, pending: [], assists: new Set(),
@@ -372,7 +471,8 @@ export class Game {
     // A simulation step can cross the plate by over a metre. Start the
     // batted ball at the actual contact point, never behind the batter.
     this.ball = pitchFlight(this.pitch, this.pitch.duration).ball
-    this.play.contact = this.ball
+    const kind = this.bunted ? 'bunt' : fly ? 'fly' : 'ground'
+    this.ballPath = { kind, from: this.ball, to: this.landing, duration: flight, range }
     this.phaseFor('play', flight)
     this.message = this.bunted ? '短打滾地球' : low ? '平飛球' : fly ? '高飛球' : '滾地球'
     this.runners.push(runner(this.batter.id, 0))
@@ -396,19 +496,26 @@ export class Game {
       // Runners take a lead on potential fly outs, then return on a catch.
       if (!this.play.air && this.phase === 'play' && r.target < 4 &&
         r.progress > r.start + 0.85 && r.target === r.start + 1 && this.byId.get(r.id).bot) {
-        const pursuit = Math.min(...this.defense.map(p => distance(p, this.ball))) / 8.4
+        const pursuit = Math.min(...this.defense.map(p => distance(p, this.ball))) / FIELD_SPEED
         const relay = distance(this.ball, bag(r.target + 1)) / 39
         if (pursuit + relay > (r.target + 1 - r.progress) / RUN_SPEED) r.target++
       }
       r.target = Math.min(r.target, ceiling)
       ceiling = r.target < 4 ? r.target - 1 : 4
-      const speed = RUN_SPEED * (r.sliding ? 1.23 : 1)
+      if (this.phase === 'pickoff' && r.start === this.play.pickoff && r.lead > 0 &&
+        this.time >= r.returnAt && this.byId.get(r.id).bot) r.diving = true
+      const speed = RUN_SPEED * (r.diving ? 1.3 : r.sliding ? 1.23 : 1)
       const prev = r.progress
       const seek = this.play.air && r.start && this.outs < 2
         ? Math.min(r.target, r.start + 0.45) : r.target
-      r.progress += clamp(seek - r.progress, -speed * dt, speed * dt)
+      if (r.returnAt === null || this.time >= r.returnAt) {
+        r.progress += clamp(seek - r.progress, -speed * dt, speed * dt)
+      }
       if (Math.abs(r.progress - r.target) < 1e-6) r.progress = r.target
-      if (Math.floor(r.progress) !== Math.floor(prev) || r.progress === r.target) r.sliding = false
+      if (this.play.pickoff) {
+        r.lead = r.target === r.start && !this.play.dropped ? Math.max(0, r.progress - r.start) * BASE_LENGTH : 0
+      }
+      if (Math.floor(r.progress) !== Math.floor(prev) || r.progress === r.target) r.sliding = r.diving = false
       const index = Math.min(3, Math.floor(r.progress))
       r.x = mix(BAGS[index][0], BAGS[index+1][0], r.progress - index)
       r.y = mix(BAGS[index][1], BAGS[index+1][1], r.progress - index)
@@ -425,7 +532,14 @@ export class Game {
     const target = pursuit ? this.ball : this.landing
     for (const p of this.defense) {
       const c = p.control
-      p.glove = Math.max(c.gloveUntil, c.reachUntil) > this.time
+      p.glove = p.jump > 0 || Math.max(c.gloveUntil, c.reachUntil) > this.time
+      if (play?.carryBase && this.holder === p.id) {
+        if (p.bot || c.movingUntil <= this.time || !(c.vx || c.vy)) {
+          moveTo(p, bag(play.carryBase), FIELD_SPEED * dt)
+          continue
+        }
+        play.carryBase = null
+      }
       if (!p.bot) {
         if (c.movingUntil > this.time && (play || p.pos !== 'P')) {
           p.x = clamp(p.x + c.vx * traits.field * dt, -94, 94)
@@ -433,12 +547,19 @@ export class Game {
         }
         continue
       }
-      if (!play || this.holder === p.id) continue
+      if (!play) {
+        const n = BASE_FOR[p.pos]
+        if (n && this.phase === 'ready' && this.runners.some(r => r.start === n)) {
+          moveTo(p, bag(n), FIELD_SPEED * dt)
+        }
+        continue
+      }
+      if (this.holder === p.id || (this.phase === 'throw' && p.id === play.thrower)) continue
       let goal = null
       if (p === chaser || (pursuit && p === play.backup)) {
         goal = target
-      } else if (p === play.receiver && this.phase === 'throw') {
-        goal = bag(this.throwBase)
+      } else if (p === play.receiver && (this.phase === 'throw' || this.phase === 'pickoff')) {
+        goal = this.ballPath.to
       } else if (p.pos === 'P' && chaser?.pos === '1B') {
         goal = bag(1)
       } else if (p.pos === 'SS' && chaser?.pos === '2B') {
@@ -448,12 +569,12 @@ export class Game {
       } else if (p.pos === 'SS' && chaser?.pos === '3B') {
         goal = bag(3)
       } else {
-        const base = { '1B': 1, '2B': 2, '3B': 3, C: 4 }[p.pos]
+        const base = BASE_FOR[p.pos]
         if (base) goal = bag(base)
       }
-      if (goal && play.time > 0.21) {
+      if (goal && (play.time > .21 || this.phase === 'pickoff')) {
         // Approach a soft bunt under control to scoop it up near the ground.
-        const speed = !chasing || pursuit ? 8.4 : this.bunted && p === chaser ? 4.5 : 6.7
+        const speed = !chasing || pursuit ? FIELD_SPEED : this.bunted && p === chaser ? 4.5 : 6.7
         moveTo(p, goal, speed * dt)
       }
     }
@@ -461,39 +582,19 @@ export class Game {
 
   trackBall() {
     const play = this.play
-    if (this.bunted && !play.dropped) {
-      const t = Math.min(1, play.time / play.flight)
-      const roll = t * (2 - t)
-      const bounce = Math.max(0, play.time - .26)
-      this.ball = {
-        x: mix(play.contact.x, play.mark.x, roll),
-        y: mix(play.contact.y, play.mark.y, roll),
-        z: .09 + (play.contact.z - .09) * Math.max(0, 1 - play.time / .26)
-          + .22 * Math.abs(Math.sin(bounce * 12)) * Math.exp(-3 * bounce),
-      }
-    } else if (!play.dropped) {
-      const t = play.time / play.flight
-      const speed = play.range / play.flight
-      const beyond = Math.max(0, play.time - play.flight)
-      let range = t <= 1 ? play.range * t : play.range +
-        speed * (play.fly ? 0.43 : 0.82) * (1 - Math.exp(-1.4 * beyond))
-      if (play.air && range >= WALL) return this.homer()
-      range = Math.min(WALL, range)
-      if (t >= 1) play.air = false
-      const z = play.air ? (1 - t) * (play.contact.z + 4.905 * t * play.flight ** 2) :
-        Math.max(0.09, (1 - 2.7 * play.time) * play.contact.z,
-          Math.abs(Math.sin((play.fly ? beyond : play.time) * 9)) * 0.58 * Math.exp(-1.9 * beyond))
-      this.ball = {
-        x: mix(play.contact.x, play.mark.x, range / play.range),
-        y: play.mark.y * range / play.range,
-        z,
-      }
-      if (t >= 1) this.landing = { x: this.ball.x, y: this.ball.y }
+    const path = this.ballPath
+    this.ball = liveBallAt(path, this.elapsed)
+    if (play.air && path.range >= WALL && this.elapsed * path.range >= WALL * path.duration) return this.homer()
+    if (this.elapsed >= path.duration) play.air = false
+    if (play.dropped || (path.kind !== 'bunt' && this.elapsed >= path.duration)) {
+      this.landing = { x: this.ball.x, y: this.ball.y }
     }
-    if (play.time < 0.28 || this.ball.z > 2.5) return
+    if (this.elapsed < .28 || this.ball.z > 3.35) return
     const fielders = this.defense.filter(p => {
+      if (play.dropped && p.id === play.thrower && this.elapsed < .6) return false
       const radius = p.glove ? traits.reach : p.bot ? 1.55 : 1.95
-      return this.ball.z < (p.glove ? 2.5 : 2.05) && distance(p, this.ball) <= radius
+      return this.ball.z + .18 >= p.jump && this.ball.z < (p.glove ? 2.5 : 2.05) + p.jump &&
+        distance(p, this.ball) <= radius
     })
     if (!fielders.length) return
     const f = fielders.sort((a, b) => distance(a, this.ball) - distance(b, this.ball))[0]
@@ -506,6 +607,7 @@ export class Game {
   }
 
   possess(f) {
+    this.play.carryBase = null
     this.holder = f.id
     this.ball = { x: f.x, y: f.y, z: 1.15 }
     this.landing = null
@@ -516,43 +618,80 @@ export class Game {
     this.checkPossession()
   }
 
-  throwTo(base) {
-    const end = bag(base)
-    const from = this.byId.get(this.holder)
-    this.play.assists.add(from.id)
-    this.play.throwFrom = { ...this.ball }
-    this.play.receiver = this.defense.filter(p => p !== from)
+  receiverAt(end, from) {
+    return this.defense.filter(p => p !== from)
       .sort((a, b) => distance(a, end) - distance(b, end))[0]
+  }
+
+  relay() {
+    const from = this.byId.get(this.holder)
+    const receiver = this.defense.filter(p => p !== from && (p.pos === '2B' || p.pos === 'SS')
+      && ![1, 2, 3, 4].some(n => distance(p, bag(n)) <= BAG_REACH))
+      .sort((a, b) => distance(a, from) - distance(b, from))[0]
+    if (!receiver) {
+      this.message = '沒有空檔的二游可中繼'
+      return
+    }
+    this.throwTo(null, receiver)
+  }
+
+  throwTo(base, relay = null, phase = 'throw') {
+    const end = relay ? { x: relay.x, y: relay.y } : bag(base)
+    const from = this.byId.get(this.holder)
+    const range = distance(from, end)
+    const duration = .1 + range / 39
+    this.play.carryBase = null
+    this.play.thrower = from.id
+    this.play.receiver = relay || this.receiverAt(end, from)
+    this.ballPath = { kind: 'throw', from: this.ball, to: end, range, duration }
     this.holder = null
     this.throwBase = base
-    this.phaseFor('throw', 0.1 + distance(from, end) / 39)
-    this.message = '傳向' + BASE_NAMES[base]
+    this.phaseFor(phase, duration)
+    this.message = relay ? '傳給' + relay.name + ' 中繼' :
+      (phase === 'pickoff' ? '牽制' : '傳向') + BASE_NAMES[base]
   }
 
   trackThrow() {
-    const from = this.play.throwFrom
-    const end = bag(this.throwBase)
-    const t = Math.min(1, this.elapsed / this.duration)
-    this.ball = {
-      x: mix(from.x, end.x, t), y: mix(from.y, end.y, t),
-      z: 1.15 + t * (1 - t) * this.duration ** 2 * 3,
-    }
-    if (t < 1) return
-    const nearest = this.defense.slice().sort((a, b) => distance(a, end) - distance(b, end))
-    const f = nearest[0]
-    if (distance(f, end) <= (f.glove ? 4.8 : 3.25)) {
-      Object.assign(f, end)
+    const { to, from, range } = this.ballPath
+    const play = this.play
+    this.ball = liveBallAt(this.ballPath, this.elapsed)
+    if (this.elapsed < this.duration) return
+    const f = this.throwBase ? this.receiverAt(to, this.byId.get(play.thrower)) : play.receiver
+    if (distance(f, to) <= (f.glove ? 2 : 1.5)) {
+      play.assists.add(play.thrower)
       return this.possess(f)
     }
-    // An uncovered bag leaves the ball live. The nearest bot backs up the play.
-    this.ball.z = 0.09
-    this.landing = end
+    // Nobody covered the throw. Keep its direction and momentum past the
+    // bag, then let the defense chase the loose ball like any other roller.
+    const dx = range > .01 ? (to.x - from.x) / range : 0
+    const dy = range > .01 ? (to.y - from.y) / range : (to.y > 0 ? 1 : -1)
+    const speed = Math.max(12, range / this.duration)
+    const runout = Math.min(14, speed * .6, dy < 0 ? Math.max(1, to.y + 8) / -dy : Infinity)
+    const end = { x: to.x + dx * runout, y: to.y + dy * runout }
+    const duration = 2 * runout / speed
+    this.ballPath = { kind: 'wild', from: this.ball, to: end, duration, range: runout }
+    this.landing = { x: to.x, y: to.y }
+    if (this.throwBase === 1 && this.runners.some(r => r.start === 0 && r.progress < 1)) {
+      play.errorAtFirst = true
+    }
     this.throwBase = null
-    this.play.dropped = true
-    this.play.fielder = f
-    this.play.backup = nearest.find(p => p.bot)
-    this.message = '漏接！'
-    this.phaseFor('play', 0)
+    play.air = false
+    if (this.phase === 'pickoff') {
+      const r = this.runners.find(r => r.start === play.pickoff)
+      if (r && !this.runners.some(other => other.start === r.start + 1)) {
+        r.target++
+        r.diving = r.sliding = false
+        r.lead = 0
+      }
+    }
+    play.dropped = true
+    play.assists.clear()
+    const nearest = this.defense.filter(p => p.id !== play.thrower)
+      .sort((a, b) => distance(a, end) - distance(b, end))
+    play.fielder = nearest[0]
+    play.backup = nearest.find(p => p.bot && p !== play.fielder)
+    this.message = '暴傳！無人接球'
+    this.phaseFor('play', duration)
   }
 
   checkPossession() {
@@ -561,38 +700,51 @@ export class Game {
     this.ball = { x: f.x, y: f.y, z: 1.15 }
     for (const r of this.runners.slice()) {
       const force = this.forced(r)
-      const tag = r.progress % 1 !== 0 && distance(f, r) <= 1.4
-      if (tag || (force && distance(f, bag(r.start + 1)) <= 1.45)) {
+      const onBag = force && !f.jump && distance(f, bag(r.start + 1)) <= BAG_REACH
+      const tag = r.progress % 1 !== 0 && distance(f, r) <= .85
+      if (tag || onBag) {
         this.runners.splice(this.runners.indexOf(r), 1)
         this.recordOut(f)
         if (r.start === 0) play.batterOut = true
         play.outCount++
-        this.message = force ? '封殺出局' : '觸殺出局'
+        this.message = onBag ? '封殺出局' : '觸殺出局'
         if (this.outs >= 3) {
           if (force) play.pending = []
           return this.finishPlay()
         }
       }
     }
+    if (play.carryBase && distance(f, bag(play.carryBase)) <= BAG_REACH) play.carryBase = null
     const active = this.runners.filter(r => r.progress !== r.target)
     if (!active.length && this.elapsed >= 0.32) return this.finishPlay()
-    if (!active.length || this.elapsed < this.duration) return
+    if (!active.length || play.carryBase || this.elapsed < this.duration) return
+    if (!f.bot && f.control.movingUntil > this.time && (f.control.vx || f.control.vy)) return
     // If the ball beats an unforced runner to a bag, wait there for a tag.
     const chances = active.map(r => {
       const force = this.forced(r)
       const n = force ? r.start + 1 : r.target
       const d = distance(f, bag(n))
-      const margin = Math.abs(n - r.progress) / RUN_SPEED - (0.1 + d / 39)
-      return { n, d, margin, force }
+      const flight = .1 + d / 39
+      const teammate = this.receiverAt(bag(n), f)
+      const canCover = distance(teammate, bag(n)) <= (teammate.bot ? FIELD_SPEED * flight : 0) + 1.5
+      const carry = d <= 2 || (BASE_FOR[f.pos] === n && d < 12) || !canCover
+      const margin = Math.abs(n - r.progress) / RUN_SPEED - (carry ? d / FIELD_SPEED : flight)
+      return { n, d, margin, force, carry }
     })
     if (chances.some(c => !c.force && c.d < 1.5 && c.margin < 0.45)) return
-    const viable = chances.filter(c => c.margin > -0.05 && c.d >= 1.45)
+    const viable = chances.filter(c => c.d > BAG_REACH && (c.margin > -.05 || (c.carry && c.force && c.d < 12)))
     viable.sort((a, b) => Number(b.force) - Number(a.force) || b.n - a.n)
     if (!viable.length) return
     // On a close play after a bunt, take the more certain out at first.
     const lead = viable[0]
     const first = this.bunted && lead.margin < .4 && viable.find(c => c.n === 1 && c.margin > lead.margin)
-    this.throwTo(first ? 1 : lead.n)
+    const choice = first || lead
+    if (choice.carry) {
+      play.carryBase = choice.n
+      this.message = f.name + ' 持球跑向' + BASE_NAMES[choice.n]
+    } else {
+      this.throwTo(choice.n)
+    }
   }
 
   recordOut(f) {
@@ -622,20 +774,30 @@ export class Game {
   }
 
   finishPlay() {
-    const { pending, batterOut, outCount } = this.play
+    const { pending, batterOut, outCount, pickoff, dropped } = this.play
+    if (pickoff) {
+      for (const r of pending) {
+        this.score[this.batting]++
+        this.stats[r.credit].r++
+      }
+      this.runners = this.runners.filter(r => r.target > 0 && r.target < 4)
+        .map(r => runner(r.id, r.target, r.credit))
+      const label = outCount ? '牽制出局' : dropped ? '牽制暴傳' : '牽制・安全回壘'
+      return this.result(label, false)
+    }
     for (const r of pending) this.scoreRun(r)
     const sacrifice = this.bunted && batterOut && outCount === 1 && this.outs < 3 &&
       (pending.length > 0 || this.runners.some(r => r.target > r.start))
     const safely = this.runners.find(r => r.start === 0)
-    const hit = !batterOut && !outCount
+    const hit = !batterOut && !outCount && !this.play.errorAtFirst
     if (hit) this.stats[this.batter.id].h++
     const label = outCount >= 3 ? '三殺！' : outCount === 2 ? '雙殺！' :
-      sacrifice ? '犧牲短打' : batterOut ? '擊球出局' : outCount ? '野手選擇' :
+      sacrifice ? '犧牲短打' : batterOut ? '擊球出局' : outCount ? '野手選擇' : this.play.errorAtFirst ? '失誤上壘' :
       ['安打', '一壘安打', '二壘安打', '三壘安打', '場內全壘打'][safely?.target ?? 4]
     // Each play commits only once. A third force out voids any earlier runs.
     this.runners = this.runners.filter(r => r.target > 0 && r.target < 4)
       .map(r => runner(r.id, r.target, r.credit))
-    this.result(label + (pending.length ? '・得 ' + pending.length + ' 分' : ''), true, !sacrifice)
+    this.result((dropped ? '暴傳・' : '') + label + (pending.length ? '・得 ' + pending.length + ' 分' : ''), true, !sacrifice)
   }
 
   result(message, endAtBat, atBat = true) {
@@ -662,6 +824,7 @@ export class Game {
       return this.phaseFor('over', 0)
     }
     if (this.outs >= 3) {
+      this.balls = this.strikes = 0
       this.runners = []
       this.outs = 0
       if (this.batting === 1) this.inning++
@@ -671,9 +834,11 @@ export class Game {
   }
 
   state() {
+    const path = ['play', 'throw', 'pickoff'].includes(this.phase) ? this.ballPath : null
     const bases = emptyBases()
     for (const r of this.runners) {
-      if (Number.isInteger(r.progress) && r.progress > 0 && r.progress < 4) bases[r.progress - 1] = r.id
+      if (this.phase === 'pickoff') bases[r.start - 1] = r.id
+      else if (Number.isInteger(r.progress) && r.progress > 0 && r.progress < 4) bases[r.progress - 1] = r.id
     }
     return {
       traits, contactReport: this.contactReport && {...this.contactReport},
@@ -681,13 +846,16 @@ export class Game {
       winding: this.phase === 'ready' && this.duration - this.elapsed <= 0.7,
       inning: this.inning, innings: this.innings, batting: this.batting, score: [...this.score],
       outs: this.outs, balls: this.balls, strikes: this.strikes, bases,
-      players: this.players.map(({ id, name, pos, team, bot, x, y, glove }) =>
-        ({ id, name, pos, team, bot, x, y, glove })),
+      players: this.players.map(({ id, name, pos, team, bot, x, y, glove, jump }) =>
+        ({ id, name, pos, team, bot, x, y, glove, jump })),
       batter: this.batter.id, pitcher: this.pitcher.id,
       bunting: !!this.buntAim, buntAim: this.buntAim && [...this.buntAim], bunted: this.bunted,
-      runners: this.runners.map(({ id, x, y, progress, target, sliding }) =>
-        ({ id, x, y, progress, target, sliding })),
+      runners: this.runners.map(({ id, x, y, progress, target, sliding, diving, lead }) =>
+        ({ id, x, y, progress, target, sliding, diving, lead })),
       ball: { ...this.ball }, holder: this.holder,
+      ballPath: path && { ...path, from: { ...path.from }, to: { ...path.to } },
+      thrower: this.phase === 'throw' ? this.play.thrower : this.phase === 'pickoff' ? this.pitcher.id : null,
+      carryBase: this.play?.carryBase ?? null,
       pitch: this.pitch && { ...this.pitch, aim: [...this.pitch.aim], where: [...this.pitch.where] },
       landing: this.landing && { x: this.landing.x, y: this.landing.y },
       throwBase: this.throwBase, swung: this.swung, message: this.message,

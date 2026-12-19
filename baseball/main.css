@@ -217,7 +217,7 @@ nav,#view{position:absolute;top:var(--top);right:var(--right);gap:8px}
   background:linear-gradient(0deg,#03122290,transparent 24%,transparent 80%,#0514264d)
 }
 #hud button,#hud input,#hud form,#stick,#say *{pointer-events:auto}
-#board,#identity,#options,#fieldActions,#baseActions,#say,#radar{
+#board,#identity,#options,#fieldActions,#baseActions,#pickoffs,#say,#radar{
   border-radius:5px;border:1px solid #ccdff43a;background:var(--glass);
   box-shadow:0 4px 18px #010b1b33
 }
@@ -278,11 +278,15 @@ nav,#view{position:absolute;top:var(--top);right:var(--right);gap:8px}
 #identity svg{width:17px;color:var(--gold)}
 #options,#baseActions,#fieldActions{gap:12px;min-height:64px;justify-content:center;padding:9px 13px}
 #pitches{gap:5px}
-#pitches button,#fieldActions button,#baseActions button{
+#pitches button,#fieldActions button,#baseActions button,#pickoffs button,#strongSwing{
   min-height:44px;padding:0 14px;border-radius:4px;background:#e4eeff14;
   border:1px solid var(--line);color:var(--paper);font-size:14px
 }
-#pitches button.on,#bottom button:not(.primary):enabled:hover{border-color:var(--gold);color:var(--gold);background-color:#ffc4441c}
+#pitches button.on,#bottom button:not(.primary):enabled:hover,#pickoffs button:hover,#strongSwing[aria-pressed=true]{border-color:var(--gold);color:var(--gold);background-color:#ffc4441c}
+#pickoffs{
+  position:absolute;right:var(--right);bottom:calc(var(--bottom) + 75px);
+  display:flex;align-items:center;gap:6px;padding:5px 5px 5px 12px;font-size:14px
+}
 #power{font-size:14px;gap:10px;white-space:nowrap}
 #power b{font:800 20px/1 var(--latin);width:2.15em;color:var(--gold);text-align:right}
 #power input{margin:0;width:clamp(90px,9vw,152px);height:44px;accent-color:var(--gold);cursor:pointer}
@@ -643,7 +647,7 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
 }
 #hud kbd{display:inline-grid;place-items:center;font:800 16px/1 var(--latin);color:var(--gold);
   border-radius:4px;min-width:22px;height:23px;border:1px solid #ffe9a37d;background:#101d31}
-#bunt{
+#bunt,#jump{
   border:1px solid #ffcb52ba;border-radius:5px;background:var(--glass);color:var(--gold);
   height:62px;min-width:98px;font-size:18px;touch-action:none;-webkit-touch-callout:none
 }
@@ -655,7 +659,8 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
 #beat i{left:0;translate:-50% 0}
 #hud[data-mode=hold] #hint{bottom:calc(var(--bottom) + 78px)}
 @media(max-width:970px){
-  #bunt{height:54px;min-width:78px;font-size:16px}
+  #bunt,#jump{height:54px;min-width:78px;font-size:16px}
+  #pickoffs button,#strongSwing{padding:0 8px}
   #throwKeys{bottom:calc(var(--bottom) + 125px)}
 }
 @media(max-width:940px) and (orientation:portrait){
@@ -664,17 +669,30 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   #hud[data-mode=bat] #options{margin-right:auto}
   #hud[data-mode=bat] #power{gap:5px}
   #hud[data-mode=bat] #power input{width:clamp(54px,19vw,100px)}
-  #bunt{height:64px;min-width:74px;font-size:15px}
+  #bunt,#jump{height:64px;min-width:74px;font-size:15px}
+  #strongSwing{width:100%}
+  #pickoffs{bottom:calc(var(--bottom) + 118px)}
+  #hud:has(#pickoffs:not([hidden])) #hint{bottom:calc(var(--bottom) + 180px)}
+  #fieldActions{grid-template-columns:44px 1fr 1fr}
+  #fieldActions button{padding:0 6px}
+  #fieldActions #relay{grid-row:span 2;display:grid;place-content:center;justify-items:center;gap:6px}
+  #baseActions button{padding:0 6px}
   #beat span{right:calc(100% + 8px);padding:3px 6px}
   #identity strong{max-width:calc(100vw - 265px)}
 }
 @media(max-height:580px) and (orientation:landscape){
-  #bunt{height:50px}
+  #bunt,#jump{height:50px}
+  #pickoffs{bottom:calc(var(--bottom) + 60px)}
   #throwKeys{bottom:var(--bottom);font-size:12px}
   #hud[data-mode=hold] #hint{bottom:auto}
 }
+@media(max-height:580px) and (max-width:700px) and (orientation:landscape){
+  #throwKeys{bottom:calc(var(--bottom) + 60px)}
+}
 @media(max-width:359px) and (orientation:portrait){
   #hud[data-mode=bat] #power b{display:none}
+  #fieldActions,#baseActions{padding:3px;gap:3px}
+  #fieldActions button,#baseActions button,#pickoffs button{padding:0 4px;font-size:13px}
   #throwKeys{font-size:11px}
   #hud kbd{min-width:18px}
 }
