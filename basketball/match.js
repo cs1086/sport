@@ -1,10 +1,10 @@
-import { arena } from './arena.js?v=arena2'
-import { controls } from './input.js?v=arena2'
-import { highlights, sample } from './replay.js?v=arena2'
-import { square, icon, $, escape } from './ui.js?v=arena2'
-import { roster } from './game/roster.js?v=arena2'
-import { step, shotWindow, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=arena2'
-import { play } from './game/sound.js?v=arena2'
+import { arena } from './arena.js?v=sport1'
+import { controls } from './input.js?v=sport1'
+import { highlights, sample } from './replay.js?v=sport1'
+import { square, icon, $, escape } from './ui.js?v=sport1'
+import { roster } from './game/roster.js?v=sport1'
+import { step, shotWindow, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport1'
+import { play } from './game/sound.js?v=sport1'
 
 const two = n => String(n).padStart(2, '0')
 const teamClass = i => i % 2 ? 'blue' : 'gold'

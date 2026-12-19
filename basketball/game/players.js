@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=arena2'
+import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport1'
 
 const { sin, cos, PI, min, max, abs, sqrt, atan2, exp } = Math
 const vec=(x,y,z)=>new T.Vector3(x,y,z)

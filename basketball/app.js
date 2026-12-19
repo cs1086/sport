@@ -1,9 +1,9 @@
-import { roster, cleanName } from './game/roster.js?v=arena2'
-import { unlock, play, setSound } from './game/sound.js?v=arena2'
-import { createGame } from './game/sim.js?v=arena2'
-import { $, icon, title, square, escape, toast } from './ui.js?v=arena2'
-import { staticSite, roomServer } from './pages.js?v=arena2'
-import { pagesChannel } from './peer.js?v=arena2'
+import { roster, cleanName } from './game/roster.js?v=sport1'
+import { unlock, play, setSound } from './game/sound.js?v=sport1'
+import { createGame } from './game/sim.js?v=sport1'
+import { $, icon, title, square, escape, toast } from './ui.js?v=sport1'
+import { staticSite, roomServer } from './pages.js?v=sport1'
+import { pagesChannel } from './peer.js?v=sport1'
 
 const main = $('main'), modal = $('dialog')
 const invite = new URL(location.href).searchParams.get('room')?.toUpperCase()
@@ -160,7 +160,7 @@ function lobby(){
     <button class="cta dark" data-action="join">${icon('join')}加入房間${icon('arrow')}</button>
     <button class="practice" data-action="practice">${icon('cpu')}單人練習 <b>1 VS 1</b></button>
   </div>`)
-  import('./match.js?v=arena2').catch(()=>{})
+  import('./match.js?v=sport1').catch(()=>{})
 }
 function waitingRoom() {
   const {slots,index,host,code}=room, captain=host===index
@@ -300,7 +300,7 @@ async function begin(team,index,state,onlineGame) {
   $('#match').innerHTML='<div class="loading" role="status">準備上場…</div>'
   const ticket=pendingMatch=waiting={state}
   try {
-    const {playMatch}=await import('./match.js?v=arena2')
+    const {playMatch}=await import('./match.js?v=sport1')
     if(pendingMatch!==ticket)return
     match=playMatch({team,index,state:ticket.state,network:onlineGame?input=>send('input',input):null,
       pause, end, keys})
@@ -353,7 +353,7 @@ document.addEventListener('keydown',e=>{
       choose((selected+(e.key==='ArrowRight'?1:-1)+roster.length)%roster.length)
       if(e.target.matches('.role'))document.querySelectorAll('.role')[selected].focus()
       play('select')
-    }else if(e.key==='Enter'&&(!e.target.closest('button')||e.target.matches('.role'))){
+    }else if(e.key==='Enter'&&(!e.target.closest('button,a')||e.target.matches('.role'))){
       e.preventDefault()
       $('#editor').requestSubmit()
     }else if(e.key==='Escape'&&profile)$('[data-action=back]').click()

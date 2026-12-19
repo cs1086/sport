@@ -1,5 +1,5 @@
-import {createGame, step} from './sim.js?v=arena2'
-import {cleanName, lineup} from './roster.js?v=arena2'
+import {createGame, step} from './sim.js?v=sport1'
+import {cleanName, lineup} from './roster.js?v=sport1'
 
 // The Node server and the Pages host use the same room rules, input queue,
 // and snapshot format. A transport only needs readyState, bufferedAmount, send.
