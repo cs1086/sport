@@ -1,4 +1,4 @@
-import {makeUmpire} from './players.js?v=sport11'
+import {makeUmpire} from './players.js?v=sport12'
 
 // +y is centre field. Corner umpires set up outside the foul lines. With
 // traffic near second, U2 comes inside, clear of the runner's path.

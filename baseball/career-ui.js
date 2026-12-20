@@ -1,15 +1,18 @@
 import {
-  achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, DIFFICULTY, FACILITIES,
+  completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, DIFFICULTY, FACILITIES,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
   signClub, skillEffect, SKILLS, standings, train, upgradeCost, battingAverage
-} from './career.mjs?v=sport11'
-import {dailyTrack,slamLine} from './drills.mjs?v=sport11'
-import {highlightLimit} from './highlights.js?v=sport11'
+} from './career.mjs?v=sport12'
+import {buyPitch,buyPoint} from './economy.mjs?v=sport12'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport12'
+import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport12'
+import {dailyTrack,slamLine} from './drills.mjs?v=sport12'
+import {highlightLimit} from './highlights.js?v=sport12'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
 const disabled=when=>when?' disabled':''
-const titles={home:'生涯',training:'升級',league:'球團',badges:'成就',records:'紀錄'}
+const titles={home:'生涯',training:'升級',shop:'商城',league:'球團',ranks:'排行',badges:'成就',records:'紀錄'}
 const paths={
   star:'M12 2l3 6.5 7 1-5 5 1.2 7L12 18l-6.2 3.5 1.2-7-5-5 7-1z',
   shield:'M3 4l9-2 9 2v8q0 5-9 10-9-5-9-10z M7 10l5 5 5-5 M12 6v9',
@@ -66,14 +69,16 @@ function overview(c,ctx) {
         ${xpMeter(p)}
       </section>
       <button class="grow" data-tab="training">${symbol('flash')} 技能點 <b>${p.points}</b><span>分配能力 ${symbol('next')}</span></button>
-      ${section('生涯成績',tabButton('records','完整紀錄'))}
+      <div class="store-jump"><button data-tab="shop">${wallet(c)} 球種商店 ${symbol('next')}</button>
+        <button data-tab="events">連動送球幣 ${symbol('next')}</button></div>
+      ${section('生涯成績',tabButton('ranks','全服排行榜'))}
       ${figures(c.totals)}
       ${target?section('下一座獎章',tabButton('badges','全部成就'))+'<ul>'+badge(c,target)+'</ul>':''}
     </div>
     <div>
       ${nextGame(c,ctx.leagueSlot,ctx.innings)}
       <div class="selectors">
-        ${section('單人局數','<small>完賽 +'+completionXP[ctx.innings]+' XP</small>')}
+        ${section('單人局數','<small>完賽 +'+completionXP[ctx.innings]+' XP · '+completionCoins[ctx.innings]+' 球幣</small>')}
         <div>${LENGTHS.map(n=>`<button data-length="${n}"${selection(n,ctx.innings)}>${n} 局</button>`).join('')}</div>
         ${section('對戰難度','<small>'+(c.difficulty==='pro'?'隱藏落點 · 基礎 XP +25%':c.difficulty==='rookie'?'自動瞄準 · 自己揮棒':'手動瞄準 · 提示進壘點')+'</small>')}
         <div>${Object.entries(DIFFICULTY).map(([k,n])=>`<button data-difficulty="${k}"${selection(k,c.difficulty)}>${n}</button>`).join('')}</div>
@@ -88,10 +93,11 @@ function overview(c,ctx) {
   </div>`
 }
 
-function training(c) {
+function training(c,ctx) {
   const p=progress(c)
   return `<div class="rank-strip">${xpMeter(p)}<strong>可用技能點　<b>${p.points}</b></strong></div>
-    <p>每升一級獲得 2 點。按 − 可免費取回點數。能力從下一場單人比賽生效，連線對戰使用標準能力。</p>
+    <p>每升一級獲得 1 點，最高 ${LEVEL_CAP} 級。按 − 免費取回點數。單人和連線比賽從下一場套用。</p>
+    ${pointsOffer(c,ctx)}
     <div class="builds"><small>分配剩餘點數</small>${Object.entries(BUILDS).map(([id,[name]])=>`<button data-build="${id}"${disabled(!p.points)}>${name}</button>`).join('')}
       <button data-refund="yes"${disabled(p.points===p.total)}>全部取回</button>
     </div>
@@ -99,10 +105,10 @@ function training(c) {
       const n=c.skills[k]
       return `<section><div><small>${category}</small><strong>${label}</strong><span>${unit}　${skillEffect(k,n)}</span></div>
       <div><button data-minus="${k}" aria-label="減少${label}"${disabled(n<1)}>−</button>
-        <div class="rank-pips"><b>${n} <small>/ 10</small></b><div>${Array.from({length:10},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div></div>
-        <button data-plus="${k}" aria-label="提升${label}"${disabled(p.points===0||n>=10)}>+</button></div></section>`
+        <div class="rank-pips"><b>${n} <small>/ ${SKILL_CAP}</small></b><div>${Array.from({length:SKILL_CAP},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div></div>
+        <button data-plus="${k}" aria-label="提升${label}"${disabled(p.points===0||n>=SKILL_CAP)}>+</button></div></section>`
     }).join('')}</div>
-    <p>球季賽另加球團專長與設施加成，單項合計最高 10 點。快速開打也能累積個人經驗。</p>`
+    <p>球團賽另計設施加成，5 級開啟球團專長，單項合計最高 ${SKILL_CAP} 點。</p>`
 }
 
 function league(c,ctx) {
@@ -119,8 +125,8 @@ function league(c,ctx) {
   }
   return `<div class="columns">
     <div>
-      ${section(s.champion!==null?'新球季簽約':'選擇球團',locked?'<small>季末開放轉隊</small>':'<small>專長 +1</small>')}
-      <div class="clubs">${CLUBS.map((club,id)=>`<button data-club="${id}"${disabled(locked)}${selection(c.club,id)} style="--club:${club.color}">${crest(id)}<span>${club.name}<small>${SKILLS[club.boost][0]} +1</small></span></button>`).join('')}</div>
+      ${section(s.champion!==null?'新球季簽約':'選擇球團',locked?'<small>季末開放轉隊</small>':'<small>Lv. 5 解鎖專長</small>')}
+      <div class="clubs">${CLUBS.map((club,id)=>`<button data-club="${id}"${disabled(locked)}${selection(c.club,id)} style="--club:${club.color}">${crest(id)}<span>${club.name}<small>${SKILLS[club.boost][0]} ${progress(c).lv>=5?'+1':'Lv. 5'}</small></span></button>`).join('')}</div>
       ${s.champion!==null?'<p>點選球團簽下新合約，開始第 '+(s.year+1)+' 季。設施等級與教練團一同保留。</p>':nextGame(c,ctx.leagueSlot,ctx.innings)}
       <button class="line-action order-btn" id="manageOrder" data-tab="roster">${symbol('user')} 先發打序與本季成績 ${symbol('next')}</button>
       ${section('球團設施','<b>經費 '+c.funds+'</b>')}
@@ -155,11 +161,11 @@ function roster(c,ctx){
       const no=jerseyFor(pos,c.position,c.number)
       return `<li class="${mine?'my-slot':''}">
         <select data-slot="${i}" aria-label="${safe(name)} ${pos} 棒次">${order.map((_,j)=>`<option value="${j}" ${j===i?'selected':''}>${j+1} 棒</option>`).join('')}</select>
-        <div class="order-name"><i>${pos}</i><strong>${safe(name)}</strong><small>#${no}　${mine?'你':SKILLS[teamTraits[pos]][0]+' +2'}</small></div>
+        <div class="order-name"><i>${pos}</i><strong>${safe(name)}</strong><small>#${no}　${mine?'你':SKILLS[teamTraits[pos]][0]+(progress(c).lv>=10?' +2':' Lv. 10')}</small></div>
         <div class="order-figures">${[[battingAverage(st),'打擊率'],[st.h+'/'+st.ab,'安打 / 打數'],[st.hr,'全壘打'],[st.rbi,'打點'],[pos==='P'?st.so:st.sb,pos==='P'?'奪三振':'盜壘']].map(([v,k])=>`<span>${v}<small>${k}</small></span>`).join('')}</div>
       </li>`
     }).join('')}</ol>
-    <p>球季 AI 隊友依守位擁有個人專長。換守位仍會保留你的個人紀錄。</p>`
+    <p>達到 10 級後，球季 AI 隊友依守位獲得專長加成。換守位仍會保留你的個人紀錄。</p>`
 }
 
 
@@ -181,7 +187,7 @@ function records(c){
         const a=g.score[g.team],b=g.score[1-g.team],st=g.stats
         return `<li><span class="${a>b?'win':a===b?'tie':'loss'}">${a>b?'勝':a===b?'和':'敗'}</span>
           <div>${CLUBS[g.clubs[g.team]].short}　${a} – ${b}　${CLUBS[g.clubs[1-g.team]].short}
-          <small>${g.day}　${g.played} 局　${g.position}　${st.h} 安 ${st.rbi} 打點</small></div><b>+${g.xp} XP</b></li>`
+          <small>${g.day}　${g.played} 局　${g.position}　${st.h} 安 ${st.rbi} 打點${g.boost?'　真人 +'+g.boost+'%':''}</small></div><b>+${g.xp} XP<small>+${money(g.coins)} 球幣</small></b></li>`
       }).join('')||'<p>打完第一場，這裡會留下比分和你的表現。</p>'}</ul>
     </div>
     <div>${section('通算紀錄','<small>累積 '+c.xp+' XP</small>')}
@@ -190,7 +196,7 @@ function records(c){
         ['九局完賽',t.full],['球季冠軍',t.titles]].map(([n,v])=>`<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>
       ${c.honours.length?section('歷年戰績')+c.honours.map(h=>`<p>第 ${h.year} 季　${CLUBS[h.club].short} 第 ${h.rank} 名　冠軍 ${CLUBS[h.champion].short}</p>`).join(''):''}
       ${section('本機存檔')}
-      <p>不同裝置、瀏覽器或網址需手動轉移。備份包含生涯和球季，不含尚未打完的比賽。</p>
+      <p>換裝置前請先撤下公開成績並匯出備份。備份包含球員、球季、球幣、球種和連動紀錄，不含未完賽事、上榜憑證與珍藏。</p>
       <div class="backup"><button id="exportCareer">匯出備份</button><button id="importCareer">匯入備份</button></div>
       <input type="file" id="readFile" accept=".json,application/json" hidden>
       <div id="restorePrompt"></div>
@@ -221,10 +227,10 @@ export function download(blob,name){
   a.download=name;a.href=url;a.click()
   setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
-export function careerPanel({store,slots,storage,library,showClip,roles,getLength,setLength,enter,profileChanged,portrait}){
+export function careerPanel({store,ranks,slots,storage,library,showClip,inform,roles,getLength,setLength,enter,profileChanged,portrait}){
   const panel=$('#clubHouse'),body=$('#clubBody')
-  const tabs={home:overview,training,league,roster,badges:medals,records,profile}
-  let active='home'
+  const tabs={home:overview,training,shop:arsenal,events,league,ranks:ranks.panel,roster,badges:medals,records,profile}
+  let active='home',pitch='fast',pending=null,notice=''
   const drawDock=()=>{
     const c=store.current,p=progress(c)
     const quick=slots.read(false),league=slots.read(true)
@@ -237,7 +243,7 @@ export function careerPanel({store,slots,storage,library,showClip,roles,getLengt
     $('#careerProgress').style.width=(p.need?100*p.left/p.need:100)+'%'
     $('#soloLevel').textContent='單人 · '+DIFFICULTY[c.difficulty]
     $('#miniLevel').textContent=DIFFICULTY[c.difficulty]+' ▾'
-    $('#skillCount').textContent=p.points?p.points+' 點可用':'球員資料'
+    $('#skillCount').textContent=p.points?p.points+' 點可用':'商城與連動'
     $('#clubLabel').textContent=c.season.champion===null?'球團賽季':'新球季'
     $('#firstAtBat').hidden=!!saved||c.totals.games>0
     $('#resumeSlot').hidden=!saved
@@ -279,8 +285,9 @@ export function careerPanel({store,slots,storage,library,showClip,roles,getLengt
       }
     }catch{status.textContent='無法開啟本機珍藏，仍可從比賽重播另存影片。'}
   }
-  const context=()=>({roles,innings:getLength(),quickSlot:slots.read(false),leagueSlot:slots.read(true)})
+  const context=()=>({roles,pitch,pending,notice,innings:getLength(),quickSlot:slots.read(false),leagueSlot:slots.read(true)})
   function redraw(page=active,keep=false){
+    if(page!==active){pending=null;notice=''}
     active=page
     const y=body.scrollTop
     const focus=panel.contains(document.activeElement)?document.activeElement:null
@@ -288,8 +295,9 @@ export function careerPanel({store,slots,storage,library,showClip,roles,getLengt
     const c=store.current
     panel.style.setProperty('--club',CLUBS[c.club].color)
     $('#careerTabs').innerHTML=Object.entries(titles).map(([k,title])=>
-      `<button data-tab="${k}"${selection(k,page==='profile'?'home':page==='roster'?'league':page)}>${title}${k==='training'&&progress(c).points?'<i></i>':''}</button>`).join('')
+      `<button data-tab="${k}"${selection(k,page==='profile'?'home':page==='roster'?'league':page==='events'?'shop':page)}>${title}${k==='training'&&progress(c).points?'<i></i>':''}</button>`).join('')
     body.innerHTML=tabs[page](c,context())
+    if(pending)requestAnimationFrame(()=>$('#confirmPurchase')?.scrollIntoView({block:'nearest'}))
     if(page==='home')portrait($('#clubPortrait'),c.club,c.position,c.number,c.name)
     $('#careerNotice').textContent=store.temporary?'目前僅在本頁保存，離開前請匯出備份。':''
     body.scrollTop=keep?y:0
@@ -319,6 +327,23 @@ export function careerPanel({store,slots,storage,library,showClip,roles,getLengt
         redraw('home')
       }
     }
+    if(page==='events')$('#islandFile').onchange=async e=>{
+      const input=e.target,file=input.files?.[0]
+      if(!file)return
+      try{
+        if(file.size>5*1024*1024)throw Error()
+        const found=islandExport(await file.text())
+        if(!input.isConnected||!panel.open)return
+        const amount=store.update(c=>creditPartners(c,found))
+        notice=amount?'貓哥夢備份核對成功，已入帳 '+money(amount)+' 球幣。':'備份已核對，目前沒有新的獎勵。'
+      }catch{
+        if(!input.isConnected||!panel.open)return
+        notice='無法核對。請選擇從貓哥夢匯出的 JSON 備份檔。'
+      }
+      redraw('events',true)
+      $('#collabStatus').scrollIntoView({block:'nearest'})
+    }
+    if(page==='ranks')ranks.mount(body)
     if(page==='records')displayLibrary()
     if(page==='records')$('#readFile').onchange=async e=>{
       const file=e.target.files?.[0]
@@ -328,10 +353,11 @@ export function careerPanel({store,slots,storage,library,showClip,roles,getLengt
         if(file.size>512000)throw Error()
         const next=readCareer(await file.text())
         if(!prompt.isConnected)return
-        prompt.innerHTML=`<p>將以 ${safe(next.name)}（LV. ${progress(next).lv}，${next.totals.games} 場）取代現有生涯和未完賽事。請確認已匯出原存檔。</p><button id="restoreNow">確定匯入</button>`
+        prompt.innerHTML=`<p>將以 ${safe(next.name)}（LV. ${progress(next).lv}，${next.totals.games} 場）取代現有生涯和未完賽事。請確認已匯出原存檔。匯入會暫停排行榜自動同步，先前公開的成績會保留。</p><button id="restoreNow">確定匯入</button>`
         $('#restoreNow').onclick=()=>{
           try{
             store.restore(next)
+            syncEvents()
             for(const league of [true,false]){
               const slot=slots.read(league)
               if(slot)slots.clear(league,slot.game.matchId)
@@ -346,9 +372,46 @@ export function careerPanel({store,slots,storage,library,showClip,roles,getLengt
     }
     drawDock()
   }
-  function open(page='home'){
-    store.refresh();redraw(page)
-    if(!panel.open)panel.showModal()
+  async function inviteEvents(button){
+    button.disabled=true
+    const status=$('#collabStatus')
+    try{
+      const {openCard}=await import('./challenge-card.js?v=sport12')
+      const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
+      await openCard({kind:'events'},eventPage,text,button)
+    }catch{
+      status.textContent='無法製作圖卡，可以直接分享活動連結 '+eventPage
+    }finally{button.disabled=false}
+  }
+  function syncEvents(change){
+    const found=partnerProgress(storage,change)
+    return store.update(c=>creditPartners(c,found))||0
+  }
+  function reconcile(change,manual=false){
+    const amount=syncEvents(change)
+    if(!amount&&!manual)return
+    if(panel.open&&['home','shop','training','events','ranks'].includes(active)){
+      pending=null
+      notice=amount?'連動獎勵 +'+money(amount)+' 球幣，已自動入帳。':'已核對存檔，目前沒有新的獎勵。'
+      redraw(active,true)
+    }else if(amount){
+      drawDock()
+      inform('連動獎勵　+'+money(amount)+' 球幣')
+    }
+  }
+  window.addEventListener('storage',e=>{if(partnerKeys.includes(e.key))reconcile(e)})
+  window.addEventListener('pageshow',()=>reconcile())
+  window.addEventListener('focus',()=>reconcile())
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)reconcile()})
+  function open(page='home',fromResult=false){
+    panel.classList.toggle('view-from-result',fromResult)
+    $('#closeCareer').setAttribute('aria-label',fromResult?'回到賽後結果':'關閉生涯')
+    pending=null;notice=''
+    store.refresh();syncEvents();redraw(page)
+    if(!panel.open){
+      panel.showModal()
+      $(fromResult?'#closeCareer':'#careerTabs [aria-pressed=true]')?.focus({preventScroll:true})
+    }
     body.scrollTop=0
   }
   function launch(league,slot) {
@@ -356,7 +419,7 @@ export function careerPanel({store,slots,storage,library,showClip,roles,getLengt
     const clubs=league?fixture(c):null
     if(league&&!clubs)return
     const selected=slot?.profile
-    const options=slot?.options||{skills:c.skills,number:c.number,stance:c.stance,difficulty:c.difficulty,
+    const options=slot?.options||{...playerBuild(c),number:c.number,stance:c.stance,difficulty:c.difficulty,
       ...(league?{clubs,lineup:c.lineup,facilities:c.facilities,seasonKey:fixtureKey(c)}:{})}
     panel.close()
     enter({name:selected?.name||c.name,team:selected?.team??clubs?.indexOf(c.club),pos:selected?.pos||c.position,
@@ -368,12 +431,37 @@ export function careerPanel({store,slots,storage,library,showClip,roles,getLengt
     if(!b||b.disabled)return
     const d=b.dataset
     if(b.id==='closeCareer')return panel.close()
+    if(panel.classList.contains('view-from-result'))return
     if(b.id==='openProfile')return redraw('profile')
     if(b.id==='leaguePlay')return launch(true,slots.read(true))
     if(b.id==='continueQuick')return launch(false,slots.read(false))
     if(b.id==='exportCareer')return download(new Blob([JSON.stringify(store.current,null,2)],{type:'application/json'}),'Sunport-'+datestring()+'.json')
     if(b.id==='importCareer')return $('#readFile').click()
-    if(d.tab)return redraw(d.tab)
+    if(b.id==='eventInvite')return inviteEvents(b)
+    if(b.id==='syncEvents')return reconcile(null,true)
+    if(b.id==='checkIsland')return $('#islandFile').click()
+    if(d.tab){pending=null;notice='';return redraw(d.tab)}
+    if(d.shop){pitch=d.shop;pending=null;notice='';return redraw('shop',true)}
+    if(d.buy){
+      store.refresh()
+      pending=quote(store.current,d.buy)
+      notice=''
+      if(pending.price>pending.coins){pending=null;notice='餘額已變更，請重新確認。'}
+      return redraw(active,true)
+    }
+    if(b.id==='cancelPurchase'){pending=null;return redraw(active,true)}
+    if(b.id==='confirmPurchase'&&pending){
+      const order=pending
+      pending=null
+      const ok=store.update(c=>{
+        if(c.coins!==order.coins)return false
+        return order.key==='point'?buyPoint(c,order.rank):buyPitch(c,order.key,order.rank)
+      })
+      notice=ok?order.label+'成功，剩餘 '+money(store.current.coins)+' 球幣。':'進度已更新，未扣款。請重新確認。'
+      redraw(active,true)
+      return
+    }
+    pending=null;notice=''
     if(d.resetOrder)store.update(c=>{c.lineup=null})
     else if(d.build)store.update(c=>trainBuild(c,d.build))
     else if(d.refund)store.update(c=>{for(const k of Object.keys(SKILLS))c.skills[k]=0})
@@ -389,6 +477,17 @@ export function careerPanel({store,slots,storage,library,showClip,roles,getLengt
   $('#goLeague').onclick=()=>open('league')
   $('#resumeSlot').onclick=()=>{const saved=slots.read(true)||slots.read(false);if(saved)launch(!!saved.game.league,saved)}
   panel.addEventListener('close',drawDock)
+  const initial=syncEvents()
   drawDock()
-  return {open,drawDock,launch}
+  return {open,drawDock,launch,initial,closeResult(){
+    if(panel.open&&panel.classList.contains('view-from-result')){
+      if($('#challengeCard').open)$('#challengeCard').close()
+      panel.close()
+    }
+  },externalUpdate(){
+    if(!panel.open||!['shop','training','events','ranks','home'].includes(active))return
+    if(pending)notice='另一個分頁已更新進度，請重新確認購買。'
+    pending=null
+    redraw(active,true)
+  }}
 }

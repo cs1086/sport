@@ -1,0 +1,88 @@
+// All currency is earned in the game. Team facilities have a separate budget.
+export const LEVEL_CAP=99, SKILL_CAP=20, PITCH_CAP=10
+export const PITCH_KEYS=['fast','curve','change','slider','sinker','split']
+export const PITCH_PRICE=20000, POINT_PRICE=40000
+export const MAX_BOUGHT=8*SKILL_CAP-(LEVEL_CAP-1)
+export const completionXP={1:55,3:150,6:300,9:480}
+export const completionCoins={1:120,3:240,6:340,9:420}
+export const xpNeeded=lv=>lv>=LEVEL_CAP?0:180+48*(lv-1)
+export const xpForLevel=lv=>180*(lv-1)+24*(lv-1)*(lv-2)
+export const validAmount=(n,cap=1e9)=>Number.isSafeInteger(n)&&n>=0&&n<=cap
+
+export function progress(c){
+  let lv=1,left=c.xp
+  while(lv<LEVEL_CAP&&left>=xpNeeded(lv)){left-=xpNeeded(lv);lv++}
+  const spent=Object.values(c.skills).reduce((n,v)=>n+v,0)
+  const total=lv-1+(c.boughtPoints||0)
+  return {lv,left:lv===LEVEL_CAP?0:left,need:xpNeeded(lv),points:total-spent,total}
+}
+export function repertoire(raw){
+  return Object.fromEntries(PITCH_KEYS.map(k=>[k,validAmount(raw?.[k],PITCH_CAP)&&raw[k]?raw[k]:k==='fast'?1:0]))
+}
+export function validRepertoire(r){
+  return !!r&&r.fast>=1&&PITCH_KEYS.every(k=>validAmount(r[k],PITCH_CAP))
+}
+export const pitchMultiplier=rank=>1+.05*(Math.min(PITCH_CAP,Math.max(1,rank||1))-1)
+export function priceForPitch(rank){
+  if(!validAmount(rank,PITCH_CAP-1))return Infinity
+  return rank===0?PITCH_PRICE:400*rank
+}
+// Check the exact rank that was displayed when the player confirmed. Another
+// open tab may already have made the purchase or spent the same coins.
+export function buyPitch(c,type,expected=c.pitches?.[type]){
+  if(!PITCH_KEYS.includes(type)||!validRepertoire(c.pitches)||c.pitches[type]!==expected)return false
+  const price=priceForPitch(expected)
+  if(!Number.isFinite(price)||!validAmount(c.coins)||c.coins<price)return false
+  c.coins-=price
+  c.pitches[type]++
+  return true
+}
+export function buyPoint(c,expected=c.boughtPoints){
+  if(!validAmount(c.boughtPoints,MAX_BOUGHT-1)||c.boughtPoints!==expected||
+    !validAmount(c.coins)||c.coins<POINT_PRICE)return false
+  c.coins-=POINT_PRICE
+  c.boughtPoints++
+  return true
+}
+export function bonusFor(st){
+  return 12*st.h+5*st.doubles+10*st.triples+20*st.hr+10*st.rbi+6*st.r+4*st.bb+
+    12*st.sb+4*st.assists+3*st.putouts+7*st.so+2*st.outs+8*st.sf
+}
+
+// Activity is stamped by the match simulation on meaningful controls. A full
+// lobby of idle guests, bots, or a second player on your own side earns no boost.
+export function opposition(g,player){
+  const empty={people:0,rivals:0,level:0,percent:0}
+  if(g.solo||g.practice||!player||player.bot)return empty
+  const seen=new Set(),active=[]
+  for(const p of g.players){
+    if(!p||p.bot||!p.active||![0,1].includes(p.team)||seen.has(p.id)||active.length>=18)continue
+    active.push(p)
+    seen.add(p.id)
+  }
+  const rivals=active.filter(p=>p.team!==player.team)
+  if(!seen.has(player.id)||!rivals.length)return empty
+  const level=Math.round(rivals.reduce((sum,p)=>sum+(validAmount(p.level,LEVEL_CAP)&&p.level||1),0)/rivals.length)
+  const percent=35+Math.round(45*(level-1)/(LEVEL_CAP-1))+2*(active.length-2)
+  return {people:active.length,rivals:rivals.length,level,percent}
+}
+
+// Both sides receive the full length and opposition components. A victory
+// is worth 8% of base pay. Batting and fielding bonuses are bounded by length.
+export function matchPay(g,player,stats,diff){
+  const n=g.innings,base=completionXP[n],baseCoins=completionCoins[n]
+  const opponents=opposition(g,player)
+  const outcome=diff>0?.08:diff===0?.04:0
+  const skill=Math.min(15+14*n,bonusFor(stats))
+  const difficulty=g.solo&&g.difficulty==='pro'?.25:0
+  const rows=[
+    ['length',base,baseCoins],
+    ['players',Math.round(base*opponents.percent/100),Math.round(baseCoins*opponents.percent/100)],
+    ['performance',skill,Math.round(skill/2)],
+    ['result',Math.round(base*outcome),Math.round(baseCoins*outcome)],
+    ['difficulty',Math.round(base*difficulty),Math.round(baseCoins*difficulty)]
+  ]
+  const bonus=rows.slice(1).reduce((sum,row)=>sum+row[1],0)
+  const coins=rows.reduce((sum,row)=>sum+row[2],0)
+  return {base,baseCoins,coins,bonus,opponents,rows}
+}

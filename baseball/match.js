@@ -1,6 +1,6 @@
-import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport11';
-import {CLUBS} from './career.mjs?v=sport11';
-import {DRILLS,paceText} from './drills.mjs?v=sport11';
+import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport12';
+import {CLUBS} from './career.mjs?v=sport12';
+import {DRILLS,paceText} from './drills.mjs?v=sport12';
 export let precision=false;
 try{precision=localStorage.getItem('baseball.release')==='meter'}catch{}
 export function setPrecision(value){
@@ -10,8 +10,8 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&g?.solo&&(g.practice?.kind==='pitch'||precision);
 }
-import {PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport11';
-import {updateAudio,resetAudio} from './audio.js?v=sport11';
+import {PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport12';
+import {updateAudio,resetAudio} from './audio.js?v=sport12';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -163,6 +163,10 @@ function point(e){
   sight();
 }
 function choosePitch(type){
+  if(g?.pitchRanks&&!g.pitchRanks[type]){
+    tip(mode==='call'?'投手尚未學會這種球路':'球員生涯 → 商城 可學習'+pitchLabel[type]);
+    return;
+  }
   pitchType=type;
   showPower();
   for(const el of all('[data-pitch]')){
@@ -420,6 +424,7 @@ function reviewPitch(selectable){
   const zone=$('#pitchReview .miniZone');
   zone.classList.toggle('reverse',reversed());
   changed($('#pitchReview strong'),pitchLabel[last.type]);
+  attr($('#pitchReview'),'title',pitchLabel[last.type]+' Lv. '+(last.rank||1));
   changed($('#pitchReview b'),last.speed);
   const hit=g.contactReport, steal=g.stealReport;
   const stats=$('#playStats');
@@ -474,7 +479,18 @@ export function paint(state,id,race=null){
   if(quick&&!g.bases.some(Boolean)){quick=false;showPower()}
   if(mode==='pitch'||mode==='call'){
     const locked=g.phase!=='ready'||g.winding;
-    if($('#pitches button').disabled!==locked)for(const button of all('[data-pitch]'))button.disabled=locked;
+    if(g.pitchRanks&&!g.pitchRanks[pitchType])choosePitch('fast');
+    for(const button of all('[data-pitch]')){
+      const type=button.dataset.pitch;
+      const rank=g.pitchRanks?.[type]??(type==='fast'?1:0);
+      if(button.dataset.rank!==String(rank)){
+        button.dataset.rank=String(rank);
+        const label=pitchLabel[type]+' · '+(rank?'Lv. '+rank:mode==='call'?'投手尚未學習':'到生涯商城學習');
+        button.title=label;
+        button.setAttribute('aria-label',label);
+      }
+      if(button.disabled!==(!rank||locked))button.disabled=!rank||locked;
+    }
     $('#pitches').classList.toggle('reverse',reversed());
   }
   // Holding W or the touch button queues exactly one more bag on approach.

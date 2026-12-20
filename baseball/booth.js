@@ -1,4 +1,4 @@
-import { calls } from './calls.js?v=sport11'
+import { calls } from './calls.js?v=sport12'
 
 // Only react to public events. In particular, no voice can give away a sign,
 // a queued steal, or the outcome of a fly ball before the umpire calls it.
@@ -80,9 +80,9 @@ export function commentary(before, state, variant = false) {
 }
 
 const tracks = {
-  booth: './sound/booth.mp3?v=sport11',
-  stands: './sound/stands.mp3?v=sport11',
-  bat: './sound/crack.wav?v=sport11',
+  booth: './sound/booth.mp3?v=sport12',
+  stands: './sound/stands.mp3?v=sport12',
+  bat: './sound/crack.wav?v=sport12',
 }
 
 export function createBooth(context, output, musicBus) {

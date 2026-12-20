@@ -1,6 +1,6 @@
-import { CLUBS, battingAverage } from './career.mjs?v=sport11'
-import { PITCHES } from './game.mjs?v=sport11'
-import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport11'
+import { CLUBS, battingAverage } from './career.mjs?v=sport12'
+import { PITCHES } from './game.mjs?v=sport12'
+import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport12'
 const names=g=>(g.clubs||[0,1]).map(id=>CLUBS[id])
 const hits=(g,t)=>g.players.reduce((n,p)=>n+(p.team===t?g.stats[p.id]?.h||0:0),0)
 export function boxscore(g) {
@@ -19,22 +19,38 @@ export function pitchList(pitches) {
   return `<div class="chart"><div class="chartZone">${pitches.map((v,i)=>`<i class="${v.swung?'swing':''}" style="left:${(1+v.aim[0])*50}%;top:${(1-v.aim[1])*50}%">${i+1}</i>`).join('')}</div>
     <ol>${pitches.map((p,i)=>`<li><b class="${p.swung?'swing':''}">${i+1}</b>${PITCHES[p.type]?.name||''}　${Number(p.speed)||0} km/h <small>${safe(p.message)}</small></li>`).join('')}</ol></div>`
 }
+function payDetails(a,g,id){
+  const us=g.players.find(p=>p.id===id).team
+  const margin=g.score[us]-g.score[1-us],vs=a.opponents
+  const labels={length:g.innings+' 局完賽',players:'真人對戰 +'+vs.percent+'%',performance:'個人表現',
+    result:margin>0?'勝場':margin<0?'敗場':'和局',difficulty:'職業難度'}
+  const rows=[...a.rows,['milestone',a.rewards,0]]
+  return `<details class="pay-breakdown">
+    <summary>${vs.people?'真人 '+vs.people+' 人 · 對手平均 Lv. '+vs.level+' · 加成 +'+vs.percent+'%':'完賽獎勵'}　查看明細</summary>
+    <table aria-label="賽後收入"><thead><tr><th>項目</th><th>經驗值</th><th>球幣</th></tr></thead><tbody>
+      ${rows.filter(([key,xp,coins])=>xp||coins||key==='performance').map(([key,xp,coins])=>
+        `<tr><td>${labels[key]||'成就與挑戰'}</td><td>+${xp}</td><td>${coins?'+'+coins:'—'}</td></tr>`).join('')}
+    </tbody></table>
+    <p>球團經費另計。${vs.people?'真人對戰加成雙方都能領取。':'對手與自己須在足夠局數中實際操作，才有真人加成。'}</p>
+  </details>`
+}
+
 export function finalReport(g,id,award,temporary) {
   const st=g.stats[id]
   return `<div class="final-sides">${names(g).map((club,t)=>`<div>${crest(g.clubs[t])}<span>${club.name}</span><b>${g.score[t]}</b></div>`).join('<i>–</i>')}</div>
     ${boxscore(g)}
     <div class="myresult">${[[st.ab,'打數'],[st.h,'安打'],[st.hr,'全壘打'],[st.rbi,'打點'],[st.r,'得分'],[st.sb,'盜壘'],[st.so,'奪三振'],[st.assists+st.putouts,'助刺殺']].map(([v,k])=>`<div><b>${v||0}</b>${k}</div>`).join('')}</div>
     ${award?`<div class="earned">
-      <div><strong>+${award.xp} XP</strong>
+      <div><strong>+${award.xp} XP</strong><em>+${award.coins.toLocaleString('en-US')} 球幣</em>
       ${award.after.lv>award.before.lv?`<b>升至 LV. ${award.after.lv}　+${award.after.total-award.before.total} 技能點</b>`:''}
       <span>球團經費 +${award.credits}</span></div>
       ${xpMeter(award.after)}
-      <small>完賽 +${award.base}　表現 +${award.bonus}　成就與挑戰 +${award.rewards}</small>
+      <small>完賽 +${award.base}　表現與加成 +${award.bonus}　成就與挑戰 +${award.rewards}</small>
+      ${payDetails(award,g,id)}
     </div>
     ${award.earned.length||award.completed||award.league?`<div class="new-badges">${[...award.earned.map(a=>a.name),award.completed?'每日挑戰達成':'',award.league].filter(Boolean).map(n=>`<span>${symbol('trophy')}${safe(n)}</span>`).join('')}</div>`:''}`:''}
     ${temporary?'<p>存檔空間不足，請回到生涯紀錄匯出備份。</p>':''}
-    ${gameLineups(g,id)}
-    <button id="scoreCard" class="recap-button">${symbol('shield')} 儲存賽果圖卡</button>`
+    ${gameLineups(g,id)}`
 }
 
 // Render the actual box score to a shareable, locally downloaded card.
@@ -65,7 +81,7 @@ export function scoreCard(g,id,award){
   txt('VS',600,319,43,soft,'center')
   ctx.fillStyle='#061527b0';ctx.fillRect(64,509,1072,147)
   txt(p.name,94,571,38,'#fff','left',370)
-  txt(p.pos+'    '+(award?'+'+award.xp+' XP':''),94,618,28,gold)
+  txt(p.pos+'    '+(award?'+'+award.xp+' XP    +'+award.coins+' G':''),94,618,28,gold)
   const fields=p.pos==='P'?[[st.so,'奪三振'],[st.pitches,'投球'],[st.h,'安打'],[st.rbi,'打點']]:
     [[battingAverage(st),'打擊率'],[st.h,'安打'],[st.hr,'全壘打'],[st.rbi,'打點']]
   fields.forEach(([n,label],i)=>{txt(n,550+i*153,576,44,'#fff','center');txt(label,550+i*153,620,24,soft,'center')})

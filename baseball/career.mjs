@@ -1,5 +1,7 @@
-// Shared season, rating and scorekeeping rules. Store allocations, not derived
-// attributes. A multiplayer room always creates its own unmodified roster.
+// A career owns the wallet. A game receives only its starting abilities.
+import {claimsOf} from './campaigns.mjs?v=sport12'
+import {LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport12'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport12'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -33,16 +35,15 @@ export const teamTraits={
 export const STANCES={classic:'標準式',compact:'短跨步',open:'開放式',kick:'高抬腿'}
 export const stanceOf=value=>Object.hasOwn(STANCES,value)?value:'classic'
 export const DIFFICULTY = { rookie:'入門', standard:'標準', pro:'職業' }
-export const LEVEL_CAP = 40
 export const SKILLS = {
-  velocity: ['球威', '投球', '出手球速', .8, ' km/h'],
-  break: ['變化幅度', '投球', '變化球尾勁', 2.5, '%'],
-  stamina: ['續航力', '投球', '投手耐力', 4, '%'],
-  power: ['打擊力道', '打擊', '擊球初速', 1.25, '%'],
-  vision: ['打擊框', '打擊', '瞄準容許範圍', 2.5, '%'],
-  speed: ['腳程', '跑壘', '跑壘及追球速度', 1.2, '%'],
-  glove: ['守備範圍', '守備', '接球半徑', 4, ' cm'],
-  arm: ['臂力', '守備', '傳球速度', 1.8, '%'],
+  velocity: ['球威', '投球', '出手球速', .4, ' km/h'],
+  break: ['變化幅度', '投球', '球路尾勁', 1.25, '%'],
+  stamina: ['續航力', '投球', '投手耐力', 2, '%'],
+  power: ['打擊力道', '打擊', '擊球初速', .625, '%'],
+  vision: ['打擊框', '打擊', '瞄準容許範圍', 1.25, '%'],
+  speed: ['腳程', '跑壘', '跑壘及追球速度', .6, '%'],
+  glove: ['守備範圍', '守備', '接球半徑', 2, ' cm'],
+  arm: ['臂力', '守備', '傳球速度', .9, '%'],
 }
 export const CLUBS = [
   { name:'烈日橘隊', short:'烈日', mark:'S', town:'南方', color:'#e85625', style:'長打', boost:'power',
@@ -67,26 +68,41 @@ export const cleanName = value => typeof value === 'string' ?
   Array.from(value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,10).join('') : ''
 const int = (v,max=1e8) => Number.isSafeInteger(v) && v>=0 && v<=max ? v : 0
 const counters = (v,keys,max) => Object.fromEntries(keys.map(k=>[k,int(v?.[k],max)]))
-export const skillsOf = s => counters(s,Object.keys(SKILLS),10)
+export const skillsOf = s => counters(s,Object.keys(SKILLS),SKILL_CAP)
 export const statLine = s => counters(s,statKeys)
 export const battingAverage = s => s.ab ? (s.h/s.ab).toFixed(3).replace(/^0/,'') : '—'
-export const skillEffect = (k,n) => '+' + +(SKILLS[k][3] * n).toFixed(2) + SKILLS[k][4]
+export const skillEffect = (k,n) => '+' + +(SKILLS[k][3] * n).toFixed(3) + SKILLS[k][4]
 export function traitsFor(s) {
-  return { run:+(7.7*(1+s.speed*.012)).toFixed(3), field:+(9.4*(1+s.speed*.012)).toFixed(3),
-    reach:+(3.5+s.glove*.04).toFixed(2), velocity:s.velocity*.8, spin:1+s.break*.025,
-    endurance:1+s.stamina*.04, power:1+s.power*.0125, vision:1+s.vision*.025, arm:1+s.arm*.018 }
+  const effect=k=>s[k]*SKILLS[k][3]
+  const ratio=k=>1+effect(k)/100
+  return {run:+(7.7*ratio('speed')).toFixed(3),field:+(9.4*ratio('speed')).toFixed(3),
+    reach:+(3.5+effect('glove')/100).toFixed(2),velocity:effect('velocity'),spin:ratio('break'),
+    endurance:ratio('stamina'),power:ratio('power'),vision:ratio('vision'),arm:ratio('arm')}
 }
-export function uniformSkills(skills,club,facilities) {
+export function uniformSkills(skills,club,facilities,level=1) {
   const ranks=skillsOf(skills)
-  const add=k=>{ranks[k]=Math.min(10,ranks[k]+1)}
-  if(CLUBS[club]) {
-    add(CLUBS[club].boost)
-    for (const [id,def] of Object.entries(FACILITIES)) {
+  const add=k=>{ranks[k]=Math.min(SKILL_CAP,ranks[k]+1)}
+  if(CLUBS[club]){
+    if(level>=5)add(CLUBS[club].boost)
+    for(const [id,def] of Object.entries(FACILITIES)){
       for(let i=0;i<int(facilities?.[id],3);i++)add(def[2])
     }
   }
   return ranks
 }
+
+// Local builds are self-reported, so validate every value at the host.
+// Neither a player's wallet nor their career history leaves their browser.
+export function cleanBuild(v){
+  const level=int(v?.level,LEVEL_CAP)||1
+  const boughtPoints=int(v?.boughtPoints,MAX_BOUGHT)
+  const skills=skillsOf(v?.skills)
+  if(Object.values(skills).reduce((a,b)=>a+b,0)>level-1+boughtPoints){
+    return {level:1,boughtPoints:0,skills:skillsOf(),pitches:repertoire()}
+  }
+  return {level,boughtPoints,skills,pitches:repertoire(v?.pitches)}
+}
+export const playerBuild=c=>cleanBuild({level:progress(c).lv,boughtPoints:c.boughtPoints,skills:c.skills,pitches:c.pitches})
 export const achievements = [
   ['debut','初登場','games',1,'完賽',20], ['hit','首支安打','h',1,'安打',30],
   ['rbi','第一分打點','rbi',1,'打點',35], ['run','踏上本壘','r',1,'得分',25],
@@ -105,16 +121,8 @@ export const achievements = [
   ['dynasty','三座金盃','titles',3,'奪冠',600], ['daily','每日之星','challenges',7,'完成挑戰',150],
 ].map(([id,name,key,goal,label,xp])=>({id,name,key,goal,label,xp}))
 const tallyKeys = [...statKeys,'games','wins','draws','full','titles','seasons','challenges']
-export const xpNeeded = lv => 100 + (lv-1)*35
-export function progress(c) {
-  let lv=1,left=c.xp
-  while(lv<LEVEL_CAP&&left>=xpNeeded(lv)){left-=xpNeeded(lv);lv++}
-  const spent=Object.values(c.skills).reduce((n,v)=>n+v,0)
-  const total=2*lv
-  return {lv,left:lv===LEVEL_CAP?0:left,need:lv===LEVEL_CAP?0:xpNeeded(lv),points:total-spent,total}
-}
 export function train(c,key,n=1) {
-  if(!Object.hasOwn(SKILLS,key)||![1,-1].includes(n)||c.skills[key]+n<0||c.skills[key]+n>10)return false
+  if(!Object.hasOwn(SKILLS,key)||![1,-1].includes(n)||c.skills[key]+n<0||c.skills[key]+n>SKILL_CAP)return false
   if(n>0&&progress(c).points<=0)return false
   c.skills[key]+=n
   return true
@@ -129,7 +137,7 @@ export function trainBuild(c,selection){
   const primary=BUILDS[selection][1]
   let left=progress(c).points,spent=0
   while(left>0){
-    const preferred=primary.some(k=>c.skills[k]<10)?primary:Object.keys(SKILLS)
+    const preferred=primary.some(k=>c.skills[k]<SKILL_CAP)?primary:Object.keys(SKILLS)
     const before=left
     for(const k of preferred){
       if(!left)break
@@ -212,7 +220,8 @@ function seasonGame(c,score,random) {
 export const SAVE_KEY='sunport.career.1'
 export const CHECKPOINT='sunport.game.1'
 export function createCareer(name='小海') {
-  return {version:1,name:cleanName(name)||'小海',number:6,position:'SS',stance:'classic',lineup:null,xp:0,skills:skillsOf(),
+  return {version:2,name:cleanName(name)||'小海',number:6,position:'SS',stance:'classic',lineup:null,xp:0,skills:skillsOf(),
+    coins:0,boughtPoints:0,pitches:repertoire(),linked:claimsOf(),
     totals:counters(null,tallyKeys),badges:{},club:1,facilities:counters(null,Object.keys(FACILITIES)),
     funds:0,daily:null,season:newSeason(),honours:[],history:[],settled:[],difficulty:'standard'}
 }
@@ -228,7 +237,7 @@ const samePair=(a,b)=>Array.isArray(a)&&a.length===2&&a.every((n,i)=>n===b[i])
 export function readCareer(raw) {
   const v=typeof raw==='string'?JSON.parse(raw):raw
   const invalid=()=>{throw Error('無法讀取這份球員存檔，請選擇完整的生涯備份。')}
-  if(!v||v.version!==1||!v.totals||!v.skills||!validClub(v.club)||!Array.isArray(v.history)||
+  if(!v||![1,2].includes(v.version)||!v.totals||!v.skills||!validClub(v.club)||!Array.isArray(v.history)||
     !Array.isArray(v.season?.results)||!int(v.season.year)||!Array.isArray(v.settled))invalid()
   const c=createCareer(v.name)
   c.number=int(v.number,99)||1
@@ -236,7 +245,22 @@ export function readCareer(raw) {
   c.position=POSITIONS.includes(v.position)?v.position:'SS'
   if(v.lineup!=null&&!validOrder(v.lineup))invalid()
   c.lineup=v.lineup?[...v.lineup]:null
-  c.xp=int(v.xp);c.skills=skillsOf(v.skills);c.club=v.club
+  c.xp=int(v.xp,1e9);c.club=v.club
+  if(v.version===1){
+    // Keep existing XP. Preserve allocations up to earned points, removing
+    // the old starting grant and refunding no unearned points on conversion.
+    let available=progress(c).points
+    for(const [k,n] of Object.entries(skillsOf(v.skills))){
+      c.skills[k]=Math.min(available,n)
+      available-=c.skills[k]
+    }
+  }else{
+    if(!validAmount(v.coins)||!validAmount(v.boughtPoints,MAX_BOUGHT)||!validRepertoire(v.pitches)||
+      Object.keys(SKILLS).some(k=>!validAmount(v.skills[k],SKILL_CAP)))invalid()
+    c.linked=claimsOf(v.linked)
+    c.coins=v.coins;c.boughtPoints=v.boughtPoints;c.pitches=repertoire(v.pitches)
+    c.skills=skillsOf(v.skills)
+  }
   c.difficulty=Object.hasOwn(DIFFICULTY,v.difficulty)?v.difficulty:'standard'
   c.totals=counters(v.totals,tallyKeys)
   if(progress(c).points<0||v.xp!==c.xp||c.totals.h>c.totals.ab||c.totals.wins+c.totals.draws>c.totals.games)invalid()
@@ -271,17 +295,21 @@ export function readCareer(raw) {
     if(!validScore(r?.score)||!validDay(r.day)||![1,0].includes(r.team))continue
     c.history.push({day:r.day,score:[...r.score],team:r.team,innings:lengthOf(r.innings),played:int(r.played)||lengthOf(r.innings),
       clubs:Array.isArray(r.clubs)&&r.clubs.length===2&&r.clubs.every(validClub)?[...r.clubs]:[0,1],
-      season:int(r.season),xp:int(r.xp),stats:statLine(r.stats),position:POSITIONS.includes(r.position)?r.position:'SS'})
+      season:int(r.season),xp:int(r.xp),coins:v.version===1?completionCoins[lengthOf(r.innings)]:int(r.coins),
+      opponents:int(r.opponents,18),boost:int(r.boost,112),stats:statLine(r.stats),position:POSITIONS.includes(r.position)?r.position:'SS'})
+  }
+  if(v.version===1){
+    // Credit the original games once. The older record only held the latest
+    // 24 results plus career counts for completed and regulation games.
+    const recent=c.history.slice(0,c.totals.games)
+    const older=Math.max(0,c.totals.games-recent.length)
+    const full=Math.min(older,Math.max(0,c.totals.full-recent.filter(r=>r.innings===9).length))
+    c.coins=Math.min(1e9,recent.reduce((sum,g)=>sum+g.coins,0)+full*completionCoins[9]+(older-full)*completionCoins[1])
   }
   c.settled=v.settled.filter(validKey).slice(0,512)
   return c
 }
 
-export const completionXP = {1:55,3:150,6:300,9:480}
-export function bonusFor(st) {
-  return 12*st.h+5*st.doubles+10*st.triples+20*st.hr+10*st.rbi+6*st.r+4*st.bb+
-    12*st.sb+4*st.assists+3*st.putouts+7*st.so+2*st.outs+8*st.sf
-}
 // The sole award path. Match and season results are one transaction, keyed by
 // a fresh match id even on a rematch with the same players and score.
 export function completeGame(c,g,id,{key,day=datestring(),seasonKey=null,random=Math.random}={}) {
@@ -323,18 +351,19 @@ export function completeGame(c,g,id,{key,day=datestring(),seasonKey=null,random=
   c.funds+=credits
   const earned=achievements.filter(a=>!c.badges[a.id]&&t[a.key]>=a.goal)
   for(const a of earned)c.badges[a.id]=day
-  const base=completionXP[g.innings]
-  const bonus=bonusFor(stats)+(diff>0?20:diff===0?8:0)+(g.difficulty==='pro'?Math.round(base*.25):0)
+  const pay=matchPay(g,p,stats,diff)
+  const {base,bonus,coins,opponents}=pay
+  c.coins=Math.min(1e9,c.coins+coins)
   const rewards=earned.reduce((sum,a)=>sum+a.xp,0)+(!challenge.first?30:0)+(completed?70:0)
   const xp=base+bonus+rewards
-  c.xp+=xp
+  c.xp=Math.min(1e9,c.xp+xp)
   const after=progress(c)
   c.history.unshift({day,team,clubs:season?[...g.clubs]:[0,1],score:[...g.score],season,
-    stats,innings:g.innings,played:g.inning,position:p.pos,xp})
+    stats,innings:g.innings,played:g.inning,position:p.pos,xp,coins,opponents:opponents.people,boost:opponents.percent})
   c.history.length=Math.min(24,c.history.length)
   c.settled.unshift(key)
   c.settled.length=Math.min(512,c.settled.length)
-  return {key,xp,base,bonus,rewards,credits,earned,league,completed,first:!challenge.first,before,after}
+  return {key,xp,...pay,rewards,credits,earned,league,completed,first:!challenge.first,before,after}
 }
 
 // Read the latest committed copy before each write so another tab's completed
@@ -342,9 +371,18 @@ export function completeGame(c,g,id,{key,day=datestring(),seasonKey=null,random=
 // recoverable, exportable copy in memory, with an explicit warning in the UI.
 export function careerStore(storage,initialName) {
   let blocked=false,dirty=false,record,serial
+  const listeners=new Set()
   try {
     serial=storage.getItem(SAVE_KEY)
     record=serial?readCareer(serial):createCareer(initialName)
+    if(serial&&JSON.parse(serial).version===1){
+      // Leave an untouched copy on upgrade. Low storage may be enough to
+      // replace the existing record but insufficient for a second copy.
+      try{
+        if(!storage.getItem(SAVE_KEY+'.v1'))storage.setItem(SAVE_KEY+'.v1',serial)
+      }catch{}
+      write()
+    }
   } catch { blocked=true;record=createCareer(initialName) }
   function refresh(){
     if(blocked||dirty)return
@@ -363,12 +401,16 @@ export function careerStore(storage,initialName) {
   }
   return {
     get current(){return record},
+    subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
     get temporary(){return blocked||dirty},
     refresh,
     update(fn){
       refresh()
       const changed=fn(record)
-      if(changed!==null&&changed!==false)write()
+      if(changed!==null&&changed!==false){
+        write()
+        if(!blocked&&!dirty)for(const fn of listeners)fn('update')
+      }
       return changed
     },
     restore(raw){
@@ -377,6 +419,7 @@ export function careerStore(storage,initialName) {
       if(storage&&serial)storage.setItem(SAVE_KEY+'.previous',serial)
       record=recovered;blocked=false
       write()
+      for(const fn of listeners)fn('restore')
     },
   }
 }

@@ -17,3 +17,9 @@
 球員、球衣印字、動作與球具由 public/players.js 及 public/baseball.js 建構。球場結構、觀眾、海港與電子看板由 public/stadium.js 及 public/venue.js 建構。標誌與介面為專案繪製。貓哥傳奇的截圖僅供比對，沒有打包入遊戲。球隊及制服均為虛構設計。
 
 沿用 Three.js 與 PeerJS 的 MIT 授權、Barlow Condensed 與 Noto Sans TC 的 SIL OFL 1.1 授權。網頁建置會將原授權文字複製至 licenses/。測試工具及離線轉檔工具不隨遊戲發行。
+
+## 連動活動與排行
+
+兩張連動封面由本系列遊戲提供。商店和邀請圖卡沿用[貓哥夢：環島物語](https://cs1086.github.io/formosa-monsters/)的淡水場景與[貓哥群俠傳](https://cs1086.github.io/sanguo-rpg-play/)的標題圖，分別收在 `public/island.png` 及 `public/heroes.webp`。棒球排行邀請圖使用本作的 `public/cover.jpg`，搭配遊戲字體與本機生成的 QR Code。
+
+全服排行採用 [Firebase JavaScript SDK](https://github.com/firebase/firebase-js-sdk) 13.5.1 的 Firestore Lite。網頁版的 `licenses` 目錄含 Firebase、idb、tslib、qrcode-generator、Three.js、PeerJS 及字體授權。

@@ -1,7 +1,7 @@
-import { sendFrames, receiveFrames, streamVersion } from './stream.js?v=sport11';
-import { lengthOf } from './career.mjs?v=sport11';
-import { Game, START, POS } from './game.mjs?v=sport11';
-import { listenTabs, connectTab } from './tab-link.js?v=sport11';
+import { sendFrames, receiveFrames, streamVersion } from './stream.js?v=sport12';
+import { lengthOf, cleanBuild } from './career.mjs?v=sport12';
+import { Game, START, POS } from './game.mjs?v=sport12';
+import { listenTabs, connectTab } from './tab-link.js?v=sport12';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => alphabet[b % 32]).join('');
@@ -84,7 +84,7 @@ export function peerGameSocket() {
 
   const roster = () => [...members.values()];
   const lobby = () => broadcast({
-    type: 'room', code, host: host.id, players: roster(), solo: false, innings, started: !!game,
+    type: 'room', code, host: host.id, players: roster().map(({build,...p})=>({...p,level:build.level})), solo: false, innings, started: !!game,
   });
 
   function enter(link, m) {
@@ -99,7 +99,7 @@ export function peerGameSocket() {
       !players.some(p => p.team === t && p.pos === pos));
     if (!free(team)) team = 1 - team;
     const id = crypto.randomUUID().slice(0, 12);
-    const player = { id, name: clean(m.name, 10) || '旅人', team, pos: free(team) };
+    const player = { id, build:cleanBuild(m.build), name: clean(m.name, 10) || '旅人', team, pos: free(team) };
     members.set(link, player);
     if (!link) {
       host = player;
@@ -127,6 +127,11 @@ export function peerGameSocket() {
   const chats = new WeakMap();
   function handle(player, m, link = null) {
     if (m.type === 'ping') return send(link, { type: 'pong', at: m.at });
+    if(m.type==='build'&&(!game||game.phase==='over')){
+      player.build=cleanBuild(m.build);
+      if(!game)lobby();
+      return;
+    }
     if (m.type === 'seat' && !game && POS.includes(m.pos)) {
       const team = m.team === 0 ? 0 : 1;
       if (roster().some(p => p !== player && p.team === team && p.pos === m.pos)) {
@@ -135,6 +140,7 @@ export function peerGameSocket() {
       Object.assign(player, { team, pos: m.pos, name: clean(m.name, 10) || player.name });
       lobby();
     } else if (player === host && (m.type === 'start' || m.type === 'replay') && (!game || game.phase === 'over')) {
+      if(m.build)player.build=cleanBuild(m.build);
       start(m);
     } else if (player === host && m.type === 'lobby' && game?.phase === 'over') {
       game = null;
