@@ -1083,3 +1083,25 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   #hud:not(:has(#radar:not([hidden]))) #pitchReview:not(:has(#playStats:not([hidden]))){top:calc(var(--top) + 145px)}
   #pitchReview{column-gap:18px;padding:14px 8px 15px 15px}
 }
+
+/* On small phones the catcher's sign, stats shortcut and previous pitch
+   share one row above the live targets. Keep the whole zone touchable. */
+@media(max-width:460px) and (orientation:portrait){
+  #hud[data-mode=pitch]:has(#sign:not([hidden])) #identity{
+    width:44px;gap:0;padding:0;bottom:calc(100dvh - var(--bottom) - var(--top) - 146px)
+  }
+  #hud[data-mode=pitch]:has(#sign:not([hidden])) #identity b{min-width:44px;clip-path:none;padding:0}
+  #hud[data-mode=pitch]:has(#sign:not([hidden])) #identity :is(span,svg){display:none}
+  #sign{top:calc(var(--top) + 102px);left:calc(var(--left) + 49px);min-height:44px;line-height:1.23;padding-block:4px}
+  #hud[data-mode=pitch]:not(:has(#radar:not([hidden]))) #pitchReview:not(:has(#playStats:not([hidden]))){
+    top:calc(var(--top) + 102px);padding:6px 7px 7px 11px;gap:11px
+  }
+  #hud[data-mode=pitch] .miniZone{width:25px;height:34px}
+}
+@media(max-width:359px) and (orientation:portrait){
+  #hud[data-mode=pitch] #gameLog{max-width:calc(100vw - 164px);padding-inline:5px}
+  #hud[data-mode=pitch] #view{display:flex;top:calc(var(--top) + 52px)}
+  #sign{font-size:11px;padding-inline:4px;gap:3px}
+  #sign em{font-size:11px;padding-left:4px}
+  #hud[data-mode=pitch] #pitchReview :is(strong,span){font-size:11px}
+}

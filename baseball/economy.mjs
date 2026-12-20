@@ -1,7 +1,7 @@
 // All currency is earned in the game. Team facilities have a separate budget.
 export const LEVEL_CAP=99, SKILL_CAP=20, PITCH_CAP=10
 export const PITCH_KEYS=['fast','curve','change','slider','sinker','split']
-export const PITCH_PRICE=500, POINT_PRICE=40000
+export const PITCH_PRICE=500, POINT_PRICE=500
 export const MAX_BOUGHT=8*SKILL_CAP-(LEVEL_CAP-1)
 export const RANK_SEASON='standard1'
 export const emptyRanks=()=>({season:RANK_SEASON,games:0,ab:0,h:0,hr:0,rbi:0,coins:0})

@@ -1,16 +1,16 @@
 // Shop prices are in earned game coins. The machine and the displayed
 // odds use the same integer tickets. There is no paid currency or cash-out.
 import {LEVEL_CAP,MAX_BOUGHT,PITCH_KEYS,PITCH_PRICE,POINT_PRICE,changeCoins,progress,
-  validAmount,validRepertoire,xpForLevel,xpNeeded} from './economy.mjs?v=sport17'
+  validAmount,validRepertoire,xpForLevel,xpNeeded} from './economy.mjs?v=sport18'
 
 export const DRAW_PRICE=1000
 export const DRINK_PRICE=500
 export const TICKETS=1000
 export const prizes=Object.freeze([
-  {key:'coins',tickets:245,value:100},
-  {key:'purse',tickets:302,value:250},
-  {key:'drink',tickets:351,drinks:1,value:DRINK_PRICE},
-  {key:'trio',tickets:89,drinks:3,value:3*DRINK_PRICE},
+  {key:'coins',tickets:250,value:100},
+  {key:'purse',tickets:300,value:250},
+  {key:'drink',tickets:307,drinks:1,value:DRINK_PRICE},
+  {key:'trio',tickets:130,drinks:3,value:3*DRINK_PRICE},
   {key:'case',tickets:10,drinks:10,value:10*DRINK_PRICE},
   {key:'pitch',tickets:2,value:PITCH_PRICE},
   {key:'point',tickets:1,value:POINT_PRICE}

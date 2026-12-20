@@ -1,14 +1,14 @@
 import * as T from 'three';
-import {makeCrew} from './officials.js?v=sport17';
-import {jerseyFor} from './career.mjs?v=sport17';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport17';
-import {onClay} from './physics.mjs?v=sport17';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport17';
-import {createBroadcast} from './broadcast.js?v=sport17';
-import {createLights} from './lighting.js?v=sport17';
-import {buildStadium} from './stadium.js?v=sport17';
-import {BATTER_DEPTH,battingLoad,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport17';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport17';
+import {makeCrew} from './officials.js?v=sport18';
+import {jerseyFor} from './career.mjs?v=sport18';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport18';
+import {onClay} from './physics.mjs?v=sport18';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport18';
+import {createBroadcast} from './broadcast.js?v=sport18';
+import {createLights} from './lighting.js?v=sport18';
+import {buildStadium} from './stadium.js?v=sport18';
+import {BATTER_DEPTH,battingLoad,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport18';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport18';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -332,11 +332,12 @@ function track(g,me,dt){
     // A centre-field lens keeps both the delivery and the catch in shot.
     // Size the lens from the physical plate width so the reticle still
     // meets the seam of the ball at the corners, including on phones.
-    const radius=Math.min(height*.061,width*.108);
+    const portraitPhone=mobile&&camera.aspect<.7;
+    const radius=portraitPhone?Math.min(height*.053,width*.098):Math.min(height*.061,width*.108);
     const shoulder=Math.min(2.48,width*(camera.aspect<1?.132:.082)/radius);
     const depth=44;
     goal.set(-shoulder,2.21,-depth);
-    center.set(0,mobile?.97:1.03,0);
+    center.set(0,portraitPhone ? .77 : mobile ? .97 : 1.03,0);
     fov=2*Math.atan(height*.15/(radius*goal.distanceTo(center)))*180/Math.PI;
   }else if(mode==='dugout'){
     // First-base side, with an unobstructed view down the bat path.
@@ -454,6 +455,9 @@ function coverOffset(g,p) {
     const contested=g.throwBase===n||g.runners.some(r=>Math.hypot(r.x-b.x,r.y-b.y)<4)
       ||g.umpireCalls?.some(c=>c.runner&&c.base===n);
     if(contested){
+      // At second, leave the path from first clear and open the glove
+      // toward home so a late tag stays visible beside the runner.
+      if(n===2&&g.stealReport)return {x:p.x+.63,y:p.y+.17};
       const dx=n===1||n===4?1:-1,dy=n<3?1:-1;
       return {x:p.x+.36*dy,y:p.y-.36*dx};
     }
@@ -705,7 +709,7 @@ function renderScene(now,force,game){
       }else if(model.jump){
         pose='jump';progress=model.jump;
       }else{
-        const fieldCall=g.umpireCalls?.find(c=>c.fielder===p.id&&(c===ruling||g.time-c.at<.64));
+        const fieldCall=g.umpireCalls?.find(c=>c.fielder===p.id&&(c===ruling||g.time-(c.receivedAt??c.at)<.64));
         const receiving=g.receiver===p.id;
         const gap=Math.hypot(g.ball.x-x,g.ball.y-y);
         const picking=g.phase==='play'&&gap<4.7&&g.ball.z<2.6;
@@ -716,6 +720,11 @@ function renderScene(now,force,game){
           if(receiving){
             yaw=Math.atan2(g.ballPath.from.x-x,y-g.ballPath.from.y);
             motion.gloveY=1.15;
+          }else if(fieldCall?.kind==='safe'&&fieldCall.receivedAt!=null){
+            const age=g.time-fieldCall.receivedAt;
+            const reach=ease(age/.18)*(1-ease((age-.38)/.45));
+            yaw=Math.atan2(fieldCall.rx-x,y-fieldCall.ry);
+            motion.gloveY=1.15-reach*(fieldCall.diving||fieldCall.sliding ? .90 : .62);
           }else if(fieldCall?.kind==='out'){
             // Sweep across the runner's path as the umpire makes the call.
             const reach=1-ease((g.time-fieldCall.at-.23)/.31);
@@ -763,7 +772,9 @@ function renderScene(now,force,game){
       if((p.id===g.holder&&!idle)||windingThrow){
         model.releasePoint.getWorldPosition(heldPoint);
         const pickup=g.pickup;
-        if(pickup?.id===p.id){
+        if(g.stealReport&&g.umpireCalls?.some(c=>c.fielder===p.id&&c.receivedAt!=null)){
+          model.glove.getWorldPosition(heldPoint);
+        }else if(pickup?.id===p.id){
           model.glove.getWorldPosition(glovePoint);
           const age=g.time-pickup.at;
           // Keep a diving catch in the glove until the fielder is back up.

@@ -1,10 +1,10 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport17'
-export { fieldHeight } from './physics.mjs?v=sport17'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport18'
+export { fieldHeight } from './physics.mjs?v=sport18'
 
-import {RANK_SEASON, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport17'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport17'
-import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport17'
+import {RANK_SEASON, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport18'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport18'
+import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport18'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -1426,6 +1426,13 @@ export class Game {
       play.assists.add(play.thrower)
       if (play.steal && this.stealReport && play.thrower === this.catcher.id && this.throwBase === this.stealReport.from + 1) {
         this.stealReport.popTime = Math.round(100 * (this.time - play.caughtAt)) / 100
+        // A late throw still goes into the covering glove. Keep the time of
+        // the catch separate from the earlier safe call, also in replays.
+        const safe = this.umpireCalls.find(c => c.base === this.throwBase && c.kind === 'safe')
+        if (safe && distance(f, bag(safe.base)) <= .85) {
+          safe.fielder = f.id
+          safe.receivedAt = this.time
+        }
       }
       return this.possess(f)
     }
