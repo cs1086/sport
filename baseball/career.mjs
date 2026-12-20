@@ -1,8 +1,8 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {newInventory,readInventory} from './capsule.mjs?v=sport16'
-import {claimsOf} from './campaigns.mjs?v=sport16'
-import {RANK_SEASON,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport16'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport16'
+import {newInventory,readInventory} from './capsule.mjs?v=sport17'
+import {claimsOf} from './campaigns.mjs?v=sport17'
+import {RANK_SEASON,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport17'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport17'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -435,12 +435,14 @@ export function careerStore(storage,initialName) {
       return changed
     },
     restore(raw){
+      refresh()
       const recovered=readCareer(raw)
+      const previous=record
       // Keep the previous copy locally when replacing a player.
       if(storage&&serial)storage.setItem(SAVE_KEY+'.previous',serial)
       record=recovered;blocked=false
       write()
-      for(const fn of listeners)fn('restore')
+      for(const fn of listeners)fn('restore',previous)
     },
   }
 }

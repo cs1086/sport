@@ -1,19 +1,21 @@
-import * as field from './ballpark.js?v=sport16';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport16';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport16';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport16';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport16';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport16';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport16';
-import {leaderboard} from './rankings.js?v=sport16';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport16';
-import { receiveFrames, streamVersion } from './stream.js?v=sport16';
-import { installReplay } from './replay.js?v=sport16';
-import { createHighlights } from './highlights.js?v=sport16';
-import { gameSlots } from './season-game.mjs?v=sport16';
-import { localGameSocket } from './local-game.js?v=sport16';
+import {PITCH_PRICE} from './economy.mjs?v=sport17';
+import * as field from './ballpark.js?v=sport17';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport17';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport17';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport17';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport17';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport17';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport17';
+import {leaderboard} from './rankings.js?v=sport17';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport17';
+import { receiveFrames, streamVersion } from './stream.js?v=sport17';
+import { installReplay } from './replay.js?v=sport17';
+import { createHighlights } from './highlights.js?v=sport17';
+import { gameSlots } from './season-game.mjs?v=sport17';
+import { localGameSocket } from './local-game.js?v=sport17';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
+ tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
  music:'M9 18V6l12-3v12 M9 10l12-3 M9 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M21 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
  moon:'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
  sound:'M11 4 5 9H2v6h3l6 5z M15 8q4 4 0 8 M18 5q7 7 0 14',
@@ -126,6 +128,17 @@ $('#weather').onclick=()=>{
   const times=Object.keys(periods);
   changeView(times[(times.indexOf(field.timeOfDay)+1)%times.length],field.quality);
 };
+const moreTools=$('#moreTools');
+const expandTools=open=>moreTools.setAttribute('aria-expanded',String(open));
+const toolsOpen=()=>moreTools.getAttribute('aria-expanded')==='true';
+moreTools.onclick=()=>expandTools(!toolsOpen());
+$('#toolOptions').addEventListener('click',()=>expandTools(false));
+window.addEventListener('pointerdown',event=>{
+  if(toolsOpen()&&!event.target.closest('nav'))expandTools(false);
+},true);
+$('nav').addEventListener('focusout',event=>{
+  if(event.relatedTarget&&!event.relatedTarget.closest('nav'))expandTools(false);
+});
 $('#visuals').onclick=()=>{
   const choices=(type,map)=>'<div class="choices">'+Object.entries(map).map(([id,name])=>
     '<button data-'+type+'="'+id+'">'+name+'</button>').join('')+'</div>';
@@ -191,7 +204,7 @@ $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，八項能力均為 0。直球最高 130 km/h，沒有尾勁。等級和球威各可增加 20 km/h，達到 99 級、個人球威 20 點才有機會投出 170 km/h。升級直球或變化幅度會增加尾勁。每升一級得 1 點，最高 99 級。球威、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
 <h3>球場轉蛋與經驗水</h3><p>從「球員生涯 → 商城 → 球場轉蛋」查看完整機率。每抽花費 1,000 球幣，獎品自動入帳。500 球幣可直接買一瓶小經驗水，每瓶增加目前等級升級門檻的 1%。</p>
 <h3>全服排行榜</h3><p>在賽後或「球員生涯 → 排行」查看打擊率、全壘打、打點、安打、球幣和完賽場次。完賽或取得球幣後，暱稱、球團、等級、本期打擊成績、完賽場次及本期球幣餘額會自動上榜。改版前已開始的比賽只記入個人生涯。請用遊戲暱稱。斷線時先留在本機，恢復連線後自動補傳。按「圖卡」可邀朋友比同一項。</p>
-<h3>球種商城與連動</h3><p>開局只有直球。到「球員生涯 → 商城」花 20,000 球幣學習球種，最高練至 10 級，每級增加初始位移的 5%。升級頁也可花 40,000 球幣購買 1 點技能點。每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
+<h3>球種商城與連動</h3><p>開局只有直球。到「球員生涯 → 商城」每種新球路花 ${PITCH_PRICE} 球幣學習，最高練至 10 級，每級增加初始位移的 5%。升級頁也可花 40,000 球幣購買 1 點技能點。每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
 <h3>局數與續打</h3><p>可選 1、3、6、9 局。九局平手從第十局開始放跑者在二壘，最多打到十二局。點比分牌打開逐局得分和打席圖。單人比賽打開選單會暫停，每一球之後自動暫存。比賽結束才計算經驗。</p>
 <h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間，按邀請複製連結。朋友開啟後先確認房號，再按進入房間。等候開賽時，先發名單會顯示兩隊球員。金色是你的守位，點任一隊的 AI 即可換位。已由玩家選擇的守位會鎖定。每隊最多 9 人，每半局 3 出局換邊。</p>
 <h3>守備　W 跳接，S 撲球</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。站定時會朝球撲出，落地後需要時間起身。按 V 切換視角，點球員名牌查看本場數據。</p>
@@ -418,7 +431,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport16');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport17');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -608,6 +621,7 @@ function back(){
   clubhouse.closeResult();
   films.clear();modal.close();endPractice();snapshot=null;reset();$('#toast').hidden=true;
   soloPause=false;field.setPaused(false);
+  expandTools(false);
   $('#lobby').hidden=false;$('#hud').hidden=$('#quit').hidden=true;
   renderSeats();field.frame(null);
   clubhouse.drawDock();
@@ -654,6 +668,8 @@ function handle(m){
       clubhouse.closeResult();films.clear();
       history=g.recent?.slice(-9)||[];lastPitchNumber=-1;pace=false;soloPause=false;field.setPaused(false);
       $('#tempo').setAttribute('aria-pressed','false');$('#tempo').textContent='隊友打擊 ×1';
+      expandTools(false);
+      $('#hud').classList.toggle('solo',!!room?.solo);
       modal.close();reset();$('#lobby').hidden=true;$('#hud').hidden=$('#quit').hidden=false;
     }
     if(!g.practice&&g.phase==='ready'&&snapshot?.phase!=='ready'&&!g.recent&&g.strikes===0&&g.balls===0)history=[];
@@ -685,6 +701,9 @@ window.addEventListener('keydown',e=>{
   if(films.active)return;
   if(e.code==='KeyR'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&room?.solo&&snapshot?.phase==='result'&&!modal.open&&$('#say').hidden){
     e.preventDefault();films.open();return;
+  }
+  if(e.key==='Escape'&&toolsOpen()){
+    e.preventDefault();expandTools(false);moreTools.focus({preventScroll:true});return;
   }
   if(e.key==='Escape'&&snapshot&&!modal.open&&$('#say').hidden&&!e.defaultPrevented){
     e.preventDefault();$('#quit').click()

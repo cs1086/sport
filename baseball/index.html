@@ -16,8 +16,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./main.css?v=sport16">
-<link rel="stylesheet" href="./league.css?v=sport16">
+<link rel="stylesheet" href="./main.css?v=sport17">
+<link rel="stylesheet" href="./league.css?v=sport17">
 <script type="importmap">{"imports":{"three":"./three/three.module.min.js","three/addons/":"./addons/"}}</script>
 <meta property="og:site_name" content="貓哥體育">
 <link rel="stylesheet" href="../home-link.css">
@@ -142,9 +142,12 @@
   <form id="say" hidden><select aria-label="頻道"><option value="team">隊頻</option><option value="all">全場</option></select><input placeholder="輸入戰術或訊息" aria-label="訊息" maxlength="65"><button>送出</button></form>
 </section>
 <nav aria-label="遊戲工具">
+ <button class="round" id="moreTools" aria-expanded="false" aria-label="更多比賽工具" aria-controls="toolOptions" data-icon="tools"></button>
+ <div id="toolOptions">
  <button class="round" id="visuals" aria-label="畫面與聲音設定" title="畫面與聲音設定"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
  <button class="round" id="audio" aria-label="全部聲音" title="全部聲音" data-icon="sound"></button>
  <button class="round" id="how" aria-label="玩法說明" title="玩法說明" data-icon="help"></button>
+ </div>
  <button class="round" id="quit" aria-label="離開比賽" title="離開比賽" data-icon="exit" hidden></button>
 </nav>
 <dialog id="clubHouse" aria-label="球員生涯">
@@ -187,5 +190,5 @@
   </div>
 </dialog>
 <div id="load" role="status"><img src="./icon.svg" alt=""><strong>貓哥野球<small>MAO GE BASEBALL</small></strong><div></div><b>球場準備中</b><button id="retry" class="primary" hidden>重新載入</button></div>
-<script type="module" src="./main.js?v=sport16"></script>
+<script type="module" src="./main.js?v=sport17"></script>
 </body></html>

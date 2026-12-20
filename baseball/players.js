@@ -6,6 +6,9 @@ const V = THREE.Vector3
 const up = new V(0, 1, 0)
 const down = new V(0, -1, 0)
 export const THROW_RELEASE = .55
+// Distance behind the plate in field metres. At impact the barrel's
+// leading surface brushes the visible ball without covering its centre.
+export const BATTER_DEPTH = .114
 const white = 0xfffaf0, ink = 0x161b2b, shoe = 0x252d3d
 const teams = [
   { main: 0xf35327, dark: 0x922e25, light: 0xffc869, letter: 'S', name:'SOLAR' },
@@ -771,6 +774,7 @@ export function makePlayer(team,number) {
     const wind=smooth(p,0,release-.2)
     const drive=smooth(p,release-.27,release)
     const finish=smooth(p,release,1)
+    const transfer=pitching?smooth(p,.354,.685):0
     const lift=pitching ? smooth(p,.015,.318)*(1-smooth(p,.351,.63))*(motion?.quick?.35:1)
       :sin(PI*smooth(p,.02,release-.048))
     let y=.941+.004*pulse,z=0,x=0
@@ -812,6 +816,9 @@ export function makePlayer(team,number) {
       const turn=smooth(swing,.19,.52)
       const touch=smooth(swing,.213,.441)
       const follow=smooth(swing,.43,.8)
+      // As the back heel pivots, finish through the front shoulder. Wind
+      // down the torso and the rigid bat together before returning to set.
+      const wrap=smooth(swing,.53,.785)-smooth(swing,.82,1)
       const load=sin(PI*smooth(swing,0,.37))
       const legs=smooth(swing,.132,.435)
       const reset=smooth(swing,.82,1)
@@ -819,28 +826,28 @@ export function makePlayer(team,number) {
       const across=plane*min(1,max(-1,batAim?.[0]||0))
       const high=plane*min(1,max(-1,batAim?.[1]||0))
       const low=max(0,-high)
-      yaw=1.61-.203*load+.77*turn+.99*follow-1.76*reset+.012*pulse-.085*open+.12*waggle+.145*flare
-      hipYaw=1.74+.97*legs+.316*follow-1.286*reset-.12*open+.009*ready*pulse+.193*flare
+      yaw=1.61-.203*load+.77*turn+.99*follow+.34*wrap-1.76*reset+.012*pulse-.085*open+.12*waggle+.145*flare
+      hipYaw=1.74+.97*legs+.316*follow+.23*wrap-1.286*reset-.12*open+.009*ready*pulse+.193*flare
       look=2.91-.215*touch+.41*follow-.195*reset-.16*across
       nod=.09+.23*touch-.26*follow+.03*reset-.142*high-.055*(motion?.trackY||0)*(1-touch)
-      lean=.183+.018*load-.044*touch-.015*follow+.059*reset+.065*across+.103*low
-      roll=-.063-.064*load+.142*touch+.024*follow-.166*reset-.09*across-.20*low
+      lean=.183+.018*load-.044*touch-.015*follow+.045*wrap+.059*reset+.065*across+.103*low
+      roll=-.063-.064*load+.142*touch+.024*follow+.068*wrap-.166*reset-.09*across-.20*low
       y=.827+.003*pulse-.035*load+.009*touch-.012*follow+.003*reset-.11*low-(compact?.046:0)*gather
       z=.032+.073*load-.114*legs-.017*follow+.131*reset+.022*across
       x=.119*across+.008*pulse*ready-.043*flare
 
       // The handle and barrel share a single rigid frame. For an outside
       // pitch reach across the plate; on a low pitch bend at the hips too.
-      const side=-.234-.023*touch+.484*follow-.461*reset+(flared?.047:kick?-.036:0)*gather
+      const side=-.234-.023*touch+.484*follow+.078*wrap-.461*reset+(flared?.047:kick?-.036:0)*gather
       const extend=smooth(swing,.43,.53)-smooth(swing,.53,.704)
-      const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.226*reset*(1-reset)+.044*reset+.15*waggle+(compact?.013*gather:0)
+      const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.025*wrap+.226*reset*(1-reset)+.044*reset+.15*waggle+(compact?.013*gather:0)
         +extend*(.222-.162*low-.081*max(0,high))
       club.position.set(cos(yaw)*side+sin(yaw)*front+.165*across,
-        y+.56-.403*touch+.418*follow-.015*reset+.28*high+.156*low+(compact?-.074:kick?.036:0)*gather,
+        y+.56-.403*touch+.418*follow+.038*wrap-.015*reset+.28*high+.156*low+(compact?-.074:kick?.036:0)*gather,
         z-sin(yaw)*side+cos(yaw)*front-.022*across)
       const sweep=smooth(swing,.2,.66)
-      const a=PI/2-.104+.098*open+waggle+.024*across+4.95*(sweep-.5)+1.03*follow+(2*PI-5.98)*reset
-      const level=1.13+.018*pulse-.062*open+waggle*.62-1.226*touch+1.07*follow+.156*reset+.44*sin(PI*reset)+(compact?-.34:kick?.255:flared?-.16:0)*gather
+      const a=PI/2-.104+.098*open+waggle+.024*across+4.95*(sweep-.5)+1.03*follow+1.06*wrap+(2*PI-5.98)*reset
+      const level=1.13+.018*pulse-.062*open+waggle*.62-1.226*touch+1.07*follow-.42*wrap+.156*reset+.44*sin(PI*reset)+(compact?-.34:kick?.255:flared?-.16:0)*gather
       const rise=-.052+.14*high-.046*low, run=.518+.135*across
       const elevation=level+Math.atan2(rise,run)-Math.atan2(-.052,.518)
       barrel.set(sin(a)*cos(elevation),sin(elevation),cos(a)*cos(elevation))
@@ -851,21 +858,24 @@ export function makePlayer(team,number) {
       const reach=pitching?1:.62
       const separation=smooth(p,release-.44,release-.14)
       const set=pitching?(1-wind)*pulse:0
-      const extend=smooth(p,release-.145,release)
+      // The wrist is still moving at release. The trail heel rolls up while
+      // the lead leg braces, then the throwing hand crosses the front thigh.
+      const extend=pitching?smooth(p,.583,.758):smooth(p,release-.145,release)
+      const whip=pitching?smooth(p,.684,.939):finish
       const reachBack=sin(PI*smooth(p,release-.405,release-.083))
       yaw=-1.277*wind+1.53*drive+.72*finish
       hipYaw=-.94*wind+1.68*smooth(p,release-.32,release-.03)+.19*finish
       lean=.033-.094*wind+.335*drive+.516*finish
       roll=-.064*wind+.076*drive+.172*finish
-      y=.934-.115*drive-.056*finish+.011*lift+.004*set-.027*sin(PI*drive)
-      x=-.066*lift-.064*finish
-      z=reach*(-.056*wind+.343*drive+.119*finish)
+      y=.934-.115*drive-.056*finish+.011*lift+.004*set-.027*sin(PI*drive)-.063*transfer
+      x=-.066*lift-.064*finish+.034*transfer
+      z=reach*(-.056*wind+.343*drive+.119*finish)+.166*transfer
       l.set(.055+.231*wind-.04*drive+.034*finish,
         1.324+.123*lift+.013*set-.179*drive-.136*finish,
         .349+.335*separation-.432*drive+z)
-      r.set(-.007-.104*wind-.326*separation+.12*extend+.64*finish,
-        1.306+.126*lift+.013*set-.42*reachBack+.482*separation-.049*extend-.981*finish,
-        .304-.786*separation+(pitching?1.401:1.281)*extend-.207*finish)
+      r.set(-.007-.104*wind-.326*separation+.12*extend+.64*whip,
+        1.306+.126*lift+.013*set-.42*reachBack+.482*separation-.049*extend-.981*whip,
+        .304-.786*separation+(pitching?1.735:1.281)*extend-(pitching?.278:.207)*whip)
       // The torso rotates over a braced front leg, the eyes stay on target.
       nod=.019-.082*wind+.096*drive+.129*finish
       look=-.117*wind+.143*drive+.128*finish
@@ -896,8 +906,9 @@ export function makePlayer(team,number) {
       r.set(-.482,.534,-.433)
       nod=-.108
     } else if(catcher) {
+      const rise=motion?.rise||0
       stance=.341
-      y=.438+.007*pulse
+      y=.438+.007*pulse+.27*rise
       lean=.328
       z=-.206
       const horizontal=motion?.gloveX||0, height=motion?.gloveY??.858
@@ -905,8 +916,8 @@ export function makePlayer(team,number) {
       y+=max(0,height-1.04)*.43
       x=.44*horizontal
       lean+=low*.28
-      nod=.13*(.96-height)
-      l.set(.015+horizontal,height+.012*pulse,.509-abs(horizontal)*.22)
+      nod=.13*(.96-height)-.215*rise
+      l.set(.015+horizontal,height+.012*pulse+.095*rise,.509-abs(horizontal)*.22-.165*rise)
       r.set(-.288+x,y+.104,-.322)
       glove.rotation.set(-.162+.27*low,-.133-horizontal,.356+horizontal*.42)
     } else if(cheering) {
@@ -1065,7 +1076,7 @@ export function makePlayer(team,number) {
         } else {
           // The rear heel turns about the planted ball of the foot.
           toe=.58*pivot
-          footYaw=1.412+1.024*pivot
+          footYaw=1.412+1.21*pivot
           const reach=.127*cos(toe)
           foot.position.set(-.055+.127*sin(1.412)-reach*sin(footYaw),.083,
             .358+.127*cos(1.412)-reach*cos(footYaw))
@@ -1084,12 +1095,12 @@ export function makePlayer(team,number) {
         if(s>0) {
           foot.position.x-=.237*lift
           foot.position.y+=lift*(pitching?.466:.093)
-          foot.position.z=.203*lift+(pitching?.579*smooth(p,.365,.647):drive*.373)
+          foot.position.z=.203*lift+(pitching?.82*smooth(p,.341,.653):drive*.373)
           toe=.31*lift
         } else {
-          foot.position.y+=finish*.425
-          foot.position.z=-.123*wind+.094*finish
-          toe=.37*drive+.52*finish
+          foot.position.y+=finish*.425+.028*transfer
+          foot.position.z=-.123*wind+.094*finish+.045*transfer
+          toe=.37*drive+.52*finish+.157*transfer
           footYaw-=.86*wind-.771*drive
         }
       } else if(cheering)foot.position.y+=y-.903

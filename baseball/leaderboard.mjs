@@ -1,5 +1,5 @@
-import {RANK_SEASON,emptyRanks} from './economy.mjs?v=sport16'
-import {cleanName,progress,battingAverage} from './career.mjs?v=sport16'
+import {RANK_SEASON,emptyRanks} from './economy.mjs?v=sport17'
+import {cleanName,progress,battingAverage} from './career.mjs?v=sport17'
 
 export const CATEGORIES={
   avg:['打擊率','AVG'],hr:['全壘打','HR'],rbi:['打點','RBI'],
@@ -17,10 +17,21 @@ export const minAtBats=field=>field==='avg10'?10:isRate(field)?1:0
 export const averageKey=(h,ab,min=1)=>ab<min?-1:Math.floor(h*1000000/ab)
 const label=name=>cleanName(name).replaceAll('<','＜').replaceAll('>','＞')||'小海'
 const count=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max
+const counts=['games','ab','h','hr','rbi']
+// When the player restores an earlier save, the browser still owns its
+// current-season record. Keep just the difference for future games. Never
+// merge the wallet, import pre-reset totals or add the same backup twice.
+export function restoreOffset(previous,incoming){
+  if(!validScore(previous)||!validScore(incoming)||!counts.some(k=>previous[k]>incoming[k]))return null
+  return Object.fromEntries(counts.map(k=>[k,previous[k]-incoming[k]]))
+}
 // The only projection allowed to leave a career. Never spread a profile or
 // its totals, backup, partner receipts, match IDs or pitch purchases.
-export function publicScore(c){
-  const {games,ab,h,hr,rbi,coins}=c.ranked?.season===RANK_SEASON?c.ranked:emptyRanks()
+export function publicScore(c,offset){
+  const season=c.ranked?.season===RANK_SEASON?c.ranked:emptyRanks()
+  const retained=offset&&counts.every(k=>Number.isSafeInteger(offset[k]))
+  const [games,ab,h,hr,rbi]=counts.map(k=>season[k]+(retained?offset[k]:0))
+  const coins=season.coins
   return {name:label(c.name),club:c.club,level:progress(c).lv,games,ab,h,hr,rbi,coins,
     avg:averageKey(h,ab),avg10:averageKey(h,ab,10)}
 }

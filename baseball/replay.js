@@ -1,5 +1,5 @@
-import {canRecord,movie,still} from './movie.js?v=sport16'
-import {clipId,clipDuration as duration} from './highlights.js?v=sport16'
+import {canRecord,movie,still} from './movie.js?v=sport17'
+import {clipId,clipDuration as duration} from './highlights.js?v=sport17'
 
 // Preserve a short lead-in plus the actual play. The game owns all rulings.
 // Neither playback nor scrubbing can submit input, fire audio or award XP.
@@ -32,7 +32,7 @@ export function replayArchive(){
     const frames=live.frames
     const last=frames.at(-1)
     if(last&&last.time>=g.time)return
-    if(g.swung&&live.swingAt==null)live.swingAt=g.time
+    if(g.swung&&live.swingAt==null)live.swingAt=g.swingStart??g.time
     if(g.phase==='result'&&g.elapsed>(g.ballPath?.homeRun?2.54:.95))return
     frames.push(g)
     if(frames.length>clipLimit)frames.shift()
@@ -61,9 +61,36 @@ export function replayArchive(){
 const mix=(a,b,u)=>a+(b-a)*u
 const between=(a,b,u)=>({...a,x:mix(a.x,b.x,u),y:mix(a.y,b.y,u)})
 export {duration}
+// Cache the visual cue for a finished replay. Older highlights retained the
+// contact offset but only recorded the first snapshot containing the swing.
+const cues=new WeakMap()
+function swingCue(clip){
+  if(cues.has(clip))return cues.get(clip)
+  const frames=clip.frames
+  const swing=frames.find(g=>g.swung)
+  const pitch=frames.find(g=>g.phase==='pitch')
+  const report=frames.find(g=>g.contactReport)?.contactReport
+  let at=swing?.swingStart??clip.swingAt
+  // The older format measured the timing offset from 90% of flight.
+  if(swing?.swingStart==null&&pitch?.pitch&&Number.isFinite(report?.offset))
+    at=pitch.time-pitch.elapsed+pitch.pitch.duration*.9+report.offset/1000
+  const cue=swing?{at,aim:swing.swingAim,touched:!!report?.exitSpeed}:null
+  // Clips still being recorded may not yet have the first contact frame.
+  if(frames.at(-1)?.phase==='result')cues.set(clip,cue)
+  return cue
+}
+
 // Walk the original snapshot clock. Re-evaluate pitch and batted-ball
 // trajectories in the renderer, never lerp across a glove or a ruling.
 export function sample(clip,seconds){
+  const g=sampleFrame(clip,seconds)
+  if(g.phase!=='pitch')return g
+  const cue=swingCue(clip)
+  if(!cue||!Number.isFinite(cue.at))return g
+  if(g.time<cue.at-1e-8)return g.swung?{...g,swung:false,swingStart:null,swingAim:null}:g
+  return {...g,swung:true,swingStart:cue.at,swingAim:cue.aim,batContact:cue.touched}
+}
+function sampleFrame(clip,seconds){
   const f=clip.frames,time=f[0].time+Math.max(0,seconds)
   let low=0,high=f.length-1
   while(low+1<high){
@@ -80,7 +107,16 @@ export function sample(clip,seconds){
   if(time<=a.time+1e-7)return a
   const dt=time-a.time,u=dt/(b.time-a.time)
   const g={...a,time,elapsed:a.elapsed+dt}
-  if(a.phase!==b.phase||b.elapsed<a.elapsed)return g
+  if(a.phase!==b.phase||b.elapsed<a.elapsed){
+    // Release and contact often land between two simulation frames. The
+    // second frame's elapsed clock starts at the actual boundary. Re-evaluate
+    // that trajectory immediately, including the zero-age contact position.
+    const age=time-(b.time-b.elapsed)
+    if(age>=-1e-8&&((a.phase==='ready'&&b.phase==='pitch')||
+        (a.phase==='pitch'&&(b.phase==='play'||b.phase==='foul'))))
+      return {...b,time,elapsed:Math.max(0,age)}
+    return g
+  }
   g.players=a.players.map((p,i)=>{
     const next=b.players[i]
     if(next?.id!==p.id)return p

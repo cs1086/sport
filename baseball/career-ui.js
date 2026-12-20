@@ -2,15 +2,15 @@ import {
   completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
   signClub, skillEffect, velocityBonus, SKILLS, standings, train, upgradeCost, battingAverage
-} from './career.mjs?v=sport16'
-import {fulfill,orderFor} from './capsule.mjs?v=sport16'
-import {capsuleShop} from './capsule-shop.js?v=sport16'
-import {playSound} from './audio.js?v=sport16'
-import {buyPitch,buyPoint} from './economy.mjs?v=sport16'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport16'
-import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport16'
-import {dailyTrack} from './drills.mjs?v=sport16'
-import {highlightLimit} from './highlights.js?v=sport16'
+} from './career.mjs?v=sport17'
+import {fulfill,orderFor} from './capsule.mjs?v=sport17'
+import {capsuleShop} from './capsule-shop.js?v=sport17'
+import {playSound} from './audio.js?v=sport17'
+import {buyPitch,buyPoint} from './economy.mjs?v=sport17'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport17'
+import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport17'
+import {dailyTrack} from './drills.mjs?v=sport17'
+import {highlightLimit} from './highlights.js?v=sport17'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -197,7 +197,7 @@ function records(c){
         ['九局完賽',t.full],['球季冠軍',t.titles]].map(([n,v])=>`<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>
       ${c.honours.length?section('歷年戰績')+c.honours.map(h=>`<p>第 ${h.year} 季　${CLUBS[h.club].short} 第 ${h.rank} 名　冠軍 ${CLUBS[h.champion].short}</p>`).join(''):''}
       ${section('本機存檔')}
-      <p>換裝置前請先匯出備份。排行以瀏覽器識別，換裝置可能產生新名次。備份包含球員、球季、球幣、球種和連動紀錄，不含未完賽事、上榜憑證與珍藏。</p>
+      <p>換裝置前請先匯出備份。排行以瀏覽器識別，換裝置可能產生新名次。備份包含球員、球季、球幣、球種、轉蛋、經驗水和連動紀錄，不含未完賽事、上榜憑證與珍藏。</p>
       <div class="backup"><button id="exportCareer">匯出備份</button><button id="importCareer">匯入備份</button></div>
       <input type="file" id="readFile" accept=".json,application/json" hidden>
       <div id="restorePrompt"></div>
@@ -349,7 +349,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
         if(file.size>512000)throw Error()
         const next=readCareer(await file.text())
         if(!prompt.isConnected)return
-        prompt.innerHTML=`<p>將以 ${safe(next.name)}（LV. ${progress(next).lv}，${next.totals.games} 場）取代現有生涯和未完賽事。請確認已匯出原存檔。匯入後會自動同步排行。較舊的累計成績無法覆蓋現有排行。</p><button id="restoreNow">確定匯入</button>`
+        prompt.innerHTML=`<p>將以 ${safe(next.name)}（LV. ${progress(next).lv}，${next.totals.games} 場）取代現有生涯和未完賽事。請確認已匯出原存檔。匯入後會自動同步排行。若匯入更早的備份，這台瀏覽器已上榜的場次與打擊成績會保留，下一場接著累計。</p><button id="restoreNow">確定匯入</button>`
         $('#restoreNow').onclick=()=>{
           try{
             store.restore(next)
@@ -397,7 +397,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport16')
+      const {openCard}=await import('./challenge-card.js?v=sport17')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{

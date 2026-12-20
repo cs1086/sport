@@ -876,7 +876,7 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   .strategy em{padding-left:6px}
   #sign b{display:none}
 }
-@media(max-width:430px) and (max-height:780px) and (orientation:portrait){
+@media(max-width:599px) and (orientation:portrait){
   /* The 3 × 3 review and the umpire call share the space above the plate. */
   #hud:has(#lastSpot:not([hidden])) #banner{
     top:calc(var(--top) + 151px);left:var(--left);transform:skew(-7deg);
@@ -1051,3 +1051,35 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   content:'';position:absolute;left:calc(100% + 3px);top:7px;border:7px solid transparent;border-left:9px solid white
 }
 #ballEdge .pitchMark{top:50%;left:50%;width:16px;box-shadow:none}
+
+/* Keep the camera, music and exit under the thumb while the plate is live. */
+#moreTools{display:none}
+#toolOptions{display:contents}
+@media(max-width:599px) and (orientation:portrait),(max-height:580px) and (orientation:landscape){
+  #hud:not([hidden])~nav{z-index:6;display:flex}
+  #hud:not([hidden])~nav #moreTools{display:flex}
+  #hud:not([hidden])~nav #moreTools[aria-expanded=true]{background:#244c68;border-color:var(--mint);color:var(--mint)}
+  #hud:not([hidden])~nav #toolOptions{display:none}
+  #hud:not([hidden])~nav #moreTools[aria-expanded=true]+#toolOptions{
+    display:grid;gap:4px;position:absolute;right:0;top:calc(100% + 5px);width:187px;
+    background:#0c1c2f;border:1px solid var(--line);border-radius:9px;padding:6px;
+    box-shadow:0 10px 22px #03091266
+  }
+  #toolOptions .round{width:100%;justify-content:flex-start;gap:9px;padding:0 10px;font-size:14px}
+  #toolOptions .round:after{content:attr(aria-label)}
+  #toolOptions #audio[aria-pressed=true]:after{content:'全部聲音・開'}
+  #toolOptions #audio[aria-pressed=false]:after{content:'全部聲音・關'}
+  #hud.solo #chat{display:none}
+}
+@media(max-width:599px) and (orientation:portrait){
+  #view{top:calc(var(--top) + 48px)}
+  #hud:not(:has(#radar:not([hidden]))) #pitchReview:not(:has(#playStats:not([hidden]))){top:calc(var(--top) + 100px)}
+  #pitchReview{column-gap:20px;padding:14px 10px 15px 15px}
+  #pitchReview span{font-size:12px}
+}
+@media(max-width:359px) and (orientation:portrait){
+  #view{display:grid;grid-template-columns:repeat(2,44px)}
+  #view #chat{grid-column:2}
+  #hud:not(:has(#radar:not([hidden]))) #pitchReview:not(:has(#playStats:not([hidden]))){top:calc(var(--top) + 145px)}
+  #pitchReview{column-gap:18px;padding:14px 8px 15px 15px}
+}

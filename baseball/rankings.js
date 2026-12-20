@@ -1,10 +1,11 @@
-import {CLUBS,SAVE_KEY} from './career.mjs?v=sport16'
-import {CATEGORIES,rankField,boardLink,publicScore,validScore,placeScores,printValue,minAtBats,isRate} from './leaderboard.mjs?v=sport16'
-import {safe,crest} from './career-ui.js?v=sport16'
+import {CLUBS,SAVE_KEY} from './career.mjs?v=sport17'
+import {CATEGORIES,rankField,boardLink,publicScore,restoreOffset,validScore,placeScores,printValue,minAtBats,isRate} from './leaderboard.mjs?v=sport17'
+import {safe,crest} from './career-ui.js?v=sport17'
 
 const PREF='sunport.rank.standard1'
+const OFFSET=PREF+'.offset'
 const cacheLife=120000
-const cloudFile='./ranking-cloud.js?v=sport16'
+const cloudFile='./ranking-cloud.js?v=sport17'
 let tries=0
 const online=async()=>{
   // Browsers may cache a failed module load after the first offline game.
@@ -67,6 +68,23 @@ export function leaderboard({store,storage}){
       if(storage.getItem(PREF)!==json)throw Error()
     }catch{throw Error('ranking-storage')}
   }
+  function currentScore(c=store.current){
+    let offset
+    try{offset=JSON.parse(storage.getItem(OFFSET))}catch{}
+    return publicScore(c,offset)
+  }
+  function continueStandings(previous){
+    const next=publicScore(store.current)
+    let known
+    try{known=JSON.parse(settings().last)}catch{}
+    // Include offline games played before the import, but do not fall below
+    // the last successful upload. Keep this local and outside the backup.
+    const prior=previous?currentScore(previous):currentScore()
+    const reference=restoreOffset(known,prior)||!validScore(prior)?known:prior
+    const gap=restoreOffset(reference,next)
+    if(gap)storage.setItem(OFFSET,JSON.stringify(gap))
+    else if(storage.getItem(OFFSET))storage.removeItem(OFFSET)
+  }
   function panel(){
     return '<section id="rankings" aria-label="全服排行榜"></section>'
   }
@@ -77,7 +95,7 @@ export function leaderboard({store,storage}){
   function status(){
     const label=document.querySelector('#rankSync')
     if(!label||label.dataset.legacy)return
-    const current=publicScore(store.current),pref=settings()
+    const current=currentScore(),pref=settings()
     label.textContent=store.temporary?'暫時無法同步排行，請確認瀏覽器可儲存進度。':
       !eligible(current,pref)?'':!pending(current,pref)?'已自動更新全服排行':
       writing?'正在同步全服排行…':feedback||'成績待同步，連線後自動上榜。'
@@ -86,7 +104,7 @@ export function leaderboard({store,storage}){
     status()
     if(!root?.isConnected)return
     const oldFocus=root.contains(document.activeElement)?document.activeElement.dataset.rankDo:null
-    const pref=settings(),current=publicScore(store.current),f=field()
+    const pref=settings(),current=currentScore(),f=field()
     const board=cache.get(f),own=board?.rows.find(r=>r.mine)||board?.own
     const personal=posted(board,pref,current)
     const needed=Math.max(0,minAtBats(f)-current.ab)
@@ -122,7 +140,7 @@ export function leaderboard({store,storage}){
   async function invite(button){
     button.disabled=true
     const board=cache.get(field()),pref=settings()
-    const own=posted(board,pref,publicScore(store.current))
+    const own=posted(board,pref,currentScore())
     const [title,abbr]=CATEGORIES[category]
     const url=boardLink(category,qualified)
     const minimum=minAtBats(field())
@@ -138,7 +156,7 @@ export function leaderboard({store,storage}){
       message='我在貓哥野球'+label+'拿到第 '+data.place+' 名，換你上場！'
     }
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport16')
+      const {openCard}=await import('./challenge-card.js?v=sport17')
       await openCard(data,url,message+' '+url,button)
     }catch{
       feedback='無法製作圖卡，請稍後重試。'
@@ -166,7 +184,7 @@ export function leaderboard({store,storage}){
   }
   function schedule(delay=0){
     clearTimeout(scheduled)
-    const current=publicScore(store.current)
+    const current=currentScore()
     if(store.temporary||!pending(current,settings()))return
     if(navigator.onLine===false){feedback=errorText();render();return}
     scheduled=setTimeout(sync,delay)
@@ -175,7 +193,7 @@ export function leaderboard({store,storage}){
     // Recheck the saved career under the same lock across all tabs. A
     // completed match must never be replaced by an older tab's snapshot.
     store.refresh()
-    const previous=settings(),score=publicScore(store.current)
+    const previous=settings(),score=currentScore()
     if(!pending(score,previous))return false
     if(!storage||store.temporary)throw Error('ranking-storage')
     const serial=JSON.stringify(score)
@@ -189,7 +207,7 @@ export function leaderboard({store,storage}){
     const uid=await api.owner(!previous.uid)
     if(!uid||previous.uid&&uid!==previous.uid)throw Error('ranking-login')
     store.refresh()
-    if(serial!==JSON.stringify(publicScore(store.current))||store.temporary)return false
+    if(serial!==JSON.stringify(currentScore())||store.temporary)return false
     const now=settings()
     if(now.uid!==previous.uid||now.last!==previous.last)return false
     // Keep the identity through lost responses. Retrying the initial write
@@ -240,9 +258,12 @@ export function leaderboard({store,storage}){
     }
     void load()
   }
-  store.subscribe(reason=>{
-    if(reason==='restore')cache.clear()
+  store.subscribe((reason,previous)=>{
     retries=0;feedback=''
+    if(reason==='restore'){
+      cache.clear()
+      try{continueStandings(previous)}catch{feedback=errorText(Error('ranking-storage'))}
+    }
     schedule()
     if(visible())render()
   })
@@ -258,6 +279,8 @@ export function leaderboard({store,storage}){
     feedback='';cache.clear()
     if(visible())void load(true)
   })
+  // Recover browsers that imported a smaller backup in an older client.
+  if(!store.temporary)try{continueStandings()}catch{feedback=errorText(Error('ranking-storage'))}
   schedule()
   return {panel,mount,status}
 }

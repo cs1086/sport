@@ -1,10 +1,10 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport16'
-export { fieldHeight } from './physics.mjs?v=sport16'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport17'
+export { fieldHeight } from './physics.mjs?v=sport17'
 
-import {RANK_SEASON, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport16'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport16'
-import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport16'
+import {RANK_SEASON, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport17'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport17'
+import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport17'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -313,6 +313,7 @@ export class Game {
     this.contactReport = null
     this.fieldOut = null
     this.swung = false
+    this.swingStart = null
     this.buntAim = null
     this.bunted = false
     this.holder = this.pitcher.id
@@ -786,6 +787,9 @@ export class Game {
 
   swing(aim, power, at = this.elapsed / this.duration) {
     this.swung = true
+    // Authoritative input time between broadcasts. The replay renderer must
+    // not confuse the first packet containing a swing with the instant of input.
+    this.swingStart = this.time - this.elapsed + at * this.pitch.duration
     this.batter.control.swing = { at, aim: [...aim], power }
   }
 
@@ -1843,6 +1847,7 @@ export class Game {
       runners: this.runners.map(({ id, x, y, progress, target, sliding, diving, lead, stealing }) =>
         ({ id, x, y, progress, target, sliding, diving, lead, stealing })),
       ball: { ...this.ball }, holder: this.holder,
+      swingStart: this.swingStart,
       swingAim: this.swung && this.batter.control.swing ? [...this.batter.control.swing.aim] : null,
       ballPath: path && { ...path, from: { ...path.from }, to: { ...path.to }, ...(path.launch && { launch: { ...path.launch } }) },
       thrower: this.phase === 'throw' ? this.play.thrower : this.phase === 'pickoff' ? this.pitcher.id : null,
