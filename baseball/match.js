@@ -1,6 +1,6 @@
-import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport19';
-import {CLUBS} from './career.mjs?v=sport19';
-import {DRILLS,paceText} from './drills.mjs?v=sport19';
+import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport20';
+import {CLUBS} from './career.mjs?v=sport20';
+import {DRILLS,paceText} from './drills.mjs?v=sport20';
 export let precision=false;
 try{precision=localStorage.getItem('baseball.release')==='meter'}catch{}
 export function setPrecision(value){
@@ -10,8 +10,8 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&g?.solo&&(g.practice?.kind==='pitch'||precision);
 }
-import {PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport19';
-import {updateAudio,resetAudio} from './audio.js?v=sport19';
+import {PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport20';
+import {updateAudio,resetAudio} from './audio.js?v=sport20';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -153,6 +153,7 @@ function sight(){
   ret.classList.toggle('square',buntSent);
 }
 function point(e){
+  if(g?.autoAim&&mode==='bat'&&!buntSent)return;
   if((mode==='pitch'||mode==='call')&&g?.winding)return;
   const b=$('#zone').getBoundingClientRect();
   if(!b.width)return;
@@ -301,7 +302,7 @@ export function installGame(send,notice,names){
     }
     if((mode==='bat'&&['w','a','s','d'].includes(key))||((mode==='pitch'||mode==='call')&&arrow&&!g.winding)){
       // Holding a direction through contact must not repeat past the plate.
-      if(buntSent&&e.repeat)return;
+      if(buntSent&&e.repeat||mode==='bat'&&g.autoAim&&!buntSent)return;
       const dx=buntSent?.36:.18;
       aim=[clamp(aim[0]+(key==='a'?-dx:key==='d'?dx:0)*(reversed()?-1:1),1.4),clamp(aim[1]+(key==='w'?.18:key==='s'?-.18:0),1.4)];
       sight();if(buntSent)syncBunt();
@@ -469,6 +470,9 @@ export function paint(state,id,race=null){
     swingStarted=-Infinity;
     sight();
   }
+  if(mode==='bat'&&g.autoAim&&!buntSent&&g.phase==='pitch'&&!g.swung&&g.pitch){
+    aim=[...g.pitch.aim];sight();
+  }
   if(quick&&!g.bases.some(Boolean)){quick=false;showPower()}
   if(mode==='pitch'||mode==='call'){
     const locked=g.phase!=='ready'||g.winding;
@@ -620,7 +624,7 @@ export function paint(state,id,race=null){
       (drill?'採用暗號，投球後再按出手':'精準投球 · 投球後再按出手')+'　'+seconds+' 秒':g.winding?(quick?'快速投球！':'投手準備出手！'):g.phase==='ready'?(quick?'快投防盜壘 · 減速 5 km/h':g.pitchCall?.reason||'點選九宮格瞄準後投球')+'　'+seconds+' 秒':pitchLabel[g.pitch?.type]+'  ·  投球中',
     call:g.winding?'投手準備出手！':g.phase==='pitch'?'留意跑者盜壘':(g.pitchCall?.manual?'暗號已送出':'選球種和位置，送出暗號')+'　'+seconds+' 秒',
     bat:buntSent?(isTouch?'另一指瞄準':'方向鍵調整方向')+'，放開可收棒':
-      g.phase==='ready'&&!g.winding?(isTouch?'觸碰九宮格瞄準':'滑鼠或方向鍵瞄準')+'　'+seconds+' 秒':'',
+      g.phase==='ready'&&!g.winding?(g.autoAim?'自動瞄準 · 自己揮棒':isTouch?'觸碰九宮格瞄準':'滑鼠或方向鍵瞄準')+'　'+seconds+' 秒':'',
     def:player.lunge?'撲球！':isTouch?'搖桿移動　按住接球':'方向鍵移動　空白鍵接球',
     hold:(isTouch?'搖桿':'方向鍵')+'跑去踩壘，或選擇傳球目標　'+Math.max(0,g.duration-g.elapsed).toFixed(1),
     run:running?(runner?.target<runner?.progress?'退回':'前往')+baseNames[runner?.target]+'　·　'+runTip:

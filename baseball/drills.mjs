@@ -1,4 +1,4 @@
-import { datestring } from './career.mjs?v=sport19'
+import { datestring } from './career.mjs?v=sport20'
 export const DRILLS=Object.freeze({daily:'今日十球',bat:'打擊練習',pitch:'控球挑戰'})
 export const DRILL_KEY='sunport.drills.1'
 export const RELEASE_POINT=.76

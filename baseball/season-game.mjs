@@ -1,5 +1,6 @@
-import { Game, PITCHES, POS } from './game.mjs?v=sport19'
-import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport19'
+import { GAME_LEVEL } from './economy.mjs?v=sport20'
+import { Game, PITCHES, POS } from './game.mjs?v=sport20'
+import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport20'
 
 // A save point always starts at a dead ball. No timer, uncommitted throw,
 // private input, or object reference from a live play is serialized.
@@ -30,7 +31,7 @@ export function loadGame(raw) {
   function uintValue(n){return uint(n)}
   const profile={id:p.id,team:p.team,pos:p.pos,name:cleanName(p.name)||'小海'}
   const options={...cleanBuild(o),stance:stanceOf(o.stance),number:uint(o.number,99)?o.number:0,
-    difficulty:'standard'}
+    difficulty:GAME_LEVEL}
   if(o.clubs){
     if(!pair(o.clubs,n=>uint(n,CLUBS.length-1))||o.clubs[0]===o.clubs[1])throw Error('球團資料錯誤')
     if(o.lineup!=null&&!validOrder(o.lineup))throw Error('打序錯誤')

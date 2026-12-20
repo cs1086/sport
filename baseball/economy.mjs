@@ -3,15 +3,20 @@ export const LEVEL_CAP=99, SKILL_CAP=20, PITCH_CAP=10
 export const PITCH_KEYS=['fast','curve','change','slider','sinker','split']
 export const PITCH_PRICE=500, BREAKING_PRICE=100, POINT_PRICE=500
 export const MAX_BOUGHT=8*SKILL_CAP-(LEVEL_CAP-1)
+export const BETA=true, BETA_SEASON='beta1'
+export const GAME_LEVEL=BETA?'rookie':'standard'
 export const RANK_SEASON='standard1'
-export const emptyRanks=()=>({season:RANK_SEASON,games:0,ab:0,h:0,hr:0,rbi:0,coins:0})
+export const emptyRanks=(season=RANK_SEASON)=>({season,games:0,ab:0,h:0,hr:0,rbi:0,coins:0})
 // Keep a separate wallet total for standings. A reset must never erase
 // the player's money, or republish a pre-reset balance on the next purchase.
 export function changeCoins(c,amount,ranked=true){
   const before=c.coins
   c.coins=Math.max(0,Math.min(1e9,before+amount))
-  if(ranked&&c.ranked?.season===RANK_SEASON)
-    c.ranked.coins=Math.max(0,Math.min(c.coins,c.ranked.coins+(c.coins-before)))
+  for(const [board,active] of [[c.ranked,!BETA],[c.betaRanked,BETA]]){
+    if(!board)continue
+    const earned=ranked&&active?c.coins-before:0
+    board.coins=Math.max(0,Math.min(c.coins,board.coins+earned))
+  }
 }
 export const completionXP={1:55,3:150,6:300,9:480}
 export const completionCoins={1:120,3:240,6:340,9:420}

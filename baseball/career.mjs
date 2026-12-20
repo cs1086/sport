@@ -1,8 +1,8 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {newInventory,readInventory} from './capsule.mjs?v=sport19'
-import {claimsOf} from './campaigns.mjs?v=sport19'
-import {RANK_SEASON,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport19'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport19'
+import {newInventory,readInventory} from './capsule.mjs?v=sport20'
+import {claimsOf} from './campaigns.mjs?v=sport20'
+import {BETA,BETA_SEASON,GAME_LEVEL,RANK_SEASON,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport20'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport20'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -227,9 +227,9 @@ export const SAVE_KEY='sunport.career.1'
 export const CHECKPOINT='sunport.game.1'
 export function createCareer(name='小海') {
   return {version:2,name:cleanName(name)||'小海',number:6,position:'SS',stance:'classic',lineup:null,xp:0,skills:skillsOf(),
-    coins:0,inventory:newInventory(),ranked:emptyRanks(),boughtPoints:0,pitches:repertoire(),linked:claimsOf(),
+    coins:0,inventory:newInventory(),ranked:emptyRanks(),betaRanked:emptyRanks(BETA_SEASON),boughtPoints:0,pitches:repertoire(),linked:claimsOf(),
     totals:counters(null,tallyKeys),badges:{},club:1,facilities:counters(null,Object.keys(FACILITIES)),
-    funds:0,daily:null,season:newSeason(),honours:[],history:[],settled:[],difficulty:'standard'}
+    funds:0,daily:null,season:newSeason(),honours:[],history:[],settled:[],difficulty:GAME_LEVEL}
 }
 function validScore(v) {
   return Array.isArray(v)&&v.length===2&&v.every(n=>Number.isInteger(n)&&n>=0&&n<10000)
@@ -271,11 +271,12 @@ export function readCareer(raw) {
   c.totals=counters(v.totals,tallyKeys)
   // Pre-reset careers and backups retain every personal accomplishment.
   // Only results earned under this set of rules can populate the new boards.
-  if(v.version===2&&v.ranked?.season===RANK_SEASON){
-    const r=v.ranked
+  for(const field of ['ranked','betaRanked']){
+    const r=v[field]
+    if(v.version!==2||r?.season!==c[field].season)continue
     for(const key of ['games','ab','h','hr','rbi','coins']){
       if(!validAmount(r[key],key==='coins'?c.coins:c.totals[key]))invalid()
-      c.ranked[key]=r[key]
+      c[field][key]=r[key]
     }
     if(r.h>r.ab||r.hr>r.h||r.rbi<r.hr||r.ab>256*r.games||r.rbi>1024*r.games)invalid()
   }
@@ -369,10 +370,11 @@ export function completeGame(c,g,id,{key,day=datestring(),seasonKey=null,random=
   for(const a of earned)c.badges[a.id]=day
   const pay=matchPay(g,p,stats,diff)
   const {base,bonus,coins,opponents}=pay
-  const ranked=g.rankingSeason===RANK_SEASON&&g.difficulty==='standard'
+  const ranked=g.rankingSeason===(BETA?BETA_SEASON:RANK_SEASON)&&g.difficulty===GAME_LEVEL
+  const board=BETA?c.betaRanked:c.ranked
   if(ranked){
-    c.ranked.games++
-    for(const k of ['ab','h','hr','rbi'])c.ranked[k]+=stats[k]
+    board.games++
+    for(const k of ['ab','h','hr','rbi'])board[k]+=stats[k]
   }
   changeCoins(c,coins,ranked)
   const rewards=earned.reduce((sum,a)=>sum+a.xp,0)+(!challenge.first?30:0)+(completed?70:0)

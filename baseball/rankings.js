@@ -1,11 +1,11 @@
-import {CLUBS,SAVE_KEY} from './career.mjs?v=sport19'
-import {CATEGORIES,rankField,boardLink,publicScore,restoreOffset,validScore,placeScores,printValue,minAtBats,isRate} from './leaderboard.mjs?v=sport19'
-import {safe,crest} from './career-ui.js?v=sport19'
+import {CLUBS,SAVE_KEY} from './career.mjs?v=sport20'
+import {CATEGORIES,rankField,boardLink,publicScore,restoreOffset,validScore,placeScores,printValue,minAtBats,isRate} from './leaderboard.mjs?v=sport20'
+import {safe,crest} from './career-ui.js?v=sport20'
 
 const PREF='sunport.rank.standard1'
 const OFFSET=PREF+'.offset'
 const cacheLife=120000
-const cloudFile='./ranking-cloud.js?v=sport19'
+const cloudFile='./ranking-cloud.js?v=sport20'
 let tries=0
 const online=async()=>{
   // Browsers may cache a failed module load after the first offline game.
@@ -156,7 +156,7 @@ export function leaderboard({store,storage}){
       message='我在貓哥野球'+label+'拿到第 '+data.place+' 名，換你上場！'
     }
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport19')
+      const {openCard}=await import('./challenge-card.js?v=sport20')
       await openCard(data,url,message+' '+url,button)
     }catch{
       feedback='無法製作圖卡，請稍後重試。'

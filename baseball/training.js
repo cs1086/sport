@@ -1,6 +1,6 @@
-import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport19'
-import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport19'
-import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport19'
+import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport20'
+import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport20'
+import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport20'
 
 export const money=n=>n.toLocaleString('en-US')
 const guide={
@@ -58,7 +58,7 @@ export function quote(c,key){
 function offer(c,key,{pending,notice}){
   const {price,label}=quote(c,key)
   const short=price-c.coins
-  const action=key==='point'?'購買 1 點技能點':c.pitches[key]?'提升 1 級':'學習球種'
+  const action=key==='point'?'購買 1 點技能點':c.pitches[key]?'提升 1 級':'永久學習'
   const message=notice?`<div class="shop-message" role="status">${notice}</div>`:''
   if(price===Infinity)return message+`<div class="shop-max">${key==='point'?'額外技能點已滿':'已達球種最高等級'}</div>`
   if(pending?.key===key)return `<section class="confirm-buy">
@@ -89,20 +89,20 @@ export function arsenal(c,ctx){
         </button>`
       }).join('')}</div>
       <section class="pitch-focus">
-        <header><h3>${pitch.name}</h3><b>${rank?'LV. '+rank+' / '+PITCH_CAP:'尚未學習'}</b><span>${speed(0)} – ${speed(1)} km/h</span></header>
+        <header><h3>${pitch.name}</h3><b>${rank?'LV. '+rank+' / '+PITCH_CAP:'封測借用 Lv. 1'}</b><span>${speed(0)} – ${speed(1)} km/h</span></header>
         <div class="pitch-levels">${Array.from({length:PITCH_CAP},(_,i)=>`<i class="${i<rank?'on':i===rank?'next':''}"></i>`).join('')}</div>
         <p>${type==='fast'?'初始直球沒有尾勁。練球威能加快球速，升級直球或變化幅度能增加尾勁。':guide[type][1]}</p>
         ${paths(type,rank,condition)}
         ${offer(c,type,ctx)}
       </section>
     </div>
-    <p class="shop-note">按目前能力、滿體力估算。圖中以 50% 力道投向正中，顯示球路偏離自然下墜的距離。球種升級增加位移，下一場生效。</p>
+    <p class="shop-note">封測全開，未購買的球種可免費使用 1 級。購買後永久保留。圖中以 50% 力道投向正中，顯示球路偏離自然下墜的距離。球種升級增加位移，下一場生效。</p>
     <details class="pay-note"><summary>如何賺球幣？</summary>
       <p>完賽及商城連動活動都能賺球幣。1、3、6、9 局完賽分別保底 120、240、340、420。真人對戰依參與人數和對手平均等級額外加給，敗方也能領。1、3、6、9 局賽中，自己和至少一位對手分別須有 1、1、2、3 局實際操作。個人表現和勝場另計。預估場數只算九局保底。</p>
     </details>`
 }
 
-import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport19'
+import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport20'
 
 export const shopTabs=active=>`<div role="group" class="shop-tabs" aria-label="商城">
   <button data-tab="shop" aria-pressed="${active==='shop'}">球種商店</button>

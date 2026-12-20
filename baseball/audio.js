@@ -1,4 +1,4 @@
-import { createBooth } from './booth.js?v=sport19'
+import { createBooth } from './booth.js?v=sport20'
 
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
@@ -58,7 +58,7 @@ function mix() {
   if (!booth && audible()) booth = createBooth(context, output, musicBus)
   booth?.sync(audible(), previous, commentary, fans)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport19').then(({matchScore})=>{
+    loading=import('./score.js?v=sport20').then(({matchScore})=>{
       score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})
