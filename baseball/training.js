@@ -1,6 +1,6 @@
-import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport21'
-import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport21'
-import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport21'
+import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport22'
+import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport22'
+import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport22'
 
 export const money=n=>n.toLocaleString('en-US')
 const guide={
@@ -17,7 +17,7 @@ export const wallet=c=>`<span class="wallet"><i aria-hidden="true">G</i><b>${mon
 // progress. The second axis follows the signed displacement along the break
 // direction, relative to a gravity-only ball with the same endpoints.
 export function movement(type,rank,condition=pitchCondition(0,traitsFor(skillsOf()))){
-  const speed=pitchSpeed(type,.5,false,condition.adjustment)
+  const speed=pitchSpeed(type,.5,false,condition.adjustment,condition.fastBoost)
   const pitch={type,speed,aim:[0,0],duration:RELEASE_DISTANCE*3.6/(speed*.95),spin:pitchSpin(type,rank,condition)}
   const pts=Array.from({length:81},(_,n)=>{
     const t=pitch.duration*n/80
@@ -78,7 +78,7 @@ export function pointsOffer(c,ctx){
 export function arsenal(c,ctx){
   const type=ctx.pitch,rank=c.pitches[type],pitch=PITCHES[type]
   const {level,skills}=playerBuild(c),condition=pitchCondition(0,traitsFor(skills),level)
-  const speed=power=>pitchSpeed(type,power,false,condition.adjustment)
+  const speed=power=>pitchSpeed(type,power,false,condition.adjustment,condition.fastBoost)
   return `<header class="shop-head">${shopTabs('shop')}${wallet(c)}</header>
     <div class="arsenal">
       <div class="arsenal-list">${PITCH_KEYS.map((code,i)=>{
@@ -102,7 +102,7 @@ export function arsenal(c,ctx){
     </details>`
 }
 
-import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport21'
+import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport22'
 
 export const shopTabs=active=>`<div role="group" class="shop-tabs" aria-label="商城">
   <button data-tab="shop" aria-pressed="${active==='shop'}">球種商店</button>

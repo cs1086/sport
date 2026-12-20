@@ -1,10 +1,10 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport21'
-export { fieldHeight } from './physics.mjs?v=sport21'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport22'
+export { fieldHeight } from './physics.mjs?v=sport22'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport21'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport21'
-import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport21'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport22'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport22'
+import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport22'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -24,18 +24,22 @@ export const PITCHES = Object.freeze({
   split:  { name: '指叉球', low: 95, high: 115, bend: -.18, drop: 1.28, late: .58 },
 })
 const pitchTypes = Object.keys(PITCHES)
-export function pitchSpeed(type, power, quick = false, adjustment = 0) {
+export function pitchSpeed(type, power, quick = false, adjustment = 0, fastBoost = 0) {
   const { low, high } = PITCHES[type]
-  return Math.round(low + (high - low) * clamp(power,0,1) + Math.min(adjustment,40)) - (quick ? 5 : 0)
+  // The beta extends the top half of the fastball slider. Keep the usual
+  // starting speed, earned command at lower power and the fatigue penalty.
+  const extra=type==='fast'?fastBoost*clamp(2*power-1,0,1):0
+  return Math.round(low + (high - low) * clamp(power,0,1) + Math.min(adjustment+extra,40)) - (quick ? 5 : 0)
 }
 export function batRadius(power, vision=1) {
   return (1.28 - power * .6) * vision
 }
-export function pitchCondition(workload, skills, level=1) {
+export function pitchCondition(workload, skills, level=1, controlled=true) {
   const energy = Math.max(0, 1 - workload / (110 * skills.endurance))
   const tired = Math.max(0, (.55 - energy) / .55)
   const freshness=1-.14*tired
-  return {energy:Math.round(energy*100),adjustment:velocityBonus(level,skills.velocity)-6*tired,
+  const bonus=velocityBonus(level,skills.velocity)
+  return {energy:Math.round(energy*100),adjustment:bonus-6*tired,fastBoost:BETA&&controlled?40-bonus:0,
     spin:skills.spin*freshness,ride:(skills.ride??0)*freshness,freshness}
 }
 // Rank 1 straight fastballs follow the gravity-only arc. Training adds
@@ -356,7 +360,7 @@ export class Game {
     this.windup = WINDUP
     this.umpireCalls = []
     this.stealReport = this.pickup = this.impact = null
-    this.condition = pitchCondition(this.workload[this.pitcher.team],this.pitcher.ratings,this.pitcher.level)
+    this.condition = pitchCondition(this.workload[this.pitcher.team],this.pitcher.ratings,this.pitcher.level,!this.pitcher.bot||!this.catcher.bot)
     this.pitchCall = this.practice?.kind==='pitch'?this.practice.pattern[this.practice.attempts.length]:
       this.catcher.bot ? this.suggestPitch() : null
     this.checkedLead = false
@@ -784,8 +788,8 @@ export class Game {
   startPitch(type, aim, power, quick = false) {
     this.delivery = null
     this.pitchReview = null
-    const base=pitchSpeed(type,power,quick,this.condition.adjustment)
-    const ceiling=pitchSpeed(type,1,quick,this.condition.adjustment)
+    const base=pitchSpeed(type,power,quick,this.condition.adjustment,this.condition.fastBoost)
+    const ceiling=pitchSpeed(type,1,quick,this.condition.adjustment,this.condition.fastBoost)
     let speed=Math.min(ceiling,base+(this.releaseReport?.boost||0))
     if(this.releaseReport)this.releaseReport.boost=speed-base
     if(this.practice?.slow)speed=Math.round(speed*.79)

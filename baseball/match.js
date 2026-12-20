@@ -1,6 +1,6 @@
-import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport21';
-import {CLUBS} from './career.mjs?v=sport21';
-import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport21';
+import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport22';
+import {CLUBS} from './career.mjs?v=sport22';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport22';
 export let precision=false;
 try{precision=localStorage.getItem('baseball.release')==='meter'}catch{}
 export function setPrecision(value){
@@ -10,8 +10,8 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&g?.solo&&(g.practice?.kind==='pitch'||precision);
 }
-import {BRUSH_LIMIT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport21';
-import {updateAudio,resetAudio} from './audio.js?v=sport21';
+import {BRUSH_LIMIT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport22';
+import {updateAudio,resetAudio} from './audio.js?v=sport22';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -118,7 +118,7 @@ function showPower(){
   const percent=power[mode]??defaultPower;
   $('#power input').value=percent;
   const throwing=mode==='pitch'||mode==='call';
-  const velocity=pitchSpeed(pitchType,percent/100,quick&&mode==='pitch',g?.condition?.adjustment??0);
+  const velocity=pitchSpeed(pitchType,percent/100,quick&&mode==='pitch',g?.condition?.adjustment??0,g?.condition?.fastBoost);
   changed($('#power span'),throwing?'球速':'力道');
   changed($('#power b'),throwing?velocity:percent+'%');
   visible('#power small',throwing);

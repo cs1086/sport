@@ -2,15 +2,15 @@ import {
   completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
   signClub, skillEffect, velocityBonus, SKILLS, standings, train, upgradeCost, battingAverage, onBasePercentage
-} from './career.mjs?v=sport21'
-import {fulfill,orderFor} from './capsule.mjs?v=sport21'
-import {capsuleShop} from './capsule-shop.js?v=sport21'
-import {playSound} from './audio.js?v=sport21'
-import {buyPitch,buyPoint} from './economy.mjs?v=sport21'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport21'
-import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport21'
-import {dailyTrack} from './drills.mjs?v=sport21'
-import {highlightLimit} from './highlights.js?v=sport21'
+} from './career.mjs?v=sport22'
+import {fulfill,orderFor} from './capsule.mjs?v=sport22'
+import {capsuleShop} from './capsule-shop.js?v=sport22'
+import {playSound} from './audio.js?v=sport22'
+import {BETA,buyPitch,buyPoint} from './economy.mjs?v=sport22'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport22'
+import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport22'
+import {dailyTrack} from './drills.mjs?v=sport22'
+import {highlightLimit} from './highlights.js?v=sport22'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -97,7 +97,7 @@ function overview(c,ctx) {
 function training(c,ctx) {
   const p=progress(c)
   return `<div class="rank-strip">${xpMeter(p)}<strong>可用技能點　<b>${p.points}</b></strong></div>
-    <p>每級獲得 1 點，可按 − 取回。下一場生效。滿體力直球上限 <strong data-fastball-max>${130+velocityBonus(p.lv,c.skills.velocity)} km/h</strong>，練到 99 級、球威 20 點可達 170 km/h。</p>
+    <p>每級獲得 1 點，可按 − 取回。下一場生效。滿體力直球上限 <strong data-fastball-max>${BETA?170:130+velocityBonus(p.lv,c.skills.velocity)} km/h</strong>。${BETA?'封測全員可全力投出 170 km/h，球威仍會提升一般出力時的球速。':'練到 99 級、球威 20 點可達 170 km/h。'}</p>
     ${pointsOffer(c,ctx)}
     <div class="builds"><small>分配剩餘點數</small>${Object.entries(BUILDS).map(([id,[name]])=>`<button data-build="${id}"${disabled(!p.points)}>${name}</button>`).join('')}
       <button data-refund="yes"${disabled(p.points===p.total)}>全部取回</button>
@@ -397,7 +397,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport21')
+      const {openCard}=await import('./challenge-card.js?v=sport22')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{

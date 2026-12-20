@@ -1,18 +1,18 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport21';
-import * as field from './ballpark.js?v=sport21';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport21';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport21';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport21';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport21';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport21';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport21';
-import {leaderboard} from './rankings.js?v=sport21';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport21';
-import { receiveFrames, streamVersion } from './stream.js?v=sport21';
-import { installReplay } from './replay.js?v=sport21';
-import { createHighlights } from './highlights.js?v=sport21';
-import { gameSlots } from './season-game.mjs?v=sport21';
-import { localGameSocket } from './local-game.js?v=sport21';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport22';
+import * as field from './ballpark.js?v=sport22';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport22';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport22';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport22';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport22';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport22';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport22';
+import {leaderboard} from './rankings.js?v=sport22';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport22';
+import { receiveFrames, streamVersion } from './stream.js?v=sport22';
+import { installReplay } from './replay.js?v=sport22';
+import { createHighlights } from './highlights.js?v=sport22';
+import { gameSlots } from './season-game.mjs?v=sport22';
+import { localGameSocket } from './local-game.js?v=sport22';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -204,7 +204,7 @@ $('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中
 
 $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>第一次玩</h3><p>封測採最簡單的入門規則，打擊自動瞄準，自己選時機揮棒。選擇球隊和守位，按「封測開打」。想先打擊就選烈日橘隊。也能到練習場選「開始打擊」練慢速正中直球。今天想和朋友比遠，試試今日十球。打完能複製挑戰連結。控球挑戰要先投球，等白圈縮進綠圈再按出手。</p>
-<h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，八項能力均為 0。直球最高 130 km/h，沒有尾勁。等級和球威各可增加 20 km/h，達到 99 級、個人球威 20 點才有機會投出 170 km/h。升級直球或變化幅度會增加尾勁。每升一級得 1 點，最高 99 級。球威、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
+<h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，八項能力均為 0。封測全員滿體力直球最快 170 km/h。球速拉到最右即可全力投球，快投降低 5 km/h。新秀直球起初沒有尾勁。升級直球或變化幅度會增加尾勁。每升一級得 1 點，最高 99 級。球威、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
 <h3>球場轉蛋與經驗水</h3><p>從「球員生涯 → 商城 → 球場轉蛋」查看完整機率。每抽花費 1,000 球幣，獎品自動入帳。500 球幣可直接買一瓶小經驗水，每瓶增加目前等級升級門檻的 1%。</p>
 <h3>全服排行榜</h3><p>在賽後或「球員生涯 → 排行」查看打擊率、全壘打、打點、安打、球幣和完賽場次。封測成績與標準榜分開。完賽或取得球幣後，暱稱、球團、等級、本期打擊成績、完賽場次及本期球幣餘額會自動上榜。改版前已開始的比賽只記入個人生涯。請用遊戲暱稱。斷線時先留在本機，恢復連線後自動補傳。按「圖卡」可邀朋友比同一項。</p>
 <h3>球種商城與連動</h3><p>封測期間六種球路都能用，尚未購買的暫借 1 級。到「球員生涯 → 商城」學習曲球、滑球各需 ${BREAKING_PRICE} 球幣，其他新球種各 ${PITCH_PRICE} 球幣。每種最高練至 10 級，每級增加初始位移的 5%。升級頁也可花 ${POINT_PRICE} 球幣購買 1 點技能點。每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
@@ -436,7 +436,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport21');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport22');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
