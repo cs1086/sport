@@ -2,12 +2,15 @@ import {
   completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
   signClub, skillEffect, velocityBonus, SKILLS, standings, train, upgradeCost, battingAverage
-} from './career.mjs?v=sport15'
-import {buyPitch,buyPoint} from './economy.mjs?v=sport15'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport15'
-import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport15'
-import {dailyTrack} from './drills.mjs?v=sport15'
-import {highlightLimit} from './highlights.js?v=sport15'
+} from './career.mjs?v=sport16'
+import {fulfill,orderFor} from './capsule.mjs?v=sport16'
+import {capsuleShop} from './capsule-shop.js?v=sport16'
+import {playSound} from './audio.js?v=sport16'
+import {buyPitch,buyPoint} from './economy.mjs?v=sport16'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport16'
+import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport16'
+import {dailyTrack} from './drills.mjs?v=sport16'
+import {highlightLimit} from './highlights.js?v=sport16'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -227,8 +230,8 @@ export function download(blob,name){
 }
 export function careerPanel({store,ranks,slots,storage,library,showClip,inform,roles,getLength,setLength,enter,profileChanged,portrait}){
   const panel=$('#clubHouse'),body=$('#clubBody')
-  const tabs={home:overview,training,shop:arsenal,events,league,ranks:ranks.panel,roster,badges:medals,records,profile}
-  let active='home',pitch='fast',pending=null,notice=''
+  const tabs={home:overview,training,shop:arsenal,capsule:capsuleShop,events,league,ranks:ranks.panel,roster,badges:medals,records,profile}
+  let active='home',pitch='fast',pending=null,notice='',reward=null,processing=false
   const drawDock=()=>{
     const c=store.current,p=progress(c)
     const quick=slots.read(false),league=slots.read(true)
@@ -278,9 +281,9 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
       }
     }catch{status.textContent='無法開啟本機珍藏，仍可從比賽重播另存影片。'}
   }
-  const context=()=>({roles,pitch,pending,notice,innings:getLength(),quickSlot:slots.read(false),leagueSlot:slots.read(true)})
+  const context=()=>({roles,pitch,pending,notice,reward,innings:getLength(),quickSlot:slots.read(false),leagueSlot:slots.read(true)})
   function redraw(page=active,keep=false){
-    if(page!==active){pending=null;notice=''}
+    if(page!==active){pending=null;notice='';reward=null}
     active=page
     const y=body.scrollTop
     const focus=panel.contains(document.activeElement)?document.activeElement:null
@@ -288,9 +291,9 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     const c=store.current
     panel.style.setProperty('--club',CLUBS[c.club].color)
     $('#careerTabs').innerHTML=Object.entries(titles).map(([k,title])=>
-      `<button data-tab="${k}"${selection(k,page==='profile'?'home':page==='roster'?'league':page==='events'?'shop':page)}>${title}${k==='training'&&progress(c).points?'<i></i>':''}</button>`).join('')
+      `<button data-tab="${k}"${selection(k,page==='profile'?'home':page==='roster'?'league':['capsule','events'].includes(page)?'shop':page)}>${title}${k==='training'&&progress(c).points?'<i></i>':''}</button>`).join('')
     body.innerHTML=tabs[page](c,context())
-    if(pending)requestAnimationFrame(()=>$('#confirmPurchase')?.scrollIntoView({block:'nearest'}))
+    if(pending)requestAnimationFrame(()=>$('#confirmPurchase,#confirmCapsule')?.scrollIntoView({block:'nearest'}))
     if(page==='home')portrait($('#clubPortrait'),c.club,c.position,c.number,c.name)
     $('#careerNotice').textContent=store.temporary?'目前僅在本頁保存，離開前請匯出備份。':''
     body.scrollTop=keep?y:0
@@ -365,11 +368,36 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     }
     drawDock()
   }
+  async function confirmCapsule(order){
+    if(!order||processing)return
+    processing=true;pending=null;reward=null
+    const confirm=$('#confirmCapsule')
+    if(confirm)confirm.disabled=true
+    const spend=()=>store.update(c=>fulfill(c,order))
+    try{
+      const item=await (navigator.locks?.request?navigator.locks.request('sunport.capsule',spend):spend())
+      if(!item)notice='餘額或道具已變更，未扣款。請再確認。'
+      else if(item.action==='draw'){
+        reward=item
+        playSound('capsule',0,item.key==='pitch'||item.key==='point'?1:.5)
+      }else if(item.action==='buy')notice='小經驗水已放入背包。'
+      else if(item.action==='exchange')notice='小經驗水已換成 500 球幣。'
+      else{
+        notice='使用 '+item.used+' 瓶，獲得 '+item.xp+' XP。'+(item.levels?'升至 Lv. '+item.level+'，獲得 '+item.levels+' 技能點！':'')
+        playSound(item.levels?'score':'tap')
+      }
+    }catch{notice='無法完成操作，請確認餘額和最近獲獎紀錄。'}
+    finally{
+      processing=false
+      if(active==='capsule'&&panel.open)redraw('capsule',true)
+      else drawDock()
+    }
+  }
   async function inviteEvents(button){
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport15')
+      const {openCard}=await import('./challenge-card.js?v=sport16')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{
@@ -383,7 +411,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
   function reconcile(change,manual=false){
     const amount=syncEvents(change)
     if(!amount&&!manual)return
-    if(panel.open&&['home','shop','training','events','ranks'].includes(active)){
+    if(panel.open&&['home','shop','capsule','training','events','ranks'].includes(active)){
       pending=null
       notice=amount?'連動獎勵 +'+money(amount)+' 球幣，已自動入帳。':'已核對存檔，目前沒有新的獎勵。'
       redraw(active,true)
@@ -399,7 +427,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
   function open(page='home',fromResult=false){
     panel.classList.toggle('view-from-result',fromResult)
     $('#closeCareer').setAttribute('aria-label',fromResult?'回到賽後結果':'關閉生涯')
-    pending=null;notice=''
+    pending=null;notice='';reward=null
     store.refresh();syncEvents();redraw(page)
     if(!panel.open){
       panel.showModal()
@@ -433,7 +461,19 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     if(b.id==='eventInvite')return inviteEvents(b)
     if(b.id==='syncEvents')return reconcile(null,true)
     if(b.id==='checkIsland')return $('#islandFile').click()
-    if(d.tab){pending=null;notice='';return redraw(d.tab)}
+    if(d.tab){pending=null;notice='';reward=null;return redraw(d.tab)}
+    if(active==='capsule'){
+      if(processing)return
+      if(b.id==='cancelCapsule'){pending=null;return redraw('capsule',true)}
+      if(b.id==='confirmCapsule'&&pending?.key==='capsule')return void confirmCapsule(pending)
+      if(d.capsule){
+        const order=orderFor(store.current,d.capsule)
+        reward=null;notice=''
+        if(!order.price)return void confirmCapsule(order)
+        pending={key:'capsule',...order}
+        return redraw('capsule',true)
+      }
+    }
     if(d.shop){pitch=d.shop;pending=null;notice='';return redraw('shop',true)}
     if(d.buy){
       store.refresh()
@@ -477,7 +517,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
       panel.close()
     }
   },externalUpdate(){
-    if(!panel.open||!['shop','training','events','ranks','home'].includes(active))return
+    if(!panel.open||!['shop','capsule','training','events','ranks','home'].includes(active))return
     if(pending)notice='另一個分頁已更新進度，請重新確認購買。'
     pending=null
     redraw(active,true)

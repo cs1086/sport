@@ -1,4 +1,4 @@
-import { createBooth } from './booth.js?v=sport15'
+import { createBooth } from './booth.js?v=sport16'
 
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
@@ -58,7 +58,7 @@ function mix() {
   if (!booth && audible()) booth = createBooth(context, output, musicBus)
   booth?.sync(audible(), previous, commentary, fans)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport15').then(({matchScore})=>{
+    loading=import('./score.js?v=sport16').then(({matchScore})=>{
       score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})
@@ -134,6 +134,15 @@ export function playSound(kind, delay=0, quality=.65) {
       air(t,940,173,.145,.27)
       tone(t+.38,197,88,.095,.135)
       air(t+.38,2500,340,.18,.22)
+      break
+    case 'capsule':
+      for(let i=0;i<6;i++){
+        tone(t+i*.047,680-i*48,310-i*16,.046,.07)
+        air(t+i*.047,3200,980,.04,.055)
+      }
+      tone(t+.34,222,92,.16,.13)
+      for(const [i,key] of (quality===1?[72,76,79,84,88]:[72,76,79]).entries())
+        tone(t+.48+.075*i,hz(key),hz(key),.24,.055)
       break
     case 'tap':
       tone(t,670,870,.075,.045)

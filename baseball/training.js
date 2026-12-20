@@ -1,6 +1,6 @@
-import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport15'
-import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport15'
-import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport15'
+import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport16'
+import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport16'
+import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport16'
 
 export const money=n=>n.toLocaleString('en-US')
 const guide={
@@ -60,7 +60,7 @@ function offer(c,key,{pending,notice}){
   const short=price-c.coins
   const action=key==='point'?'購買 1 點技能點':c.pitches[key]?'提升 1 級':'學習球種'
   const message=notice?`<div class="shop-message" role="status">${notice}</div>`:''
-  if(price===Infinity)return message+`<div class="shop-max">${key==='point'?'額外技能點已買滿':'已達球種最高等級'}</div>`
+  if(price===Infinity)return message+`<div class="shop-max">${key==='point'?'額外技能點已滿':'已達球種最高等級'}</div>`
   if(pending?.key===key)return `<section class="confirm-buy">
     <b>${label}</b>
     <p>花費 ${money(price)} 球幣，剩餘 ${money(Math.max(0,c.coins-price))}。購買後無法退幣。</p>
@@ -72,7 +72,7 @@ function offer(c,key,{pending,notice}){
     <div class="shop-progress"><i style="width:${100*c.coins/price}%"></i></div>`:''}`
 }
 export function pointsOffer(c,ctx){
-  return `<section class="point-shop"><div>${wallet(c)}<p>每次可買 1 點。最高 99 級，額外技能點已購 ${c.boughtPoints} / ${MAX_BOUGHT}。</p></div>
+  return `<section class="point-shop"><div>${wallet(c)}<p>每次可買 1 點。最高 99 級，額外技能點已取得 ${c.boughtPoints} / ${MAX_BOUGHT}。</p></div>
     <div>${offer(c,'point',ctx)}</div></section>`
 }
 export function arsenal(c,ctx){
@@ -102,10 +102,11 @@ export function arsenal(c,ctx){
     </details>`
 }
 
-import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport15'
+import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport16'
 
-const shopTabs=active=>`<div role="group" class="shop-tabs" aria-label="商城">
+export const shopTabs=active=>`<div role="group" class="shop-tabs" aria-label="商城">
   <button data-tab="shop" aria-pressed="${active==='shop'}">球種商店</button>
+  <button data-tab="capsule" aria-pressed="${active==='capsule'}">球場轉蛋</button>
   <button data-tab="events" aria-pressed="${active==='events'}">連動活動 <b>送球幣</b></button>
 </div>`
 export function events(c,ctx){

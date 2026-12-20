@@ -24,7 +24,7 @@ export function progress(c){
   while(lv<LEVEL_CAP&&left>=xpNeeded(lv)){left-=xpNeeded(lv);lv++}
   const spent=Object.values(c.skills).reduce((n,v)=>n+v,0)
   const total=lv-1+(c.boughtPoints||0)
-  return {lv,left:lv===LEVEL_CAP?0:left,need:xpNeeded(lv),points:total-spent,total}
+  return {lv,left:lv===LEVEL_CAP?0:left+(c.inventory?.hundredths||0)/100,need:xpNeeded(lv),points:total-spent,total}
 }
 export function repertoire(raw){
   return Object.fromEntries(PITCH_KEYS.map(k=>[k,validAmount(raw?.[k],PITCH_CAP)&&raw[k]?raw[k]:k==='fast'?1:0]))

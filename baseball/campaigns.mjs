@@ -1,4 +1,4 @@
-import {changeCoins} from './economy.mjs?v=sport15'
+import {changeCoins} from './economy.mjs?v=sport16'
 
 // Same-origin visitor saves on the three GitHub Pages sites. Only public
 // milestone identifiers are kept. Never scan accounts, drafts or test slots.

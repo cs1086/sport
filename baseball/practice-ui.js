@@ -1,7 +1,7 @@
-import { DRILLS, drillBest, dailyTrack } from './drills.mjs?v=sport15'
-import { datestring } from './career.mjs?v=sport15'
-import { PITCHES } from './game.mjs?v=sport15'
-import { symbol, safe } from './career-ui.js?v=sport15'
+import { DRILLS, drillBest, dailyTrack } from './drills.mjs?v=sport16'
+import { datestring } from './career.mjs?v=sport16'
+import { PITCHES } from './game.mjs?v=sport16'
+import { symbol, safe } from './career-ui.js?v=sport16'
 const $=s=>document.querySelector(s)
 const name=type=>PITCHES[type]?.name||'直球'
 const delta=v=>v==null?'—':(v>0?'+':'')+v+' ms'
@@ -96,7 +96,7 @@ export function bindChallenge(d){
     card.disabled=true
     where.textContent='正在製作圖卡…'
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport15')
+      const {openCard}=await import('./challenge-card.js?v=sport16')
       await openCard(d,url,message,card)
       where.textContent=''
     }catch{

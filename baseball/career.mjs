@@ -1,7 +1,8 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {claimsOf} from './campaigns.mjs?v=sport15'
-import {RANK_SEASON,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport15'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport15'
+import {newInventory,readInventory} from './capsule.mjs?v=sport16'
+import {claimsOf} from './campaigns.mjs?v=sport16'
+import {RANK_SEASON,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport16'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport16'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -226,7 +227,7 @@ export const SAVE_KEY='sunport.career.1'
 export const CHECKPOINT='sunport.game.1'
 export function createCareer(name='小海') {
   return {version:2,name:cleanName(name)||'小海',number:6,position:'SS',stance:'classic',lineup:null,xp:0,skills:skillsOf(),
-    coins:0,ranked:emptyRanks(),boughtPoints:0,pitches:repertoire(),linked:claimsOf(),
+    coins:0,inventory:newInventory(),ranked:emptyRanks(),boughtPoints:0,pitches:repertoire(),linked:claimsOf(),
     totals:counters(null,tallyKeys),badges:{},club:1,facilities:counters(null,Object.keys(FACILITIES)),
     funds:0,daily:null,season:newSeason(),honours:[],history:[],settled:[],difficulty:'standard'}
 }
@@ -262,6 +263,7 @@ export function readCareer(raw) {
   }else{
     if(!validAmount(v.coins)||!validAmount(v.boughtPoints,MAX_BOUGHT)||!validRepertoire(v.pitches)||
       Object.keys(SKILLS).some(k=>!validAmount(v.skills[k],SKILL_CAP)))invalid()
+    c.inventory=readInventory(v.inventory)
     c.linked=claimsOf(v.linked)
     c.coins=v.coins;c.boughtPoints=v.boughtPoints;c.pitches=repertoire(v.pitches)
     c.skills=skillsOf(v.skills)
