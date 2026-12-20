@@ -1,5 +1,5 @@
-import {canRecord,movie,still} from './movie.js?v=sport22'
-import {clipId,clipDuration as duration} from './highlights.js?v=sport22'
+import {canRecord,movie,still} from './movie.js?v=sport23'
+import {clipId,clipDuration as duration} from './highlights.js?v=sport23'
 
 // Preserve a short lead-in plus the actual play. The game owns all rulings.
 // Neither playback nor scrubbing can submit input, fire audio or award XP.
@@ -17,7 +17,10 @@ export function replayArchive(){
     if(s.phase==='over'){live=null;lead=[];return}
     // Each simulation frame is detached. No need for the eighteen stat
     // lines, chat, private battery call or scorebook in every sample.
-    const {stats,log,traits,pitchCall,recent,...g}=s
+    // No ball was thrown. Drop the lead-in so the next replay cannot
+    // splice the previous hitter into the next plate appearance.
+    if(s.walkFrom){live=null;lead=[];return}
+    const {stats,log,traits,pitchCall,walkToken,recent,...g}=s
     if(g.phase==='ready'&&!g.winding){
       live=null
       lead.push(g)

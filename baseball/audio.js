@@ -1,4 +1,4 @@
-import { createBooth } from './booth.js?v=sport22'
+import { createBooth } from './booth.js?v=sport23'
 
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
@@ -59,7 +59,7 @@ function mix() {
   if (!booth && audible()) booth = createBooth(context, output, musicBus)
   booth?.sync(audible(), previous, commentary, fans, plateVoice)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport22').then(({matchScore})=>{
+    loading=import('./score.js?v=sport23').then(({matchScore})=>{
       score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})
@@ -195,7 +195,12 @@ export function playSound(kind, delay=0, quality=.65) {
       break
     case 'mitt':
     case 'catch': {
-      const power = kind==='mitt'?1:.68
+      const mitt = kind === 'mitt'
+      const power = mitt ? 1 : .73
+      if (booth?.glove(t, mitt, quality === 1)) {
+        tone(t + .01, (mitt ? 186 : 159)*pitch, 60, .11, .19*power)
+        break
+      }
       tone(t,224*pitch,79,.19,.4*power)
       tone(t+.001,506*pitch,244,.089,.16*power)
       air(t,2630,740,.102,.45*power)
@@ -203,9 +208,17 @@ export function playSound(kind, delay=0, quality=.65) {
       break
     }
     case 'out':
+      // For a tag or an unassisted putout the ball is already in the glove.
+      // Give the contact some weight without repeating the catch.
+      if (quality) {
+        tone(t,138*pitch,54,.12,.19)
+        air(t,1480,365,.135,.18)
+        air(t+.022,680,245,.14,.12)
+      }
+      break
     case 'score':
     case 'end': {
-      const notes = kind==='out'?[60,55]:kind==='score'?[65,69,72]:[65,69,72,74,77]
+      const notes = kind==='score'?[65,69,72]:[65,69,72,74,77]
       notes.forEach((note,i)=>{
         const at = t+i*.105
         tone(at,hz(note),hz(note),.43,.094,output,'triangle',.008)
@@ -230,7 +243,7 @@ export function playTransition(before, state, play) {
   if (state.impact && state.impact.at !== before.impact?.at) play(state.impact.surface,0,state.impact.strength)
   if (state.phase==='pitch' && !before.swung && state.swung && !state.bunted) play('swing')
   if (state.score.some((runs,i)=>runs>before.score[i])) play('score',.14)
-  else if (state.outs>before.outs) play('out',.14)
+  else if (state.outs>before.outs) play('out',0,before.phase==='held')
   for(const runner of state.runners||[]){
     if(!runner.diving&&!runner.sliding)continue
     const last=before.runners?.find(r=>r.id===runner.id)
@@ -263,7 +276,7 @@ export function playTransition(before, state, play) {
   const pulledBack=before.phase==='throw' && before.elapsed < before.ballPath?.windup
   if ((state.phase==='held' && !pulledBack) || (state.phase==='result' &&
       (before.phase==='throw' || before.phase==='play' && state.outs>before.outs))) {
-    play('catch')
+    play('catch',0,before.phase==='play' && state.outs>before.outs ? 1 : 0)
   }
 }
 
@@ -285,7 +298,7 @@ export function captureGameAudio() {
         // of a short ruling still gets the glove, bat and umpire effects.
         if(before.phase!==g.phase&&(g.phase==='play'&&g.ballPath?.range>85||
           g.phase==='result'&&g.ballPath?.homeRun))booth?.update(before,g)
-        else if (before.phase !== g.phase) booth?.update(before,g,true)
+        else if (before.phase !== g.phase || g.outs > before.outs) booth?.update(before,g,true)
       },
       close(){
         limiter.disconnect(clip)

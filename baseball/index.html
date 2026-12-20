@@ -16,8 +16,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./main.css?v=sport22">
-<link rel="stylesheet" href="./league.css?v=sport22">
+<link rel="stylesheet" href="./main.css?v=sport23">
+<link rel="stylesheet" href="./league.css?v=sport23">
 <script type="importmap">{"imports":{"three":"./three/three.module.min.js","three/addons/":"./addons/"}}</script>
 <meta property="og:site_name" content="貓哥體育">
 <link rel="stylesheet" href="../home-link.css">
@@ -99,12 +99,15 @@
   <button id="sign" class="strategy" aria-keyshortcuts="Q" hidden><b>C</b><span><small>捕手配球</small><strong></strong></span><em></em></button>
   <button id="steal" class="strategy" aria-keyshortcuts="W S" hidden><b></b><span></span><em></em></button>
   <div id="throwKeys" hidden>持球後　<kbd>D</kbd> 一壘　<kbd>W</kbd> 二壘　<kbd>A</kbd> 三壘　<kbd>S</kbd> 本壘</div>
-  <div id="pickoffs" role="group" aria-label="牽制目標" hidden>
+  <div id="pitchTactics" role="group" aria-label="投捕戰術" hidden>
+    <button id="intentionalWalk" title="申告敬遠，直接保送打者" aria-haspopup="dialog" aria-keyshortcuts="I" hidden><kbd>I</kbd>敬遠</button>
+    <div id="pickoffs" role="group" aria-label="牽制目標" hidden>
     <button id="quick" aria-pressed="false" aria-keyshortcuts="F" title="縮短抬腿，球速降低 5 km/h"><kbd>F</kbd> 快投</button>
     <span>牽制</span>
     <button data-pickoff="1" aria-keyshortcuts="D"><kbd>D</kbd> 一壘</button>
     <button data-pickoff="2" aria-keyshortcuts="W"><kbd>W</kbd> 二壘</button>
     <button data-pickoff="3" aria-keyshortcuts="A"><kbd>A</kbd> 三壘</button>
+    </div>
   </div>
   <div id="feedback" role="status"></div>
   <div id="hint"></div>
@@ -190,5 +193,5 @@
   </div>
 </dialog>
 <div id="load" role="status"><img src="./icon.svg" alt=""><strong>貓哥野球<small>MAO GE BASEBALL</small></strong><div></div><b>球場準備中</b><button id="retry" class="primary" hidden>重新載入</button></div>
-<script type="module" src="./main.js?v=sport22"></script>
+<script type="module" src="./main.js?v=sport23"></script>
 </body></html>

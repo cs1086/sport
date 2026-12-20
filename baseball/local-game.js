@@ -1,6 +1,6 @@
-import { Game, START, POS } from './game.mjs?v=sport22';
-import { lengthOf } from './career.mjs?v=sport22';
-import { saveGame, loadGame } from './season-game.mjs?v=sport22';
+import { Game, START, POS } from './game.mjs?v=sport23';
+import { lengthOf } from './career.mjs?v=sport23';
+import { saveGame, loadGame } from './season-game.mjs?v=sport23';
 
 // The static build runs the same simulation and delivers the same JSON events
 // as the server. Nothing in a solo match depends on a network connection.
@@ -64,7 +64,10 @@ export function localGameSocket(slots) {
         case 'input':
           if (game && !suspended && (!document.hidden || msg.act==='bunt' && msg.held===false)) {
             const subframe=previous===null?0:remaining+(performance.now()-previous)/1000;
+            const phase=game.phase;
             game.input(id,msg,subframe);
+            // An intentional walk settles in input, outside the normal tick.
+            if(phase!=='result'&&game.phase==='result')checkpoint();
           }
           break;
         case 'team':

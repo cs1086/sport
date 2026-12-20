@@ -1,18 +1,18 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport22';
-import * as field from './ballpark.js?v=sport22';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport22';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport22';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport22';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport22';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport22';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport22';
-import {leaderboard} from './rankings.js?v=sport22';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport22';
-import { receiveFrames, streamVersion } from './stream.js?v=sport22';
-import { installReplay } from './replay.js?v=sport22';
-import { createHighlights } from './highlights.js?v=sport22';
-import { gameSlots } from './season-game.mjs?v=sport22';
-import { localGameSocket } from './local-game.js?v=sport22';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport23';
+import * as field from './ballpark.js?v=sport23';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport23';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport23';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport23';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport23';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport23';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport23';
+import {leaderboard} from './rankings.js?v=sport23';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport23';
+import { receiveFrames, streamVersion } from './stream.js?v=sport23';
+import { installReplay } from './replay.js?v=sport23';
+import { createHighlights } from './highlights.js?v=sport23';
+import { gameSlots } from './season-game.mjs?v=sport23';
+import { localGameSocket } from './local-game.js?v=sport23';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -101,6 +101,59 @@ const show=(k,title,body)=>{
 $('.close').onclick=()=>modal.close();
 modal.addEventListener('close',()=>{if(!modal.open&&!films.active)pauseSolo(false)});
 modal.addEventListener('click',e=>{if(e.target===modal)modal.close()});
+// Both ends validate the current ready window. Solo time stops in the
+// sheet. In a room the pitcher can still begin the delivery at the deadline.
+function askForWalk(){
+  if(modal.open||films.active||!$('#say').hidden||!snapshot?.walkToken)return;
+  const g=snapshot,token=g.walkToken,batter=g.players.find(p=>p.id===g.batter);
+  const next=g.bases.map(Boolean);
+  const empty=next.indexOf(false),loaded=empty<0;
+  if(!loaded)next[empty]=true;
+  const endsGame=loaded&&g.batting===1&&g.inning>=g.innings&&g.score[1]===g.score[0];
+  const result=endsGame?'對手將擠回再見分，這場比賽會結束。':
+    loaded?'滿壘敬遠，對手將得 1 分。':
+    empty===2?'一、二壘跑者各進一壘，形成滿壘。':
+    empty===1?'一壘跑者推進二壘。':'打者直接上到一壘。';
+  const diamond=(bases,title)=>{
+    const occupied=bases.map((v,i)=>v?['一壘','二壘','三壘'][i]:'').filter(Boolean);
+    return '<div class="walk-bases" aria-label="'+title+'，'+(occupied.length?occupied.join('、')+'有人':'壘上無人')+'">'+
+      '<span aria-hidden="true">'+bases.map(v=>'<i class="'+(v?'on':'')+'"></i>').join('')+'<i></i></span><small>'+title+'</small></div>';
+  };
+  show('INTENTIONAL WALK','申告敬遠',
+    '<div id="walkDecision"'+(loaded?' class="costs-run"':'')+'>'+
+      '<div class="walk-batter"><div><small>打者</small><strong>'+safe(batter.name)+'</strong></div>'+
+      '<span>'+g.balls+' 壞　'+g.strikes+' 好　'+g.outs+' 出局</span></div>'+
+      '<div class="walk-map">'+diamond(g.bases,'目前')+symbol('next')+diamond(next,'敬遠後')+'</div>'+
+      '<p id="walkOutcome">'+result+'</p>'+
+      '<p id="walkClock"></p>'+
+      '<div class="walk-buttons"><button id="cancelWalk">取消</button>'+
+      '<button id="confirmWalk" class="primary" aria-describedby="walkOutcome">確認敬遠</button></div></div>');
+  $('#walkDecision').dataset.turn=token;
+  walkClock(g);
+  $('#cancelWalk').onclick=()=>modal.close();
+  $('#confirmWalk').onclick=()=>{
+    if(!modal.open||snapshot?.walkToken!==token)return;
+    $('#confirmWalk').disabled=true;
+    modal.close();
+    pauseSolo(false);
+    send({type:'input',act:'intentionalWalk',walkToken:token});
+  };
+  $('#confirmWalk').focus({preventScroll:true});
+}
+function walkClock(g){
+  if(!modal.open)return;
+  const panel=$('#walkDecision');
+  if(!panel)return;
+  if(g.walkToken!==panel.dataset.turn){
+    modal.close();
+    if(g.winding||g.phase==='pitch')say('已開始投球，敬遠已取消');
+    return;
+  }
+  const left=Math.ceil(g.duration-g.elapsed-g.windup);
+  const label='不用投球，記一次保送。'+(room?.solo?'':'連線中，還有 '+left+' 秒。');
+  if($('#walkClock').textContent!==label)$('#walkClock').textContent=label;
+}
+$('#intentionalWalk').onclick=askForWalk;
 const periods={day:'日場',sunset:'夕照',night:'夜場'};
 const settings={high:'高畫質',lite:'流暢'};
 const timeLabel={day:'日場　・　晴朗',sunset:'夕照　・　日落',night:'夜場　・　燈光'};
@@ -148,7 +201,7 @@ $('#visuals').onclick=()=>{
     '<p>高畫質提供即時陰影。流暢模式降低解析度並保留球路和落點提示。</p>'+
     '<h3>單人投球方式</h3>'+choices('delivery',{direct:'直接投球',meter:'精準投球'})+
     '<p>精準投球需按兩次。白圈縮進綠圈時按出手，完美出手最多加快 3 km/h，受當前球速上限限制。偏早或偏晚都可能失投。連線賽統一為直接投球。</p>'+
-    '<h3>球場聲音</h3>'+choices('stadium',{voice:'中文播報',umpire:'英文主審',crowd:'球迷應援'})+
+    '<h3>球場聲音</h3>'+choices('stadium',{voice:'中文播報',umpire:'英文裁判',crowd:'球迷應援'})+
     '<p>點按可分別開關。'+(sound?'':'目前已靜音，按喇叭開啟聲音。')+'設定會儲存在此瀏覽器。'+(snapshot?statusNote():'')+'</p>');
   refreshControls();
   for(const el of all('[data-time],[data-quality]'))el.onclick=()=>changeView(el.dataset.time||field.timeOfDay,el.dataset.quality||field.quality);
@@ -168,7 +221,7 @@ refreshControls();
 
 const statNumber=n=>Number.isFinite(n)?n:0;
 const metrics=items=>'<div class="metrics">'+items.map(([n,label])=>'<div><b>'+statNumber(n)+'</b>'+label+'</div>').join('')+'</div>';
-const matchStats=st=>metrics([[st.ab,'打數'],[st.h,'安打'],[st.rbi,'打點'],[st.r,'得分'],[st.bb,'四壞球'],[st.hbp,'觸身球'],[st.sb,'盜壘成功'],[st.cs,'盜壘失敗'],[st.k,'被三振'],[st.pitches,'投球數'],[st.so,'奪三振'],[st.outs,'投球出局數'],[st.putouts,'刺殺'],[st.assists,'助殺']]);
+const matchStats=st=>metrics([[st.ab,'打數'],[st.h,'安打'],[st.rbi,'打點'],[st.r,'得分'],[st.bb,'四壞球'],[st.ibb,'其中敬遠'],[st.hbp,'觸身球'],[st.sb,'盜壘成功'],[st.cs,'盜壘失敗'],[st.k,'被三振'],[st.pitches,'投球數'],[st.so,'奪三振'],[st.outs,'投球出局數'],[st.bbAllowed,'投出保送'],[st.ibbAllowed,'投出敬遠'],[st.putouts,'刺殺'],[st.assists,'助殺']]);
 $('#identity').onclick=()=>{
   if(!snapshot)return;
   const st=snapshot.stats[id];
@@ -217,12 +270,13 @@ $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>跑壘　W 進壘，S 退壘</h3><p>擊球後自動起跑。按 W 多跑一個壘包，按住連續推進，按 S 退回前一壘。被迫進壘時必須先踩壘。接近壘包時按 R 滑壘或 G 撲壘。深遠飛球可在原壘等待，按 W 預約接殺後起跑，S 取消。</p>
 <h3>盜壘　W 起跑，S 取消或回壘</h3><p>下一壘空著時，投球前按 W 會在投手抬腿時起跑，等投手出手再按也能跑。提早離壘要小心牽制，按 G 可撲回壘包。輪到你再打時，可用 W、S 或盜壘鈕指揮代跑，方向鍵照常瞄準。</p>
 <h3>捕手配球與投球</h3><p>封測免費開放全部六種球路。按 1 直球、2 曲球、3 變速球、4 滑球、5 伸卡球或 6 指叉球，調整力道，用方向鍵或點九宮格瞄準。捕手按空白鍵送暗號。投手按 Q 採用建議或自行選球，再按空白鍵投球。注意投球數與體力，全力投球會提早疲勞。按 V 可在投手與本壘視角切換。AI 投手會依暗號投球。</p>
+<h3>敬遠　I</h3><p>投手抬腿前按 I 或點「敬遠」，確認壘位後直接保送。滿壘會擠回一分。由電腦投球時，玩家捕手也可以申告。連線比賽不會暫停。</p>
 <h3>內角近身球</h3><p>瞄準打者一側的九宮格外可投近身球。打者會試著閃開，躲過是壞球，沒閃過就保送一壘。觸身時死球，盜壘取消，只有被迫進壘的跑者前進。如果已經揮棒或短打，這一球算好球。</p>
 <h3>牽制與阻殺</h3><p>壘上有人時，投手可按 F 切換快投，縮短抬腿，球速降低 5 km/h。抬腿前按 D 牽制一壘、W 二壘、A 三壘。跑者起跑後，捕手接球就能按壘包鍵阻殺。低球和變化球需要較長的換手時間。</p>
 <h3>看懂判決與回顧</h3><p>上一球的白色小球會留在實際進壘點，旁邊列出球速和球種。擊球進場後還能查看擊球初速、仰角與距離。盜壘時可查看離壘距離和捕手傳到壘包的時間。主審和三位壘審會在場上判決，張開雙臂表示安全上壘，握拳表示出局。</p>
 <h3>精采重播</h3><p>單人賽判決後按 R 或點比分牌選「精采重播」。左右鍵逐格檢查，也可拖曳、選機位或慢放。每場保留上一球與最多三段精采攻防。連線賽在賽後開放回看。</p>
 <h3>留下你的好球</h3><p>回到選位前按 ☆ 珍藏，日後可到「球員生涯」的「紀錄」重看。單人完賽自動珍藏首安、首轟、第一次打點、盜壘成功與奪三振。按「存影片」會依所選機位和速度下載整段，切換頁面或轉動手機會中止錄製。支援格式依瀏覽器而定。</p>
-<h3>聲音與聊天</h3><p>喇叭控制全部聲音，音符控制背景音樂。畫面與聲音設定裡可分別開關中文播報、英文主審和球迷應援。按 Enter 傳送訊息。</p>
+<h3>聲音與聊天</h3><p>喇叭控制全部聲音，音符控制背景音樂。畫面與聲音設定裡可分別開關中文播報、英文裁判和球迷應援。按 Enter 傳送訊息。</p>
 ${pages?'<h3>連線方式</h3><p>單人賽切到背景會暫停。多人房用 PeerJS 配對，同一瀏覽器可開兩個分頁測試。跨裝置使用 WebRTC 直連，若連線逾時可改用其他網路。請只與信任的朋友分享房號。房主請保持分頁開啟，離開後房間會關閉。</p>':''}`);
 try {
   sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off';
@@ -436,7 +490,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport22');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport23');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -683,9 +737,10 @@ function handle(m){
       history.push({type:g.pitch.type,aim:g.pitch.aim,speed:g.pitch.speed,swung:g.swung||g.bunted,message:g.message});
       if(history.length>9)history.shift();
     }
+    walkClock(g);
     films.record(g);
     library.observe(g,id,career.current.badges,films.latest);
-    $('#instant').hidden=!(room?.solo&&g.phase==='result'&&films.available);
+    $('#instant').hidden=!(room?.solo&&g.phase==='result'&&!g.walkFrom&&films.available);
     field.frame(g,id);
     paint(g,id,race);
     $('#tempo').hidden=!(room?.solo&&g.league&&$('#hud').dataset.mode==='watch');
@@ -704,7 +759,7 @@ function connect(){
 }
 window.addEventListener('keydown',e=>{
   if(films.active)return;
-  if(e.code==='KeyR'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&room?.solo&&snapshot?.phase==='result'&&!modal.open&&$('#say').hidden){
+  if(e.code==='KeyR'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&room?.solo&&snapshot?.phase==='result'&&!snapshot.walkFrom&&!modal.open&&$('#say').hidden){
     e.preventDefault();films.open();return;
   }
   if(e.key==='Escape'&&toolsOpen()){

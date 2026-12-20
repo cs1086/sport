@@ -1,6 +1,6 @@
-import { CLUBS, battingAverage } from './career.mjs?v=sport22'
-import { PITCHES } from './game.mjs?v=sport22'
-import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport22'
+import { CLUBS, battingAverage } from './career.mjs?v=sport23'
+import { PITCHES } from './game.mjs?v=sport23'
+import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport23'
 const names=g=>(g.clubs||[0,1]).map(id=>CLUBS[id])
 const hits=(g,t)=>g.players.reduce((n,p)=>n+(p.team===t?g.stats[p.id]?.h||0:0),0)
 export function boxscore(g) {
@@ -99,13 +99,13 @@ export function gameLineups(g,id) {
     const arm=g.stats[starter.id]
     return `<h3 style="--kit:${color}">${name}</h3>
       <div class="duel-stats"><table aria-label="${name}打擊成績">
-      <thead><tr>${['棒','守位','球員','打數','安打','得分','打點','轟','盜','四壞','觸身','三振'].map(s=>`<th>${s}</th>`).join('')}</tr></thead>
+      <thead><tr>${['棒','守位','球員','打數','安打','得分','打點','轟','盜','四壞','敬遠','觸身','三振'].map(s=>`<th>${s}</th>`).join('')}</tr></thead>
       <tbody>${g.order[t].map((key,i)=>{
         const p=g.players.find(v=>v.id===key),s=g.stats[key]
         const active=!ended&&t===g.batting&&g.batter===key
         return `<tr class="${key===id?'my-spot':''} ${active?'atbat':''}"><td>${active?'▶':i+1}</td><td>${p.pos}</td><th>${safe(p.name)}</th>
-          ${['ab','h','r','rbi','hr','sb','bb','hbp','k'].map(k=>`<td>${+s[k]||0}</td>`).join('')}</tr>`
+          ${['ab','h','r','rbi','hr','sb','bb','ibb','hbp','k'].map(k=>`<td>${+s[k]||0}</td>`).join('')}</tr>`
       }).join('')}</tbody></table></div>
-      <p>${safe(starter.name)}　${Math.floor(arm.outs/3)}.${arm.outs%3} 局　${arm.pitches} 球　${arm.so} 次三振</p>`
+      <p>${safe(starter.name)}　${Math.floor(arm.outs/3)}.${arm.outs%3} 局　${arm.pitches} 球　${arm.so} 次三振　${arm.bbAllowed||0} 次保送（含 ${arm.ibbAllowed||0} 次敬遠）</p>`
   }).join('')}</details>`
 }

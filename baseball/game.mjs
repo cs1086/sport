@@ -1,10 +1,10 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport22'
-export { fieldHeight } from './physics.mjs?v=sport22'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport23'
+export { fieldHeight } from './physics.mjs?v=sport23'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport22'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport22'
-import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport22'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport23'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport23'
+import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport23'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -235,6 +235,8 @@ export class Game {
     this.errors = [0,0]
     this.workload = [0,0]
     this.sequence = 0
+    // A no-pitch award can change hitters without changing the pitch count.
+    this.readyNumber = 0
     this.pitchHistory = []
     this.scouting = [[],[]]
     this.difficulty = GAME_LEVEL
@@ -332,6 +334,8 @@ export class Game {
   }
 
   prepare() {
+    this.walkToken=this.matchId+'.'+(++this.readyNumber)
+    this.walkFrom=null
     this.defense = this.players.filter(p => p.team !== this.batting)
     this.pitcher = this.defense.find(p => p.pos === 'P')
     this.catcher = this.defense.find(p => p.pos === 'C')
@@ -379,9 +383,24 @@ export class Game {
     this.phaseFor('ready', !this.pitcher.bot ? 10 : !this.catcher.bot ? 7 : fastPlay ? 1.1 : warmup)
   }
 
+  canIntentionallyWalk(p) {
+    return !this.practice && !p.bot && this.phase==='ready' && !this.delivery &&
+      this.duration-this.elapsed>this.windup+1e-9 &&
+      (p===this.pitcher || this.pitcher.bot && p===this.catcher)
+  }
+
   input(id, msg, sinceFrame = 0) {
     const p = this.byId.get(id)
     if (!p || p.bot || !msg || this.phase === 'over' || this.phase === 'result' || this.phase === 'foul') return
+    if(msg.act==='intentionalWalk'){
+      // Recheck on the authority. A delayed confirmation must never apply
+      // to a new pitch, even with a one-player batting order.
+      if(msg.walkToken!==this.walkToken||!this.canIntentionallyWalk(p))return
+      this.walkFrom=emptyBases()
+      for(const r of this.runners)this.walkFrom[r.start-1]=r.id
+      this.buntAim=this.pitchReview=this.pitchCall=null
+      return this.walk('ibb')
+    }
     const c = p.control
     const battery=p===this.pitcher||p===this.catcher
     if(battery&&(msg.act==='call'||msg.act==='pitch')&&msg.pitchType!=null&&!this.availablePitches.includes(msg.pitchType))return
@@ -878,7 +897,7 @@ export class Game {
         this.ball=deflectedPitch(pitch,0)
         this.stealReport=null
         this.runners=this.runners.map(r=>runner(r.id,r.start,r.credit))
-        if(!offered)return this.walk(true)
+        if(!offered)return this.walk('hbp')
       }
       // The batter cannot make contact from the protective pose. In
       // particular beta auto-aim must not turn a body pitch into a line drive.
@@ -957,24 +976,31 @@ export class Game {
     this.batted(deadenBall(this.pitch, [x, y], quality / 100))
   }
 
-  walk(hitByPitch=false) {
-    this.stats[this.batter.id][hitByPitch?'hbp':'bb']++
-    this.signal(4, hitByPitch?'hbp':'ball')
-    const label=hitByPitch?'觸身球保送':this.pitch?.withdraw?'閃過近身球・四壞保送':'四壞保送'
+  walk(kind='ball') {
+    const hitter=this.stats[this.batter.id],arm=this.stats[this.pitcher.id]
+    const hitByPitch=kind==='hbp', intentional=kind==='ibb'
+    if(hitByPitch)hitter.hbp++
+    else{
+      hitter.bb++
+      arm.bbAllowed++
+      if(intentional){hitter.ibb++;arm.ibbAllowed++}
+    }
+    this.signal(4,kind)
+    const label=intentional?'敬遠保送':hitByPitch?'觸身球保送':this.pitch?.withdraw?'閃過近身球・四壞保送':'四壞保送'
     // Only runners forced off their bag advance on a walk.
     let moving = runner(this.batter.id, 1)
     for (let n = 1; n <= 3; n++) {
       const i = this.runners.findIndex(r => r.start === n)
       if (i === -1) {
         this.runners.push(moving)
-        return this.finishPitch(label, true, hitByPitch, false)
+        return this.finishPitch(label, true, hitByPitch||intentional, false)
       }
       const prior = this.runners[i]
       this.runners[i] = moving
       moving = runner(prior.id, n + 1, prior.credit)
     }
     this.scoreRun(moving)
-    this.result(hitByPitch?'滿壘觸身球・得 1 分':'滿壘保送・得 1 分', true, false)
+    this.result(intentional?'滿壘敬遠・得 1 分':hitByPitch?'滿壘觸身球・得 1 分':'滿壘保送・得 1 分', true, false)
   }
 
   contact(quality, power, timing) {
@@ -1866,7 +1892,7 @@ export class Game {
     this.log.length = Math.min(this.log.length, 12)
     this.holder = this.throwBase = this.landing = this.play = null
     const hr=this.ballPath?.homeRun
-    this.phaseFor('result', hr?Math.max(1.85,hr.seats-hr.wall+1.15):this.practice?1.38:endAtBat || message.includes('盜壘') ? 1.85 : 0.95)
+    this.phaseFor('result', this.walkFrom?2.48:hr?Math.max(1.85,hr.seats-hr.wall+1.15):this.practice?1.38:endAtBat || message.includes('盜壘') ? 1.85 : 0.95)
   }
 
   nextPlay() {
@@ -1921,6 +1947,7 @@ export class Game {
     if(!this.solo&&mine)frame={...frame,traits:{run:mine.run,field:mine.field,reach:mine.reach}}
     if(id===this.catcher.id||id===this.pitcher.id){
       const view={...frame,pitchRanks:{...this.pitcher.pitches}}
+      if(this.canIntentionallyWalk(this.byId.get(id)))view.walkToken=this.walkToken
       if(this.phase==='ready'&&this.pitchCall)view.pitchCall={...this.pitchCall,aim:[...this.pitchCall.aim]}
       return view
     }
@@ -1942,6 +1969,7 @@ export class Game {
     return this.viewFor({
       ...(this.league?{order:this.order.map(ids=>[...ids]),nextIndex:[...this.cursors]}:{}),
       matchId:this.matchId, sequence:this.sequence, difficulty:this.difficulty, autoAim:this.autoAim, rankingSeason:this.rankingSeason, clubs:[...this.clubs], league:this.league,
+      ...(this.walkFrom && this.phase==='result'?{walkFrom:[...this.walkFrom]}:{}),
       ...(this.practice?{practice:drillState(this.practice,this.phase==='over')}:{}),
       ...(this.solo?{solo:true,meter:!!this.delivery?.meter&&this.delivery.press==null,
         pressed:this.delivery?.press!=null,releaseReport:this.releaseReport&&{...this.releaseReport}}:{}),

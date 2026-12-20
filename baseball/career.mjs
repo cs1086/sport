@@ -1,8 +1,8 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {newInventory,readInventory} from './capsule.mjs?v=sport22'
-import {claimsOf} from './campaigns.mjs?v=sport22'
-import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport22'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport22'
+import {newInventory,readInventory} from './capsule.mjs?v=sport23'
+import {claimsOf} from './campaigns.mjs?v=sport23'
+import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport23'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport23'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -62,7 +62,7 @@ export const FACILITIES = {
   defense: ['守備訓練場','全隊臂力','arm'],
 }
 export const upgradeCost = level => [120,250,450][level] ?? Infinity
-export const statKeys = ['ab','h','doubles','triples','hr','r','rbi','bb','hbp','k','sf','sb','cs','outs','so','pitches','assists','putouts']
+export const statKeys = ['ab','h','doubles','triples','hr','r','rbi','bb','ibb','hbp','k','sf','sb','cs','outs','so','pitches','bbAllowed','ibbAllowed','assists','putouts']
 export const emptyStats = () => Object.fromEntries(statKeys.map(k=>[k,0]))
 export const cleanName = value => typeof value === 'string' ?
   Array.from(value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,10).join('') : ''

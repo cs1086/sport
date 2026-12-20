@@ -1,18 +1,31 @@
-import { calls, plateCalls } from './calls.js?v=sport22'
+import { calls, plateCalls } from './calls.js?v=sport23'
 
 // One short field call per ruling. A steal may continue after that ruling.
 // Do not call a foul at contact, or repeat a call when the steal ends.
 export function plateCall(before, state) {
   if (!before || before.phase === state.phase) return null
-  if (before.phase === 'foul') return state.phase === 'result' ? 'foul' : null
-  if (before.phase !== 'pitch' ||
+  if (state.phase === 'result' && state.walkFrom) return 'takeBase'
+  if (before.phase === 'foul' && state.phase !== 'result') return null
+  if (!['foul','pitch'].includes(before.phase) ||
       !(state.phase === 'result' || state.phase === 'held' && state.stealPlay)) return null
   const call = state.umpireCalls?.find(c => c.base === 4)?.kind
-  if (call === 'hbp' || state.message?.includes('觸身球')) return null
-  if (call === 'foul' || state.message?.includes('界外')) return 'foul'
-  if (call === 'ball' || /壞球|保送/.test(state.message)) return 'ball'
-  if (call === 'strike' || call === 'out' || /好球|落空|三振/.test(state.message)) return 'strike'
+  const text = state.message || ''
+  if (call === 'out' || text.includes('三振')) return state.outs === 3 ? 'strikeThreeAlt' : 'strikeThree'
+  if (before.phase === 'foul' || call === 'foul' || text.includes('界外')) return 'foul'
+  if (call === 'hbp' || call === 'ibb' || /觸身球|敬遠/.test(text)) return 'takeBase'
+  if (text.includes('保送') || state.balls === 4) return 'ballFour'
+  if (call === 'ball' || text.includes('壞球')) return 'ball'
+  if (call === 'strike' || /好球|落空/.test(text)) return 'strike'
   return null
+}
+
+// An out may be recorded without a phase change, or midway through a steal.
+// Use the change in the official count so a replayed signal cannot call it twice.
+export function fieldCall(before, state) {
+  const atPlate = plateCall(before, state)
+  if (atPlate || !before || state.practice || !(state.outs > before.outs)) return atPlate
+  if (state.fieldOut === '觸殺出局' || /觸殺|盜壘失敗|牽制出局/.test(state.message)) return 'tagOut'
+  return state.outs === 2 ? 'outAlt' : 'out'
 }
 
 // Only react to public events. In particular, no voice can give away a sign,
@@ -53,6 +66,13 @@ export function commentary(before, state, variant = false) {
     return message === '高飛球' ? 'fly' : 'contact'
   }
   if (phase !== 'result') return null
+  if (state.walkFrom) {
+    if (score[batting] > before.score[batting]) {
+      const walkoff = batting === 1 && state.inning >= state.innings && before.score[0] === before.score[1]
+      return walkoff ? 'walkoffIbb' : 'loadedIbb'
+    }
+    return variant ? 'ibbAlt' : 'ibb'
+  }
   if (message.includes('觸身球')) return 'hitByPitch'
   if (message.includes('閃過') && !message.includes('保送') && !state.stealReport) return 'dodge'
   if (message.includes('場內全壘打')) return 'inpark'
@@ -96,10 +116,10 @@ export function commentary(before, state, variant = false) {
 }
 
 const tracks = {
-  booth: './sound/booth.mp3?v=sport22',
-  plate: './sound/plate.mp3?v=sport22',
-  stands: './sound/stands.mp3?v=sport22',
-  bat: './sound/crack.wav?v=sport22',
+  booth: './sound/booth.mp3?v=sport23',
+  plate: './sound/plate.mp3?v=sport23',
+  stands: './sound/stands.mp3?v=sport23',
+  bat: './sound/crack.wav?v=sport23',
 }
 
 export function createBooth(context, output, musicBus) {
@@ -165,7 +185,7 @@ export function createBooth(context, output, musicBus) {
   function callPlate(key) {
     if (!key || !calling || !enabled || !buffers.plate) return
     const [offset, duration] = plateCalls[key]
-    const start = context.currentTime + .055
+    const start = context.currentTime + (['ball','strike','foul'].includes(key) ? .055 : .105)
     if (voice && voice.end > start) stop(voice)
     voice = null
     if (umpire && umpire.end > start) stop(umpire)
@@ -176,7 +196,7 @@ export function createBooth(context, output, musicBus) {
   }
 
   function announce(key, priority) {
-    const track = key === 'hitByPitch' || key === 'dodge' ? 'plate' : 'booth'
+    const track = Object.hasOwn(calls, key) ? 'booth' : 'plate'
     if (!speaking || !buffers[track] || !enabled) return
     const [offset, duration] = (track === 'plate' ? plateCalls : calls)[key]
     const now = context.currentTime
@@ -185,7 +205,7 @@ export function createBooth(context, output, musicBus) {
     if (afterCall) start = umpire.end + .045
     if (voice && voice.end > start) {
       if (priority < voice.priority || priority === 1) return
-      if (voice.end - start < .32) start = voice.end + .04
+      if (priority === 4 || voice.end - start < .32) start = voice.end + .07
       else stop(voice)
     }
     voice = clip(track, start, offset, duration, 1.04, 1.045)
@@ -223,7 +243,7 @@ export function createBooth(context, output, musicBus) {
     if (!enabled) return
     const now = context.currentTime
     const switched = before?.phase !== state.phase
-    const ruling = plateCall(before, state)
+    const ruling = fieldCall(before, state)
     callPlate(ruling)
     if (callOnly) return
     const key = commentary(before, state, variant)
@@ -247,7 +267,8 @@ export function createBooth(context, output, musicBus) {
     if (scored || state.phase === 'over' || key === 'dp' || key === 'tp') {
       clip('stands', now + .085, 17.9, 5.4, .65, .98 + Math.random() * .06, .13, 1.35)
     } else if (state.outs > before.outs || key === 'stolen' || key === 'double' || key === 'triple') {
-      clip('stands', now + .12, 13.3 + Math.random(), 2.15, .43, 1, .15, .85)
+      const sideRetired = state.outs === 3 && before.outs < 3
+      clip('stands', now + .12, 13.3 + Math.random(), sideRetired ? 3.1 : 2.15, sideRetired ? .57 : .43, .97 + Math.random() * .06, .13, .85)
     } else if (before.phase === 'foul' && switched && state.ballPath?.seatsAt != null) {
       clip('stands', now, 13.4, 1.72, .37, 1.04, .06, .65)
     } else if (before.phase === 'pitch' && state.phase === 'play') {
@@ -264,5 +285,12 @@ export function createBooth(context, output, musicBus) {
     const rate = 1.09 - quality * .17 + .04 * Math.random()
     return !!clip('bat', t, 0, .41, .55 + quality * .56, rate, .001, .025)
   }
-  return { sync, update, crack }
+  // The bat and the three leather impacts share a single sample buffer.
+  // Keep a sharp pocket snap on pitches and a deeper sound on fly balls.
+  function glove(t, mitt, fly) {
+    const offset = mitt ? .46 : fly ? 1.02 : .74
+    const rate = (mitt ? 1.035 : fly ? .94 : .99) + .055 * (Math.random() - .5)
+    return !!clip('bat', t, offset, .245, mitt ? .99 : .89, rate, .001, .025)
+  }
+  return { sync, update, crack, glove }
 }

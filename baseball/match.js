@@ -1,6 +1,6 @@
-import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport22';
-import {CLUBS} from './career.mjs?v=sport22';
-import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport22';
+import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport23';
+import {CLUBS} from './career.mjs?v=sport23';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport23';
 export let precision=false;
 try{precision=localStorage.getItem('baseball.release')==='meter'}catch{}
 export function setPrecision(value){
@@ -10,8 +10,8 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&g?.solo&&(g.practice?.kind==='pitch'||precision);
 }
-import {BRUSH_LIMIT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport22';
-import {updateAudio,resetAudio} from './audio.js?v=sport22';
+import {BRUSH_LIMIT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport23';
+import {updateAudio,resetAudio} from './audio.js?v=sport23';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -273,6 +273,9 @@ export function installGame(send,notice,names){
     const arrow=arrows[e.code], key=arrow||e.key.toLowerCase(), base=throwBases[e.code];
     if(!$('#say').hidden){if(key==='escape')say();return;}
     if(arrow&&e.target.matches('input[type=range]')&&!buntSent)return;
+    if(e.code==='KeyI'&&g.walkToken&&!e.repeat){
+      e.preventDefault();$('#intentionalWalk').click();return;
+    }
     if(key==='enter'){e.preventDefault();say();return;}
     if(key===' '||arrow)e.preventDefault();
     if(key===' '&&!e.repeat)mainAction();
@@ -584,7 +587,10 @@ export function paint(state,id,race=null){
   attr($('#forward'),'aria-pressed',heldForward!==null||!!g.runControl?.armed);
   changed($('#back'),isTouch?'退壘':'退壘 S');
   changed($('#dive'),isTouch?'撲壘':'撲壘 G');
-  visible('#pickoffs',mode==='pitch'&&g.phase==='ready'&&!g.winding&&g.bases.some(Boolean));
+  const pickoff=mode==='pitch'&&g.phase==='ready'&&!g.winding&&g.bases.some(Boolean);
+  visible('#intentionalWalk',!!g.walkToken);
+  visible('#pickoffs',pickoff);
+  visible('#pitchTactics',pickoff||g.walkToken);
   if(!$('#pickoffs').hidden)all('[data-pickoff]').forEach(el=>{
     const base=+el.dataset.pickoff;
     el.hidden=!canPickoff(base);

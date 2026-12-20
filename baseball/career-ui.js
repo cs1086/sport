@@ -2,15 +2,15 @@ import {
   completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
   signClub, skillEffect, velocityBonus, SKILLS, standings, train, upgradeCost, battingAverage, onBasePercentage
-} from './career.mjs?v=sport22'
-import {fulfill,orderFor} from './capsule.mjs?v=sport22'
-import {capsuleShop} from './capsule-shop.js?v=sport22'
-import {playSound} from './audio.js?v=sport22'
-import {BETA,buyPitch,buyPoint} from './economy.mjs?v=sport22'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport22'
-import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport22'
-import {dailyTrack} from './drills.mjs?v=sport22'
-import {highlightLimit} from './highlights.js?v=sport22'
+} from './career.mjs?v=sport23'
+import {fulfill,orderFor} from './capsule.mjs?v=sport23'
+import {capsuleShop} from './capsule-shop.js?v=sport23'
+import {playSound} from './audio.js?v=sport23'
+import {BETA,buyPitch,buyPoint} from './economy.mjs?v=sport23'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport23'
+import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport23'
+import {dailyTrack} from './drills.mjs?v=sport23'
+import {highlightLimit} from './highlights.js?v=sport23'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -193,7 +193,7 @@ function records(c){
     </div>
     <div>${section('通算紀錄','<small>累積 '+c.xp+' XP</small>')}
       <dl>${[['勝敗和',[t.wins,t.games-t.wins-t.draws,t.draws].join(' / ')],['二安 / 三安',t.doubles+' / '+t.triples],['得分 / 打點',t.r+' / '+t.rbi],
-        ['上壘率',onBasePercentage(t)],['觸身球',t.hbp],['四壞 / 被三振',t.bb+' / '+t.k],['投球局數',Math.floor(t.outs/3)+'.'+t.outs%3],['助殺 / 刺殺',t.assists+' / '+t.putouts],
+        ['上壘率',onBasePercentage(t)],['觸身球',t.hbp],['四壞 / 被三振',t.bb+' / '+t.k],['獲敬遠',t.ibb],['投出保送 / 敬遠',t.bbAllowed+' / '+t.ibbAllowed],['投球局數',Math.floor(t.outs/3)+'.'+t.outs%3],['助殺 / 刺殺',t.assists+' / '+t.putouts],
         ['九局完賽',t.full],['球季冠軍',t.titles]].map(([n,v])=>`<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>
       ${c.honours.length?section('歷年戰績')+c.honours.map(h=>`<p>第 ${h.year} 季　${CLUBS[h.club].short} 第 ${h.rank} 名　冠軍 ${CLUBS[h.champion].short}</p>`).join(''):''}
       ${section('本機存檔')}
@@ -397,7 +397,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport22')
+      const {openCard}=await import('./challenge-card.js?v=sport23')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{

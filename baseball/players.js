@@ -883,6 +883,15 @@ export function makePlayer(team,number) {
       const rise=-.052+.14*high-.046*low, run=.518+.135*across
       const elevation=level+Math.atan2(rise,run)-Math.atan2(-.052,.518)
       barrel.set(sin(a)*cos(elevation),sin(elevation),cos(a)*cos(elevation))
+      if(motion?.lowerBat){
+        const u=motion.lowerBat
+        y+=.052*u
+        lean-=.11*u
+        nod-=.1*u
+        look-=.52*u
+        club.position.lerp(origin.set(.215,1.005,.51),u)
+        barrel.lerp(origin.set(-.71,.12,.704),u).normalize()
+      }
       if(avoid){
         // Get the hands, knob and chin out of the lane as one motion.
         // The lead shoulder turns toward the pitch while the hips pull back.
@@ -1311,6 +1320,10 @@ export function makeUmpire(base){
           // Sweep both hands out from the chest and finish at shoulder level.
           const wide=smooth(age,.112,.279)
           palm.lerp(target.set(s*(.092+.725*wide),y+.47,.452-.338*wide),call)
+        }else if(kind==='ibb'){
+          // Time, then extend the arm on the first-base side.
+          const give=smooth(age,.31,.59)
+          palm.lerp(target.set(s*(.43+(s<0?.4:-.17)*give),y+1.01-(s<0?.55:1.04)*give,.21+(s<0?.23:.04)*give),call)
         }else if(kind==='hbp'){
           // Call time with both arms, then award first.
           const give=smooth(age,.42,.68)
@@ -1332,7 +1345,7 @@ export function makeUmpire(base){
       if(origin.distanceTo(palm)>.647)palm.sub(origin).setLength(.647).add(origin)
       hand.position.copy(palm)
       hand.rotation.set(-.2,-s*.42,-s*(.13+call*1.39))
-      hand.scale.set(1,1+(kind==='safe'||kind==='foul'?.72:0)*call,1)
+      hand.scale.set(1,1+(kind==='safe'||kind==='foul'||kind==='ibb'?.72:0)*call,1)
       pole.set(s*.69,-.6,-.83)
       limb(upper,lower,origin,palm,pole,.326)
       foot.position.set(s*(.226+.138*crouch-.088*gait),.084+.17*max(0,s*lift)*gait,.057*s+.35*s*step*gait)

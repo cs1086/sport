@@ -4,7 +4,7 @@
 
 球賽中文台詞收錄在 `public/calls.js`。短句使用 [Qwen3-TTS CustomVoice](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit) 的預設合成聲線在本機生成。經切分、濾波和音量調整後，整合為 `booth.mp3`。球迷喊「加油」使用多種合成聲線，經分層、調音及左右聲道配置。網站只載入成品，不需要語音服務。
 
-主審的英文口令「Ball」「Strike」「Foul ball」由同一組預設聲線配音，與觸身球和閃躲的中文旁白一併收錄在 `plate.mp3`。主審比主播低約 7 分貝，先喊判決，再由主播補充球數或比賽狀況。在「畫面與聲音設定」裡可以分別開關中文播報、英文主審和球迷應援。
+主審會先喊「Ball」「Strike」「Foul ball」，第三好球改喊「Strike three!」，第四壞球喊「Ball four!」。敬遠和觸身球保送時喊「Take your base!」。接殺、封殺和觸殺可聽到「Out!」或「He’s out!」。裁判的英文口令與近身球、敬遠的中文播報使用同一組模型的不同預設聲線，收錄在 `plate.mp3`。裁判比主播低約 7 分貝，兩人依序說話。「畫面與聲音設定」可分別開關中文播報、英文裁判和球迷應援。
 
 ## 球場與球棒
 
@@ -13,8 +13,11 @@
 | 錄音與作者 | 遊戲內用途 |
 | --- | --- |
 | [Bat Hit 4 FF100.aif · martinimeniscus](https://freesound.org/people/martinimeniscus/sounds/162867/) | `crack.wav` 的擊球瞬間，裁切、等化並加入球棒共鳴與球場反射 |
+| [Glove Catch 10 FF005.aif · martinimeniscus](https://freesound.org/people/martinimeniscus/sounds/164525/) | 投球進捕手手套的聲音 |
+| [Glove Catch 1 FF014.aif · martinimeniscus](https://freesound.org/people/martinimeniscus/sounds/164499/) | 接傳球與撿球 |
+| [Glove Catch 12 FF003.aif · martinimeniscus](https://freesound.org/people/martinimeniscus/sounds/164536/) | 飛球接殺 |
 | [Crowd2.wav · eeease](https://freesound.org/people/eeease/sounds/354054/) | `stands.mp3` 的棒球場環境底聲 |
 | [yells.mp3 · jasinski](https://freesound.org/people/jasinski/sounds/18365/) | `stands.mp3` 的球場人群和歡呼 |
 | [Crowd Cheering · SoundsExciting](https://freesound.org/people/SoundsExciting/sounds/365132/) | `stands.mp3` 的拍手與喝采 |
 
-觀眾錄音經分段、交疊、等化及音量調整。遊戲按投打、跑壘和得分狀況混合不同片段。樂曲、短打、擦棒和傳接球等音效由程式合成。
+觀眾錄音經分段、交疊、等化及音量調整。遊戲按投打、跑壘和得分狀況混合不同片段。三個手套片段經裁切、等化、加入反射和音量平衡，與原有擊球聲一起收在 `crack.wav`。遊戲在接球時疊上短促低頻，共用同一份音訊快取。樂曲、短打、擦棒、傳球破風聲和觸殺時的碰撞聲由程式合成。

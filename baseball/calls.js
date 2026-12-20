@@ -64,11 +64,22 @@ export const calls = {
   close: [108.315, 2.263, '非常接近！'],
 }
 
-// plate.mp3 — English umpire calls and the two Chinese brushback reactions.
+// plate.mp3 — English umpire calls and Chinese brushback and intentional walk commentary.
 export const plateCalls = {
   ball: [0.120, 0.716, 'Ball!'],
   strike: [1.006, 0.787, 'Strike!'],
   foul: [1.963, 0.894, 'Foul ball!'],
   hitByPitch: [3.027, 1.978, '觸身球！保送上壘。'],
   dodge: [5.175, 1.318, '驚險閃過！'],
+  out: [6.663, 0.666, 'Out!'],
+  outAlt: [7.499, 0.589, 'Out!'],
+  tagOut: [8.258, 0.772, 'He’s out!'],
+  strikeThree: [9.200, 1.167, 'Strike three!'],
+  strikeThreeAlt: [10.537, 1.175, 'Strike three!'],
+  ibb: [11.882, 1.330, '申告敬遠！'],
+  ibbAlt: [13.382, 1.330, '敬遠保送！'],
+  loadedIbb: [14.882, 2.311, '滿壘敬遠，擠回一分！'],
+  walkoffIbb: [17.363, 2.257, '滿壘敬遠，擠回致勝分！'],
+  ballFour: [19.790, 1.297, 'Ball four!'],
+  takeBase: [21.257, 0.926, 'Take your base!'],
 }

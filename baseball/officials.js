@@ -1,9 +1,9 @@
-import {makeUmpire} from './players.js?v=sport22'
+import {makeUmpire} from './players.js?v=sport23'
 
 // +y is centre field. Corner umpires set up outside the foul lines. With
 // traffic near second, U2 comes inside, clear of the runner's path.
 export function station(base, g) {
-  const field = !!g.ballPath || g.phase==='held' || g.phase==='result' && (!g.pitchReview?.atPlate || g.umpireCalls?.some(c=>c.runner))
+  const field = !!g.ballPath || g.phase==='held' || g.phase==='result' && !g.walkFrom && (!g.pitchReview?.atPlate || g.umpireCalls?.some(c=>c.runner))
   const steal = g.runners.some(r=>r.stealing)
   if (base===4) return field ? {x:-2.52,y:-2.12} : {x:-.38,y:-2.92}
   if (base===2) {
@@ -58,7 +58,7 @@ export function makeCrew(scene,bag) {
       const gait=cut||!dt?0:Math.min(1,step/(dt*3.5))
       official.gait=cut?0:(official.gait||0)+(gait-(official.gait||0))*(1-Math.exp(-dt*16))
       official.stride=cut?0:(official.stride||0)+step*2.3
-      const crouching=near||g.winding||g.phase==='pitch'||plate&&g.phase==='ready'
+      const crouching=near&&!g.walkFrom||g.winding||g.phase==='pitch'||plate&&g.phase==='ready'
       const set=crouching?1:.14
       official.set=cut?set:official.set+(set-official.set)*(1-Math.exp(-dt*11))
       // Looking through the catcher's slot should never put a mask in the

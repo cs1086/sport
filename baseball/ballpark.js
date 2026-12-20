@@ -1,14 +1,14 @@
 import * as T from 'three';
-import {makeCrew} from './officials.js?v=sport22';
-import {jerseyFor} from './career.mjs?v=sport22';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport22';
-import {onClay} from './physics.mjs?v=sport22';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport22';
-import {createBroadcast} from './broadcast.js?v=sport22';
-import {createLights} from './lighting.js?v=sport22';
-import {buildStadium} from './stadium.js?v=sport22';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport22';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport22';
+import {makeCrew} from './officials.js?v=sport23';
+import {jerseyFor} from './career.mjs?v=sport23';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport23';
+import {onClay} from './physics.mjs?v=sport23';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport23';
+import {createBroadcast} from './broadcast.js?v=sport23';
+import {createLights} from './lighting.js?v=sport23';
+import {buildStadium} from './stadium.js?v=sport23';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport23';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport23';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -434,6 +434,51 @@ function track(g,me,dt,pull=0){
     zone.style.cssText='left:'+cx+'px;top:'+cy+'px;width:'+size*2+'px;height:'+size*2.8+'px;transform:translate(-50%,-50%) scaleX('+(reversed()?-1:1)+')';
   }
 }
+// The official award commits immediately. The cutaway starts at the old
+// bags and shows the first few steps, without creating a second live play.
+const leaveBox=.58;
+function awardRunner(g,id){
+  const batter=id===g.batter;
+  const base=batter?0:g.walkFrom.indexOf(id)+1;
+  if(!batter&&!base||batter&&g.elapsed<leaveBox)return null;
+  const from=batter?{x:-.935,y:-BATTER_DEPTH}:bag(base);
+  const forced=batter||g.bases[base-1]!==id;
+  const to=bag(base+1);
+  const age=Math.max(0,g.elapsed-(batter?leaveBox:.43));
+  const distance=forced?2.58*(age-.25*(1-Math.exp(-age*4))):0;
+  const part=distance/Math.hypot(to.x-from.x,to.y-from.y);
+  return {x:from.x+(to.x-from.x)*part,y:from.y+(to.y-from.y)*part,
+    progress:base+part,target:forced?base+1:base};
+}
+function showWalk(g){
+  const runner=awardRunner(g,g.batter);
+  const follow=reduced.matches?0:ease((g.elapsed-.65)/1.35);
+  const wide=clamp(1.05/camera.aspect,1,1.63);
+  const x=-.36+follow*((runner?.x??0)+.64);
+  const z=.94-follow*((runner?.y??0)+.84);
+  center.set(x,1.16,z);
+  camera.position.set(5.15*wide+x*.66,2.06+wide*.32,-3.38*wide+z*.38);
+  camera.fov=(width<650?39:30)+4*follow;
+  camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  lastMode='walk';batMode=false;
+}
+let droppedBat;
+const clubAxis=vec(),upward=vec(0,1,0);
+function dropBat(club,age){
+  if(!droppedBat){
+    droppedBat=club.clone();
+    scene.add(droppedBat);
+  }
+  // The barrel clears the runner's first step and settles in foul ground.
+  const t=Math.min(.46,age),roll=1-Math.exp(-Math.max(0,age-.46)*7);
+  const angle=-.79-t*1.88-roll*.23;
+  const bounce=.046*Math.sin(Math.PI*roll);
+  droppedBat.visible=true;
+  droppedBat.position.set(-.72-1.87*t-.14*roll,Math.max(.042,1.005+.13*t-4.905*t*t)+bounce,
+    BATTER_DEPTH+.51+.7*t+.04*roll);
+  clubAxis.set(Math.sin(angle),.12*(1-t/.46),Math.cos(angle)).normalize();
+  droppedBat.quaternion.setFromUnitVectors(upward,clubAxis);
+}
 function showCall(g,call) {
   const {base}=call;
   const end=bag(base);
@@ -554,6 +599,7 @@ function renderScene(now,force,game){
   lastPaint=now;
   const t=now/1000;
   for(const p of models.values())p.root.visible=false;
+  if(droppedBat)droppedBat.visible=false;
   drop.visible=edge.visible=ball.visible=shadow.visible=meRing.visible=false;
   for(const m of dots)m.visible=false;
   if(!game){
@@ -608,7 +654,8 @@ function renderScene(now,force,game){
     if(foul&&(!batMode||g.ballTime>.15||g.ball.x<-.69||g.ball.x>(camera.aspect<.94?.84:1.45))){
       frameFoul(camera,look,g,width,height);
       lastMode='foul';batMode=false;
-    }else if(ruling&&!homer)showCall(g,ruling);
+    }else if(g.walkFrom)showWalk(g);
+    else if(ruling&&!homer)showCall(g,ruling);
     else if(!result||!lastMode||reel&&!homer||brushback&&batMode)track(g,me,dt,dodge?.pull);
     umpires?.draw(g,lastMode,dt,camera);
     park.userData.setScore?.(g.score[1],g.score[0],g.inning,g);
@@ -618,8 +665,9 @@ function renderScene(now,force,game){
       const decision=g.umpireCalls?.find(c=>c.runner===p.id&&(c===ruling||g.time-c.at<.64));
       const settling=decision&&g.time-decision.at<(ruling?.75:.24);
       const retired=decision&&{x:decision.rx,y:decision.ry,progress:decision.progress,target:decision.base};
-      const r=attack&&!(batter&&(followThrough(g)||brushback))&&(g.runners.find(rr=>rr.id===p.id)||retired);
-      if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul))continue;
+      const r=attack&&!(batter&&(followThrough(g)||brushback))&&
+        (g.walkFrom?awardRunner(g,p.id):g.runners.find(rr=>rr.id===p.id)||retired);
+      if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul&&!g.walkFrom))continue;
       if(g.practice&&g.practice.kind!=='pitch'&&!attack&&!['P','C'].includes(p.pos))continue;
       if(!attack&&p.pos==='C'&&((batMode&&!reversed()&&lastMode!=='dugout')||homer))continue;
       const model=teamPerson(g.clubs?.[p.team]??p.team,p.pos);
@@ -665,6 +713,7 @@ function renderScene(now,force,game){
         }
       }else if(batter){
         if(p.id===localId)motion.stance=g.stance;
+        if(g.walkFrom)motion.lowerBat=ease((g.elapsed-.1)/.445);
         yaw=0;
         pose='batter';
         if(dodge){
@@ -709,14 +758,15 @@ function renderScene(now,force,game){
           else {model.load=.045*readyLoad;model.plateTime=null}
           if(model.load){pose='swing';progress=model.load;}
         }
-      }else if(p.id===g.pitcher&&(idle||g.phase==='pitch')){
+      }else if(p.id===g.pitcher&&(idle||g.phase==='pitch'||g.walkFrom)){
         yaw=0;pose='pitch';
-        progress=idle?clamp((g.elapsed-g.duration+delivery)*.72/delivery,0,.72):Math.min(1,.72+g.elapsed*.98);
-      }else if(p.pos==='C'&&(!hit||followThrough(g))&&(!result||g.pitchReview?.atPlate)){
+        progress=g.walkFrom?0:idle?clamp((g.elapsed-g.duration+delivery)*.72/delivery,0,.72):Math.min(1,.72+g.elapsed*.98);
+      }else if(p.pos==='C'&&(!hit||followThrough(g))&&(!result||g.pitchReview?.atPlate||g.walkFrom)){
         pose='catcher';yaw=Math.PI;
         // In a fresh seek the catcher is still braced at contact. Track
         // the departing ball with the eyes before rising from the squat.
-        if(hit||foul)motion.rise=ease(((g.ballTime??g.elapsed)-.046)/.24);
+        if(g.walkFrom)motion.rise=ease((g.elapsed-.27)/.56);
+        else if(hit||foul)motion.rise=ease(((g.ballTime??g.elapsed)-.046)/.24);
         if(g.pitch){
           const reach=ease((g.pitch.progress-.47)/.51)*(result?1-ease(g.elapsed/.52):1);
           motion.gloveX=-.30*g.pitch.aim[0]*reach;
@@ -775,6 +825,7 @@ function renderScene(now,force,game){
       }
       if(result&&g.phase==='over'&&g.score[p.team]>g.score[1-p.team])pose='cheer';
       person(model,x,y,t,pose,progress,yaw,attack,dt,g.phase,motion);
+      if(batter&&g.walkFrom&&g.elapsed>=leaveBox)dropBat(model.club,g.elapsed-leaveBox);
       if(!reduced.matches&&(r?.sliding||r?.diving&&model.dive>.6||p.lunge?.progress>.71)&&
         g.time-(model.grainAt??-1)>.035){
         model.grainAt=g.time;
