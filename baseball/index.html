@@ -10,14 +10,14 @@
 <meta property="og:locale" content="zh_TW">
 <meta property="og:title" content="貓哥野球｜這一棒，換你。">
 <meta property="og:description" content="九局下、兩出局、滿壘，你能一棒逆轉嗎？免安裝，還能挑戰今日十球、邀朋友開房，從生涯首安拚到球季冠軍。">
-<meta property="og:image" content="https://cs1086.github.io/sport/baseball/cover.jpg">
-<meta property="og:image:alt" content="港灣球場夕照中，烈日隊打者在本壘準備揮棒。">
+<meta property="og:image" content="https://cs1086.github.io/sport/baseball/grand-cover.jpg">
+<meta property="og:image:alt" content="九局下港灣隊落後三分，打者在港灣球場的夕照中準備揮棒。">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./main.css?v=sport10">
-<link rel="stylesheet" href="./league.css?v=sport10">
+<link rel="stylesheet" href="./main.css?v=sport11">
+<link rel="stylesheet" href="./league.css?v=sport11">
 <script type="importmap">{"imports":{"three":"./three/three.module.min.js","three/addons/":"./addons/"}}</script>
 <meta property="og:site_name" content="貓哥體育">
 <link rel="stylesheet" href="../home-link.css">
@@ -35,6 +35,10 @@
     <button id="goLeague" aria-label="球團與球季賽程"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5q0 7-6 7T6 8z M6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-5 1h10"/></svg><span id="clubLabel">球團賽季</span></button>
     <button id="trainNow" aria-label="練習場與今日十球"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M5 5q9 4 0 14M19 5q-9 4 0 14"/></svg><span>練習場<small id="todayNote">今日十球</small></span></button>
     <button id="resumeSlot" hidden><span>續打</span></button>
+    <button id="grandNow" aria-label="再見滿貫，九局下挑戰一打席">
+      <svg viewBox="0 0 28 25" aria-hidden="true" fill="currentColor"><path d="m14 0 6 6-6 6-6-6zM6 8l6 6-6 6-6-6zm16 0 6 6-6 6-6-6z"/><path d="M10 19h8v3l-4 3-4-3z" fill="#fff9ec"/></svg>
+      <span>再見滿貫<small id="slamNote">九下滿壘</small></span>
+    </button>
     <small id="storageFlag" hidden>暫存模式，請備份</small>
   </div>
   <div id="seats" role="group" aria-label="選擇守位"></div>
@@ -154,6 +158,16 @@
 </dialog>
 <div id="toast" role="status" hidden></div>
 <dialog id="modal"><div class="sheet"><button class="close" data-icon="close" aria-label="關閉"></button><div id="content"></div></div></dialog>
+<dialog id="challengeCard" aria-label="挑戰圖卡">
+  <div id="cardPreview"></div>
+  <div class="card-actions">
+    <strong>挑戰圖卡</strong>
+    <button id="cardShare" hidden>分享給朋友</button>
+    <button id="cardSave">下載圖片</button>
+    <button id="cardClose">返回成績</button>
+    <span id="cardStatus" role="status"></span>
+  </div>
+</dialog>
 <dialog id="film" aria-label="精采重播">
   <header><div><b>REPLAY</b><select id="filmList" aria-label="選擇精采片段"></select></div>
     <button id="filmKeep" aria-label="珍藏這段重播" title="珍藏到生涯紀錄" aria-pressed="false">☆</button>
@@ -177,5 +191,5 @@
   </div>
 </dialog>
 <div id="load" role="status"><img src="./icon.svg" alt=""><strong>貓哥野球<small>MAO GE BASEBALL</small></strong><div></div><b>球場準備中</b><button id="retry" class="primary" hidden>重新載入</button></div>
-<script type="module" src="./main.js?v=sport10"></script>
+<script type="module" src="./main.js?v=sport11"></script>
 </body></html>

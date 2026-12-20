@@ -2,9 +2,9 @@ import {
   achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, DIFFICULTY, FACILITIES,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
   signClub, skillEffect, SKILLS, standings, train, upgradeCost, battingAverage
-} from './career.mjs?v=sport10'
-import {dailyTrack} from './drills.mjs?v=sport10'
-import {highlightLimit} from './highlights.js?v=sport10'
+} from './career.mjs?v=sport11'
+import {dailyTrack,slamLine} from './drills.mjs?v=sport11'
+import {highlightLimit} from './highlights.js?v=sport11'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -231,6 +231,8 @@ export function careerPanel({store,slots,storage,library,showClip,roles,getLengt
     const saved=league||quick
     const best=dailyTrack(storage).current
     $('#todayNote').textContent=best?'最佳 '+best.total:'今日十球'
+    const longest=slamLine(storage).best
+    $('#slamNote').textContent=longest?'最遠 '+longest+' m':'九下滿壘'
     $('#careerLevel').textContent=p.lv
     $('#careerProgress').style.width=(p.need?100*p.left/p.need:100)+'%'
     $('#soloLevel').textContent='單人 · '+DIFFICULTY[c.difficulty]

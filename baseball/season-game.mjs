@@ -1,5 +1,5 @@
-import { Game, PITCHES, POS } from './game.mjs?v=sport10'
-import { CHECKPOINT, CLUBS, DIFFICULTY, LENGTHS, cleanName, skillsOf, statLine, validOrder, stanceOf } from './career.mjs?v=sport10'
+import { Game, PITCHES, POS } from './game.mjs?v=sport11'
+import { CHECKPOINT, CLUBS, DIFFICULTY, LENGTHS, cleanName, skillsOf, statLine, validOrder, stanceOf } from './career.mjs?v=sport11'
 
 // A save point always starts at a dead ball. No timer, uncommitted throw,
 // private input, or object reference from a live play is serialized.

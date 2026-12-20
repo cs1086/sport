@@ -1,9 +1,9 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport10'
-export { fieldHeight } from './physics.mjs?v=sport10'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport11'
+export { fieldHeight } from './physics.mjs?v=sport11'
 
-import { CLUBS, DIFFICULTY, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills } from './career.mjs?v=sport10'
-import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport10'
+import { CLUBS, DIFFICULTY, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills } from './career.mjs?v=sport11'
+import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport11'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -152,6 +152,10 @@ function placeRunner(r, progress = r.progress) {
 
 const advancing = r => r.target > r.progress
 const movingTo = r => advancing(r) ? Math.floor(r.progress) + 1 : Math.ceil(r.progress) - 1
+// The defense sees the runner braking, not the key that was pressed.
+// Stay on the original lane until the runner has actually turned.
+const visibleBase = r => r.pivotAt == null || !r.direction ? movingTo(r)
+  : r.direction > 0 ? Math.floor(r.progress) + 1 : Math.ceil(r.progress) - 1
 
 function moveTo(fielder, target, step) {
   const t = step / Math.max(step, distance(fielder, target))
@@ -425,8 +429,11 @@ export class Game {
     if (!this.play || this.play.time >= 19) return
     if(this.play.air && r.start>0 && this.outs<2 && (act==='advance'||act==='retreat')) {
       // An early advance queues the break after the catch, not two bases.
-      r.tagOrder=act==='advance'
-      r.target=act==='advance'?r.start+1:r.start
+      r.tagOrder = act === 'advance'
+      // The tag-up order decides whether to break on a catch. Keep the
+      // forced destination reserved on a drop, or a runner holding first
+      // sends the batter back to home when we space out the runners.
+      r.target = r.tagOrder || this.forced(r) ? r.start + 1 : r.start
       return
     }
     if (act === 'advance') r.target = Math.min(4, r.target + 1)
@@ -1150,7 +1157,7 @@ export class Game {
       if (this.phase === 'throw' && p.id === play.thrower) {
         if (play.rundownId) {
           const trapped = this.runners.find(r => r.id === play.rundownId)
-          if (trapped && distance(p, trapped) > 3.5) moveTo(p, trapped, FIELD_SPEED * dt)
+          if (trapped && distance(p, trapped) > 2.4) moveTo(p, trapped, FIELD_SPEED * dt)
         }
         continue
       }
@@ -1296,7 +1303,10 @@ export class Game {
     const receiver = this.defense.filter(p => p !== from &&
       (!runner || (p.bot && p.id !== this.play.thrower && distance(p,runner) + 5 < distance(from,runner))) &&
       (p.pos === '2B' || p.pos === 'SS' || runner && p.pos === 'P') &&
-      ![1, 2, 3, 4].some(n => distance(p, bag(n)) <= BAG_REACH))
+      // Against two runners the second baseman can cut a deep return
+      // without leaving the bag, especially with a human shortstop away.
+      (runner && OUTFIELD.has(from.pos) && p.pos === '2B' && runner.progress < 3 ||
+       ![1, 2, 3, 4].some(n => distance(p, bag(n)) <= BAG_REACH)))
       .sort((a, b) => cost(a) - cost(b))[0]
     if (!receiver) {
       if (!runner) this.message = '沒有空檔的二游可中繼'
@@ -1391,7 +1401,7 @@ export class Game {
   // fielding decision can change until the ball leaves the glove.
   defensiveOption(f, r) {
     const force = this.forced(r)
-    const n = force ? r.start + 1 : movingTo(r)
+    const n = force ? r.start + 1 : visibleBase(r)
     if (n < 1 || n > 4) return null
     const end = bag(n)
     const d = distance(f, end)
@@ -1431,8 +1441,15 @@ export class Game {
           // next one, even if the runner turns the instant the ball leaves.
           const flight = throwTiming(f, distance(f, partner)).duration
           const room = distance(r, partner) / (this.runnerSpeed(r) * BASE_LENGTH) - flight
-          if (room > .46 || !stable && room > .15) kind = 'tag'
-          else if (room >= -.04) {
+          // With another runner in play, leave a full turn and exchange
+          // for the next throw. Against a lone runner, shorten the flip.
+          const cushion = this.runners.length > 1 ? .46 : .22
+          if (room > cushion || (!stable && room > .15)) {
+            kind = 'tag'
+            // The second glove has already left the bag to close the gap.
+            // Time the flip to that glove, not a footrace back to the bag.
+            cost = eta - room
+          } else if (room >= -.04) {
             kind = 'toss'
             cost = eta - room
             // Lead the receiving glove into the runner's path, with enough
@@ -1447,11 +1464,15 @@ export class Game {
       }
     }
 
+    if (f.bot && !force && r.pivotAt != null && kind === 'throw' && eta > cost + .12) return null
     const margin = eta - cost
     // A close steal is worth contesting. A long, clearly late return to
     // first only vacates the better play on the lead runner.
     if (margin < (this.play.transfer ? -.39 : -.04) && kind !== 'tag') return null
-    const safe = margin >= .22
+    // With a glove on each side, a short flip can tag in the lane. It
+    // need not beat the runner all the way back to a stationary base.
+    const boxed = partner && distance(f, partner) < 10 && (kind === 'toss' || kind === 'tag')
+    const safe = margin >= (boxed ? .02 : .22)
     let priority = (safe ? 5 : 0) + Math.min(1, margin) + n * .25
     if (this.outs === 2) priority += force ? 8 - cost : -cost
     else if (force) priority += 5
@@ -1497,15 +1518,22 @@ export class Game {
     play.settledAt = null
     if (this.elapsed < this.duration) return
     if (!f.bot && f.control.movingUntil > this.time && (f.control.vx || f.control.vy)) return
+    const trapped = play.rundownId || play.chaseId
     play.chaseId = play.carryBase = play.rundownId = play.closeId = null
     const viable = active.map(r => this.defensiveOption(f, r)).filter(Boolean)
-      .sort((a, b) => b.priority - a.priority)
+    // Keep closing a live rundown. A force for the third out or a play
+    // at home can still take priority over the runner already boxed in.
+    for (const option of viable) {
+      if (trapped && option.r.id === trapped && (option.kind === 'tag' || option.kind === 'toss')) option.priority += 2
+    }
+    viable.sort((a, b) => b.priority - a.priority)
     if (!viable.length) {
       // If neither end of a distant rundown can be reached in time, get
       // the ball back to a free infielder. Keep both bags covered and avoid
       // needless relays for a routine single or a runner already sliding in.
       if (f.bot && !play.steal && !play.pickoff && this.elapsed >= .34) {
-        const stranded = active.find(r => r.progress > 1 && Math.abs(movingTo(r) - r.progress) > .25)
+        const stranded = active.find(r => r.progress > 1 && Math.abs(visibleBase(r) - r.progress) > .25 &&
+          (OUTFIELD.has(f.pos) || (r.pivotAt == null && this.time - r.turnedAt > .16)))
         if (stranded) {
           if (distance(f,stranded) > BASE_LENGTH && this.relay(stranded)) return
           // When both ends are uncovered, close the distance rather than

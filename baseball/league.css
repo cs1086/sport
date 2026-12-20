@@ -623,7 +623,12 @@
   .slam-head strong small{font-size:14px}
 }
 
-#content #watchGrand{margin-bottom:0;margin-top:3px;color:#99dbff}
+#challengeLink:empty{display:none}
+.slam-links{display:flex}
+#content .slam-links .link{margin:3px auto 0;color:#99dbff;font-size:14px}
+@media(max-width:350px){
+  #content .slam-links .link{font-size:13px;gap:4px}
+}
 #spotWrap{text-align:center}
 #spotWrap video{display:block;margin:auto;object-fit:contain;background:#020c17;
   aspect-ratio:9/16;max-height:max(210px,calc(100dvh - 292px));max-width:100%;border-radius:5px}
@@ -633,4 +638,74 @@
   #spotWrap video{max-height:calc(100dvh - 135px);width:auto}
   #content:has(#spotWrap) h2{margin-bottom:5px;font-size:20px}
   #spotWrap #spotStart{font-size:16px}
+}
+
+/* A single at-bat from the lobby. On smaller screens a saved game
+   gets the slot back. The challenge is also in the practice menu. */
+#grandNow{
+  background:repeating-linear-gradient(120deg,transparent 0 13px,#ffd5a30b 13px 14px),
+    linear-gradient(110deg,#672719,#a5381d);
+  color:#fff9ec;border-radius:0 6px 6px 0
+}
+#grandNow svg{width:25px;height:23px}
+#grandNow span{line-height:1.2;text-align:left}
+#slamNote{display:block;color:#ffdda6;font-size:11px;margin-top:2px}
+@media(max-width:1179px){
+  #careerDock.has-save #grandNow{display:none}
+}
+@media(max-width:970px){
+  #careerDock svg{display:none}
+  #careerDock button{padding-inline:8px}
+}
+@media(max-width:834px){
+  #careerDock button{padding-inline:6px;font-size:13px}
+}
+@media(max-width:740px) and (orientation:portrait){
+  #careerDock button{padding-inline:3px;font-size:14px}
+  #careerDock #career{flex:1.35}
+}
+@media(max-width:365px) and (orientation:portrait){
+  #careerDock button{font-size:13px}
+  #careerDock #career{flex:1.5}
+}
+@media(min-width:741px) and (max-width:834px){
+  #brand:has(.sport-home){font-size:23px}
+}
+@media(max-width:660px) and (orientation:landscape){
+  #brand .sport-home+img{display:none}
+}
+@media(max-width:740px) and (orientation:landscape){
+  #brand{font-size:19px}
+  #careerDock{left:49%}
+  #careerDock button{padding-inline:5px;font-size:13px}
+  #career i b{font-size:23px}
+  #slamNote{display:none}
+}
+@media(max-width:545px) and (orientation:landscape){
+  #brand>div{display:none}
+  #careerDock{left:43%}
+  #careerDock button{padding-inline:3px}
+}
+
+.challenge-actions{display:flex;gap:8px}
+.challenge-actions .recap-button{font-size:14px;flex:1;min-height:44px}
+.challenge-actions #makeChallenge{color:var(--gold)}
+#challengeCard{width:min(94vw,490px);max-height:96dvh;padding:12px;overflow:auto}
+#cardPreview{display:grid;place-items:center}
+#cardPreview canvas{display:block;width:min(100%,max(190px,calc(76dvh - 94px)));height:auto}
+.card-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:12px}
+.card-actions strong{display:none}
+.card-actions button{flex:1;min-height:46px;font-size:14px;border-radius:5px;border:1px solid var(--line)}
+.card-actions #cardShare,.card-actions #cardShare[hidden]+button{background:var(--gold);color:var(--ink)}
+.card-actions span{width:100%;font-size:13px;text-align:center}
+.card-actions span:empty{display:none}
+@media(orientation:landscape) and (max-height:590px){
+  #challengeCard[open]{display:flex;gap:14px;align-items:center;width:min(95vw,calc(74dvh + 200px))}
+  #cardPreview canvas{width:calc(74dvh - 18px)}
+  .card-actions{flex:1;margin-top:0;flex-direction:column}
+  .card-actions strong{display:block;text-align:center;margin-bottom:6px}
+}
+@media(max-width:360px){
+  .challenge-actions .recap-button{font-size:13px;gap:4px}
+  .card-actions button{font-size:13px}
 }

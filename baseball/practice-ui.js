@@ -1,7 +1,7 @@
-import { DRILLS, drillBest, dailyTrack, slamLine } from './drills.mjs?v=sport10'
-import { datestring } from './career.mjs?v=sport10'
-import { PITCHES } from './game.mjs?v=sport10'
-import { symbol, safe } from './career-ui.js?v=sport10'
+import { DRILLS, drillBest, dailyTrack, slamLine } from './drills.mjs?v=sport11'
+import { datestring } from './career.mjs?v=sport11'
+import { PITCHES } from './game.mjs?v=sport11'
+import { symbol, safe } from './career-ui.js?v=sport11'
 const $=s=>document.querySelector(s)
 const name=type=>PITCHES[type]?.name||'直球'
 const delta=v=>v==null?'—':(v>0?'+':'')+v+' ms'
@@ -74,9 +74,16 @@ export function drillReport(d,record,race){
     <div class="linescore"><table><thead><tr><th>球種</th><th>球速</th><th>時差</th><th>${pitch?'暗號':'距離'}</th><th>得分</th></tr></thead><tbody>
     ${d.attempts.map((a,i)=>`<tr><th style="--kit:${a.hr||a.perfect?'#ffcb52':'#1b476d'}">${i+1}　${name(a.type)}</th><td>${a.speed}</td><td>${delta(a.offset)}</td><td>${pitch?name(a.targetType):a.distance+' m'}</td><td class="total">${a.points}</td></tr>`).join('')}
     </tbody></table></div><p>球速單位為 km/h。負值表示偏早，正值表示偏晚。</p></details>
-    ${d.kind==='daily'?`<button class="recap-button" id="sendChallenge">${symbol('trophy')} 複製挑戰連結</button><div id="challengeLink" role="status"></div>`:''}`
+    ${d.kind==='daily'?challengeActions():''}`
 }
-export async function challengeLink(d){
+function challengeActions(){
+  return `<div class="challenge-actions">
+    <button id="makeChallenge" class="recap-button">${symbol('trophy')} 挑戰圖卡</button>
+    <button id="sendChallenge" class="recap-button">複製挑戰連結</button>
+  </div><div id="challengeLink" role="status"></div>`
+}
+function invitation(d){
+  // A fresh path excludes any previous invitation, match code and URL fragment.
   const url=new URL(location.pathname,location.origin)
   const grand=d.kind==='grand'
   let message
@@ -90,7 +97,27 @@ export async function challengeLink(d){
     url.searchParams.set('pace',d.attempts.map(row=>row.points).join('-'))
     message='我在貓哥野球「'+DRILLS[d.kind]+'」拿下 '+d.score+' 分，換你挑戰！ '+url.href
   }
+  return {grand,message,url:url.href}
+}
+export function bindChallenge(d){
+  const {grand,message,url}=invitation(d)
   const where=$('#challengeLink')
+  const card=$('#makeChallenge')
+  card.onclick=async()=>{
+    card.disabled=true
+    where.textContent='正在製作圖卡…'
+    try{
+      const {openCard}=await import('./challenge-card.js?v=sport11')
+      await openCard(d,url,message,card)
+      where.textContent=''
+    }catch{
+      where.textContent='無法製作圖卡，仍可複製挑戰連結。'
+    }finally{card.disabled=false}
+  }
+  const copy=$('#sendChallenge')
+  if(copy)copy.onclick=()=>copyInvite(where,message,grand)
+}
+async function copyInvite(where,message,grand){
   try{
     await navigator.clipboard.writeText(message)
     where.textContent=grand?'已複製滿貫挑戰連結。':'已複製今日挑戰和十球分數，可貼給朋友比賽。'
@@ -111,7 +138,11 @@ export function grandIntro(storage,target){
   <p>滿壘，落後三分。把球打出牆，四個人就能一起回家。</p>
   <p>第一球是 145 km/h 直球。已開啟自動瞄準和強振，球快到本壘時按空白鍵或「揮棒」。界外可以繼續打。</p>
   <button id="grandStart" class="primary">${symbol('play')} 挑戰這一棒</button>
-  <button id="watchGrand" class="link">${symbol('play')} 看 17 秒實戰</button>
+  <div class="slam-links">
+    <button id="watchGrand" class="link">${symbol('play')} 看 17 秒實戰</button>
+    <button id="makeChallenge" class="link">${symbol('trophy')} 邀請圖卡</button>
+  </div>
+  <div id="challengeLink" role="status"></div>
   <p class="slam-meta">${line.tries?'滿貫 '+line.slams+' / '+line.tries+'　·　最遠 '+(line.best?line.best+' m':'—'):'單一打席練習　·　獨立計分，不影響生涯'}</p>`
 }
 export function grandReport(g,line,target){
@@ -126,6 +157,5 @@ export function grandReport(g,line,target){
   return `<div class="metrics drill-metrics" style="--columns:3">${metrics.map(([val,label])=>`<div><b>${val}</b>${label}</div>`).join('')}</div>
     <p class="coach">${race||tip}</p>
     <p class="slam-meta">${line.temporary?'暫存模式　·　':''}滿貫 ${line.slams} / ${line.tries}　·　連續 ${line.streak} 棒　·　最遠 ${line.best?line.best+' m':'—'}</p>
-    <button id="sendChallenge" class="recap-button">${symbol('trophy')} 複製滿貫挑戰連結</button>
-    <div id="challengeLink" role="status"></div>`
+    ${challengeActions()}`
 }

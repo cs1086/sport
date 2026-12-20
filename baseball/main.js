@@ -1,16 +1,16 @@
-import * as field from './ballpark.js?v=sport10';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport10';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport10';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge, slamLine, slamTarget } from './drills.mjs?v=sport10';
-import { drillMenu,bindDrills,trainingBook,drillReport,challengeLink,grandIntro,grandReport } from './practice-ui.js?v=sport10';
-import { careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport10';
-import { careerPanel, safe, download } from './career-ui.js?v=sport10';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport10';
-import { receiveFrames, streamVersion } from './stream.js?v=sport10';
-import { installReplay } from './replay.js?v=sport10';
-import { createHighlights } from './highlights.js?v=sport10';
-import { gameSlots } from './season-game.mjs?v=sport10';
-import { localGameSocket } from './local-game.js?v=sport10';
+import * as field from './ballpark.js?v=sport11';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport11';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport11';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge, slamLine, slamTarget } from './drills.mjs?v=sport11';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge,grandIntro,grandReport } from './practice-ui.js?v=sport11';
+import { careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport11';
+import { careerPanel, safe, download } from './career-ui.js?v=sport11';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport11';
+import { receiveFrames, streamVersion } from './stream.js?v=sport11';
+import { installReplay } from './replay.js?v=sport11';
+import { createHighlights } from './highlights.js?v=sport11';
+import { gameSlots } from './season-game.mjs?v=sport11';
+import { localGameSocket } from './local-game.js?v=sport11';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  music:'M9 18V6l12-3v12 M9 10l12-3 M9 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M21 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
@@ -412,7 +412,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport10');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport11');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -448,6 +448,7 @@ function openGrand(){
     beginPractice({kind:'grand'});
   };
   $('#grandStart').onclick=play;
+  bindChallenge({kind:'grand',day:datestring()});
   $('#watchGrand').onclick=()=>{
     show('REPLAY  /  17 SEC','九局下的最後一棒',
       '<div id="spotWrap"><video id="grandFilm" src="./grand.mp4" playsinline controls aria-label="貓哥野球實機滿貫挑戰"></video>'+
@@ -486,6 +487,7 @@ function endPractice(){
   }
 }
 $('#trainNow').onclick=openDrills;
+$('#grandNow').onclick=openGrand;
 function selectLevel(level){
   career.update(c=>{c.difficulty=level});
   clubhouse.drawDock();modal.close();
@@ -596,7 +598,7 @@ function finishDrill(g){
     '<button id="home" class="link">回到選位</button>');
   enableReview();
   $('#againDrill').onclick=()=>beginPractice(training);
-  if($('#sendChallenge'))$('#sendChallenge').onclick=()=>challengeLink(d);
+  if($('#sendChallenge'))bindChallenge(d);
   $('#fromDrill').onclick=()=>{
     modal.close();endPractice();
     if(saved)return clubhouse.launch(false,saved);
