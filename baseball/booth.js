@@ -1,9 +1,11 @@
-import { calls } from './calls.js?v=sport9'
+import { calls } from './calls.js?v=sport10'
 
 // Only react to public events. In particular, no voice can give away a sign,
 // a queued steal, or the outcome of a fly ball before the umpire calls it.
 export function commentary(before, state, variant = false) {
   const { phase, score, batting, message = '', pitch, runners } = state
+  if (state.practice && phase === 'over') return null
+  if (state.practice?.kind==='grand'&&phase==='ready'&&(!before||before.phase==='over'))return 'loaded'
   if (!before || before.phase === 'over') return phase === 'ready' ? (variant || state.duration < 2 ? 'playball' : 'open') : null
   if (runners?.some(r => r.stealing && !before.runners?.find(p => p.id === r.id)?.stealing)) return 'steal'
   if (phase === 'throw' && !state.stealPlay) {
@@ -14,7 +16,12 @@ export function commentary(before, state, variant = false) {
     }
   }
   if (phase === before.phase) return null
-  if (phase === 'over') return score[0] === score[1] ? 'draw' : score[1] > score[0] ? 'win' : 'away'
+  if (phase === 'over') {
+    if(score[0]===score[1])return 'draw'
+    const winner=score[1]>score[0]?1:0
+    const club=state.clubs?.[winner]??winner
+    return club===0?'away':club===1?'win':null
+  }
   if (phase === 'ready') {
     if (before.batting !== batting) return batting && state.inning === state.innings ? 'last' : 'change'
     if (state.balls === 3 && state.strikes === 2 && (before.balls !== 3 || before.strikes !== 2)) return 'full'
@@ -73,9 +80,9 @@ export function commentary(before, state, variant = false) {
 }
 
 const tracks = {
-  booth: './sound/booth.mp3?v=sport9',
-  stands: './sound/stands.mp3?v=sport9',
-  bat: './sound/crack.wav?v=sport9',
+  booth: './sound/booth.mp3?v=sport10',
+  stands: './sound/stands.mp3?v=sport10',
+  bat: './sound/crack.wav?v=sport10',
 }
 
 export function createBooth(context, output, musicBus) {
@@ -93,7 +100,7 @@ export function createBooth(context, output, musicBus) {
       .then(buffer => {
         buffers[key] = buffer
         if (key === 'booth' && latest?.phase === 'ready' && latest.time < 1.4 && enabled && speaking) {
-          announce(latest.duration < 2 ? 'playball' : 'open', 1)
+          announce(commentary(null,latest), 1)
         }
       }).catch(() => {}) // Synthesised effects still work if a sample is unavailable.
   }

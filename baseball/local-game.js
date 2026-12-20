@@ -1,8 +1,11 @@
-import { Game, START, POS } from './game.mjs?v=sport9';
+import { Game, START, POS } from './game.mjs?v=sport10';
+import { lengthOf } from './career.mjs?v=sport10';
+import { saveGame, loadGame } from './season-game.mjs?v=sport10';
 
 // The static build runs the same simulation and delivers the same JSON events
 // as the server. Nothing in a solo match depends on a network connection.
-export function localGameSocket() {
+export function localGameSocket(slots) {
+  let suspended=false, options={}, pace=1;
   const id = 'local-player';
   const step = 1 / 30;
   let game = null;
@@ -29,14 +32,37 @@ export function localGameSocket() {
         case 'start':
         case 'replay':
           if (game && game.phase !== 'over') break;
-          configure(msg);
-          game = new Game([profile], innings);
+          suspended=false;
+          if(msg.resume){
+            try{
+              ({game,profile,options}=loadGame(msg.resume));
+              innings=game.innings;
+            }catch{
+              game=null;
+              emit({type:'error',text:'無法續打這場比賽，請重新開賽。'});
+              break;
+            }
+          }else{
+            configure(msg);
+            options=msg.options||{};
+            game = new Game([profile], innings, Math.random, options);
+            checkpoint();
+          }
+          pace=1;
           room();
-          emit({type: 'frame', s: game.state(id)});
+          emit({type: 'frame', s: {...game.state(id),recent:game.pitchHistory.slice(-9)}});
           resume();
           break;
+        case 'pause':
+          suspended=!!msg.paused;
+          if(suspended)pause();
+          else resume();
+          break;
+        case 'tempo':
+          pace=msg.fast?5:1;
+          break;
         case 'input':
-          if (game && (!document.hidden || msg.act==='bunt' && msg.held===false)) {
+          if (game && !suspended && (!document.hidden || msg.act==='bunt' && msg.held===false)) {
             const subframe=previous===null?0:remaining+(performance.now()-previous)/1000;
             game.input(id,msg,subframe);
           }
@@ -78,6 +104,12 @@ export function localGameSocket() {
   };
 
   function emit(message) {
+    // Game.state already detaches every mutable position and stat. Avoid
+    // allocating a second JSON copy of all eighteen players on every tick.
+    if(message.type==='frame'&&socket.onframe){
+      queueMicrotask(()=>{if(socket.readyState===1)socket.onframe(message)});
+      return;
+    }
     const data = JSON.stringify(message);
     queueMicrotask(() => {
       if (socket.readyState === 1) socket.onmessage?.({data});
@@ -94,19 +126,25 @@ export function localGameSocket() {
       team: msg.team === 0 || msg.team === 1 ? msg.team : profile?.team ?? 1,
       pos: POS.includes(msg.pos) ? msg.pos : profile?.pos ?? 'SS',
     };
-    if (msg.innings === 1 || msg.innings === 3) innings = msg.innings;
+    innings = lengthOf(msg.innings,innings);
   }
   function room() {
     emit({type: 'room', code: 'SOLO', host: id, players: [profile], solo: true, innings, started: !!game});
   }
 
+  function checkpoint(){
+    if(slots && !options.practice){
+      const data=saveGame(game,profile,options);
+      if(data)slots.save(game.league,data);
+    }
+  }
   function pause() {
     if (frame !== null) cancelAnimationFrame(frame);
     frame = previous = null;
     remaining = 0;
   }
   function resume() {
-    if (game && game.phase !== 'over' && !document.hidden && frame === null) {
+    if (game && !suspended && game.phase !== 'over' && !document.hidden && frame === null) {
       frame = requestAnimationFrame(tick);
     }
   }
@@ -116,14 +154,23 @@ export function localGameSocket() {
   }
   function tick(now) {
     frame = null;
-    if (!game || document.hidden) return pause();
+    if (!game || suspended || document.hidden) return pause();
     // Fixed steps preserve pitch timing on high-refresh screens. Discard long
     // stalls instead of fast-forwarding through a player's turn on return.
     remaining += previous === null ? 0 : Math.min(0.1, (now - previous) / 1000);
     previous = now;
     if (remaining >= step) {
       while (remaining >= step && game.phase !== 'over') {
-        game.step(step);
+        // Speed through CPU teammates only. A plate appearance or a runner
+        // controlled by this player always resumes at normal speed.
+        for(let i=0;i<pace;i++){
+          const watching=game.batter.team===profile.team&&game.batter.bot&&!game.controlledRunner(id);
+          if(i>0&&!watching)break;
+          const phase=game.phase;
+          game.step(step);
+          if(game.phase!==phase&&(game.phase==='result'||game.phase==='ready'))checkpoint();
+          if(game.phase==='over'||!watching)break;
+        }
         remaining -= step;
       }
       emit({type: 'frame', s: game.state(id)});

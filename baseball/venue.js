@@ -344,7 +344,7 @@ export function boardDisplay(group) {
   for(const [x,tone] of [[0,'#143766'],[.38,'#0c233f'],[.5,'#10202b'],[.62,'#2b2029'],[1,'#612d2a']]) bg.addColorStop(x,tone)
   let last
   group.userData.setScore = (home=0,away=0,inning=1,g={})=>{
-    const key = [home,away,inning,g.batting,g.balls,g.strikes,g.outs,g.phase==='over'].join('/')
+    const key = [home,away,inning,g.batting,g.balls,g.strikes,g.outs,g.phase==='over',g.clubs?.join(',')].join('/')
     if(key===last) return
     last=key
     c.fillStyle=bg
@@ -360,12 +360,13 @@ export function boardDisplay(group) {
     lettering(c,'S U N P O R T    P A R K','900 63px Arial, sans-serif','#f4e1b9',768,72,965)
     for (const side of [-1,1]) {
       const blue = side<0, x = 768+side*466
-      const color = blue ? '#62c5f4' : '#ff8868'
+      const id=g.clubs?.[blue?1:0]??(blue?1:0)
+      const color=['#ff8868','#62c5f4','#61edcc','#dda1ff'][id]
       c.fillStyle = color
       c.fillRect(x-286,116,572,8)
       c.fillRect(x+side*215-56,44,112,9)
       c.fillRect(x+side*121-29,44,58,9)
-      lettering(c,blue?'HARBOR':'SOLAR','italic 1000 94px Arial, sans-serif',color,x,220,458)
+      lettering(c,['SOLAR','HARBOR','FALCONS','THUNDER'][id],'italic 1000 94px Arial, sans-serif',color,x,220,458)
       lettering(c,blue?home:away,'1000 276px Arial, sans-serif','#f4f0df',x,465,441)
     }
     lettering(c,g.phase==='over'?'FINAL':g.batting===1?'BOT':'TOP','900 64px Arial','#f1c169',768,226,285)
@@ -384,4 +385,62 @@ export function boardDisplay(group) {
   }
   group.userData.setScore()
   return display
+}
+
+// The backstop fills the frame through the long centre-field lens.
+// Leave the middle dark so neither a logo nor a bright stripe hides a pitch.
+export function backstopMap() {
+  return texture(2048,384,c=>{
+    const pad=c.createLinearGradient(0,0,0,384)
+    for(const [p,color] of [[0,'#061824'],[.08,'#163849'],[.22,'#183e53'],[.86,'#0a243a'],[1,'#071925']])pad.addColorStop(p,color)
+    c.fillStyle=pad
+    c.fillRect(0,0,2048,384)
+    for(let i=0;i<8;i++){
+      const x=i*256
+      const seam=c.createLinearGradient(x,0,x+256,0)
+      for(const [p,col] of [[0,'#041326ef'],[.015,'#f1fafe15'],[.04,'#d0fff800'],[.96,'#d0fff800'],[1,'#07101ec7']])seam.addColorStop(p,col)
+      c.fillStyle=seam
+      c.fillRect(x,0,256,384)
+      for(const d of [10,246])stroke(c,'#09202dcc',1,[x+d,3],[x+d,381])
+    }
+    for(const s of [-1,1]){
+      c.save()
+      c.translate(1024+s*619,192)
+      c.fillStyle='#081726'
+      c.beginPath();c.roundRect(-315,-116,630,232,17);c.fill()
+      c.strokeStyle='#305267';c.lineWidth=4;c.stroke()
+      const inner=c.createLinearGradient(0,-107,0,107)
+      inner.addColorStop(0,s>0?'#193557':'#0b3e4b')
+      inner.addColorStop(1,s>0?'#0e2442':'#0d2b37')
+      c.fillStyle=inner
+      c.fillRect(-305,-106,610,212)
+      c.save()
+      c.beginPath();c.rect(-305,-106,610,212);c.clip()
+      for(let i=-350;i<=370;i+=27)stroke(c,'#5da7b41a',10,[i-40,126],[i+40,-126])
+      c.restore()
+      for(const x of [-309,309])for(const y of [-109,109])oval(c,x,y,3,3,'#647780')
+      c.fillStyle='#fabd5d'
+      c.fillRect(-276,61,60,5);c.fillRect(216,61,60,5)
+      if(s<0){
+        c.beginPath();c.arc(-211,-15,53,Math.PI,Math.PI*2);c.fill()
+        for(let i=0;i<3;i++)stroke(c,'#77bec7',6,[-265+i*10,i*12],[-239+i*10,-3+i*12],[-182-i*10,4+i*12],[-156-i*10,i*12])
+      }else{
+        c.save()
+        c.translate(-218,-18); c.rotate(.18)
+        oval(c,0,0,52,52,'#f6c46d')
+        for(const d of [-1,1]){
+          c.beginPath();c.arc(d*55,0,41,d===1?2.12:-1.02,d===1?4.16:1.02);c.lineWidth=5
+          c.strokeStyle='#894135';c.stroke()
+          for(let j=-2;j<=2;j++)stroke(c,'#894135',3,[d*(7+j*j*4),j*13],[d*(20+j*j*4),j*13-5])
+        }
+        c.restore()
+      }
+      lettering(c,s<0?'SUNPORT':'MAO GE','italic 900 85px Arial','#d5e4e4',63,14,393)
+      lettering(c,s<0?'S E A S I D E    P A R K':'B A S E B A L L    C L U B','bold 29px Arial','#93b7cd',0,73,386)
+      for(let y=-103;y<106;y+=5)stroke(c,'#0117212a',1.5,[-304,y],[304,y])
+      c.restore()
+    }
+    for(let j=0;j<2048;j+=15)for(const y of [14,369])stroke(c,'#a4b2bc31',1,[j,y],[j+9,y])
+    stroke(c,'#04151e',6,[0,361],[2048,361])
+  })
 }

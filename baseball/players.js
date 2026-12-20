@@ -9,7 +9,9 @@ export const THROW_RELEASE = .55
 const white = 0xfffaf0, ink = 0x161b2b, shoe = 0x252d3d
 const teams = [
   { main: 0xf35327, dark: 0x922e25, light: 0xffc869, letter: 'S', name:'SOLAR' },
-  { main: 0x1757bc, dark: 0x103369, light: 0x62cbff, letter: 'H', name:'HARBOR' }
+  { main: 0x1757bc, dark: 0x103369, light: 0x62cbff, letter: 'H', name:'HARBOR' },
+  { main:0x008779, dark:0x084840, light:0xa0ffe4, letter:'F', name:'FALCONS' },
+  { main:0x8746cb, dark:0x462279, light:0xffcc77, letter:'T', name:'THUNDER' }
 ]
 const uniform = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.77 })
 const gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 })
@@ -106,10 +108,15 @@ function attach(parent,key,build,material=uniform) {
 }
 
 const css = n=>'#'+n.toString(16).padStart(6,'0')
-function printedKit(team,id) {
+function printedKit(team,id,label='') {
   const cap=id===undefined
-  const key=team.letter+(cap?'cap':id)
-  if(prints.has(key))return prints.get(key)
+  const key=team.letter+(cap?'cap':label?'player':id)
+  if(prints.has(key)){
+    const prior=prints.get(key)
+    if(!label||prior.userData.lettering===id+':'+label)return prior
+    prior.map.dispose()
+    prior.dispose()
+  }
   if(typeof document==='undefined')return uniform
   const canvas=document.createElement('canvas')
   canvas.width=cap?512:1024
@@ -159,7 +166,7 @@ function printedKit(team,id) {
     ctx.restore()
     patch(id,347,357,92,90,'#fff6e6',navy)
     const name=['KAO','LIN','CHEN','HSU','WANG','LEE','WU','CHANG','CHOU','TSAI'][id%10]
-    patch(name,768,135,56,259,'#fff7e3',navy)
+    patch(label||name,768,135,56,259,'#fff7e3',navy)
     patch(id,768,392,266,257,'#fff7e3',navy)
     // Dark and light thread lines are filtered down to smooth fabric at distance.
     ctx.strokeStyle='rgba(35,20,30,.095)'
@@ -177,6 +184,7 @@ function printedKit(team,id) {
   const material=textile.clone()
   material.map=map
   material.roughness=cap?.65:.85
+  if(label)material.userData.lettering=id+':'+label
   prints.set(key,material)
   return material
 }
@@ -682,6 +690,14 @@ export function makePlayer(team,number) {
   const root=new THREE.Group()
   const hips=attach(root,'belt',waistband)
   const body=attach(root,'body'+style.letter+id,p=>jersey(p,style,skin),printedKit(style,id))
+  const standardKit=body.material
+  let customization=''
+  function uniformFor(number,name){
+    const tag=name?number+':'+name:number&&number!==id?String(number):''
+    if(tag===customization&&(!name||body.material===prints.get(style.letter+'player')))return
+    customization=tag
+    body.material=tag?printedKit(style,number,name):standardKit
+  }
   const chestPad=attach(body,'chest',padding)
   const face=attach(root,'face'+skin+hair+(id%3),p=>head(p,profile,hair,id),complexion)
   const crest=printedKit(style)
@@ -748,6 +764,8 @@ export function makePlayer(team,number) {
     const dive=diving?smooth(p,0,1):0
     const jump=jumping?p:0, reachUp=smooth(jump,0,.48)
     const swing=pose==='swing'?p:0
+    const style=motion?.stance
+    const compact=style==='compact',flared=style==='open',kick=style==='kick'
     const release=pitching?.72:THROW_RELEASE
     const wind=smooth(p,0,release-.2)
     const drive=smooth(p,release-.27,release)
@@ -786,8 +804,10 @@ export function makePlayer(team,number) {
       // Vary the ready stance by hitter. Settle the waggle during the
       // stride so the barrel still crosses the exact aimed point at impact.
       const ready=1-smooth(swing,0,.18)+smooth(swing,.86,1)
-      const waggle=ready*(.076*sin(time*4.21+id)+.029*sin(time*6.78+id*.5))
-      const open=ready*((id%3)-1)
+      const gather=1-smooth(swing,.105,.285)+smooth(swing,compact?.918:.85,1)
+      const waggle=(compact?.42:1)*ready*(.076*sin(time*4.21+id)+.029*sin(time*6.78+id*.5))
+      const open=style?0:ready*((id%3)-1)
+      const flare=flared?gather:0
       const turn=smooth(swing,.19,.52)
       const touch=smooth(swing,.213,.441)
       const follow=smooth(swing,.43,.8)
@@ -798,28 +818,28 @@ export function makePlayer(team,number) {
       const across=plane*min(1,max(-1,batAim?.[0]||0))
       const high=plane*min(1,max(-1,batAim?.[1]||0))
       const low=max(0,-high)
-      yaw=1.61-.203*load+.77*turn+.99*follow-1.76*reset+.012*pulse-.085*open+.12*waggle
-      hipYaw=1.74+.97*legs+.316*follow-1.286*reset-.12*open+.009*ready*pulse
+      yaw=1.61-.203*load+.77*turn+.99*follow-1.76*reset+.012*pulse-.085*open+.12*waggle+.145*flare
+      hipYaw=1.74+.97*legs+.316*follow-1.286*reset-.12*open+.009*ready*pulse+.193*flare
       look=2.91-.215*touch+.41*follow-.195*reset-.16*across
       nod=.09+.23*touch-.26*follow+.03*reset-.142*high-.055*(motion?.trackY||0)*(1-touch)
       lean=.183+.018*load-.044*touch-.015*follow+.059*reset+.065*across+.103*low
       roll=-.063-.064*load+.142*touch+.024*follow-.166*reset-.09*across-.20*low
-      y=.827+.003*pulse-.035*load+.009*touch-.012*follow+.003*reset-.11*low
+      y=.827+.003*pulse-.035*load+.009*touch-.012*follow+.003*reset-.11*low-(compact?.046:0)*gather
       z=.032+.073*load-.114*legs-.017*follow+.131*reset+.022*across
-      x=.119*across+.008*pulse*ready
+      x=.119*across+.008*pulse*ready-.043*flare
 
       // The handle and barrel share a single rigid frame. For an outside
       // pitch reach across the plate; on a low pitch bend at the hips too.
-      const side=-.234-.023*touch+.484*follow-.461*reset
+      const side=-.234-.023*touch+.484*follow-.461*reset+(flared?.047:kick?-.036:0)*gather
       const extend=smooth(swing,.43,.53)-smooth(swing,.53,.704)
-      const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.226*reset*(1-reset)+.044*reset+.15*waggle
+      const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.226*reset*(1-reset)+.044*reset+.15*waggle+(compact?.013*gather:0)
         +extend*(.222-.162*low-.081*max(0,high))
       club.position.set(cos(yaw)*side+sin(yaw)*front+.165*across,
-        y+.56-.403*touch+.418*follow-.015*reset+.28*high+.156*low,
+        y+.56-.403*touch+.418*follow-.015*reset+.28*high+.156*low+(compact?-.074:kick?.036:0)*gather,
         z-sin(yaw)*side+cos(yaw)*front-.022*across)
       const sweep=smooth(swing,.2,.66)
       const a=PI/2-.104+.098*open+waggle+.024*across+4.95*(sweep-.5)+1.03*follow+(2*PI-5.98)*reset
-      const level=1.13+.018*pulse-.062*open+waggle*.62-1.226*touch+1.07*follow+.156*reset+.44*sin(PI*reset)
+      const level=1.13+.018*pulse-.062*open+waggle*.62-1.226*touch+1.07*follow+.156*reset+.44*sin(PI*reset)+(compact?-.34:kick?.255:flared?-.16:0)*gather
       const rise=-.052+.14*high-.046*low, run=.518+.135*across
       const elevation=level+Math.atan2(rise,run)-Math.atan2(-.052,.518)
       barrel.set(sin(a)*cos(elevation),sin(elevation),cos(a)*cos(elevation))
@@ -1033,8 +1053,14 @@ export function makePlayer(team,number) {
         const pivot=smooth(swing,.203,.62)-reset
         if(s>0) {
           // Plant the lead foot before contact and lift it again to reset.
-          foot.position.set(.032,.083+.133*sin(PI*smooth(swing,0,.317))+.047*sin(PI*reset),-.358-.105*step)
-          footYaw=2.018+.49*step
+          const strideLift=sin(PI*smooth(swing,0,.317))
+          const gather=1-step
+          const height=compact?.042:kick?.312:.133
+          foot.position.set(.032-(flared?.156:0)*gather,
+            .083+height*strideLift+.047*sin(PI*reset),
+            -.358-.105*step+(kick?.155*strideLift:compact?-.065*gather:0))
+          footYaw=2.018+.49*step+(flared?.24:0)*gather
+          if(kick)toe=.31*strideLift
         } else {
           // The rear heel turns about the planted ball of the foot.
           toe=.58*pivot
@@ -1096,7 +1122,7 @@ export function makePlayer(team,number) {
     releasePoint.position.copy(fieldDive?l:r)
   }
   update()
-  return {root,update,releasePoint,body,face,club,glove,sides}
+  return {root,update,uniformFor,releasePoint,body,face,club,glove,sides}
 }
 
 // Umpires have their own kit and skeleton. Sharing the construction tools

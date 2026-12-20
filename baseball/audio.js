@@ -1,8 +1,8 @@
-import { createBooth } from './booth.js?v=sport9'
+import { createBooth } from './booth.js?v=sport10'
 
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
-let context, output, noise, score, loading, previous, booth, musicBus
+let context, output, limiter, noise, score, loading, previous, booth, musicBus
 let sound = true, music = true, commentary = true, fans = true
 const audible = () => context && sound && !document.hidden
 const playing = () => previous && previous.phase !== 'over'
@@ -17,7 +17,7 @@ export function unlockAudio() {
     output.gain.value = sound ? 1 : 0
     musicBus = context.createGain()
     musicBus.connect(output)
-    const limiter = context.createDynamicsCompressor()
+    limiter = context.createDynamicsCompressor()
     limiter.threshold.value = -9
     limiter.ratio.value = 5
     limiter.attack.value = .003
@@ -58,7 +58,7 @@ function mix() {
   if (!booth && audible()) booth = createBooth(context, output, musicBus)
   booth?.sync(audible(), previous, commentary, fans)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport9').then(({matchScore})=>{
+    loading=import('./score.js?v=sport10').then(({matchScore})=>{
       score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})
@@ -248,4 +248,33 @@ export function playTransition(before, state, play) {
       (before.phase==='throw' || before.phase==='play' && state.outs>before.outs))) {
     play('catch')
   }
+}
+
+// Link the game's existing mix to the local clip. Never request a device.
+export function captureGameAudio() {
+  if(!audible()||!context.createMediaStreamDestination)return null
+  try {
+    const clip=context.createMediaStreamDestination()
+    limiter.connect(clip)
+    // Stop the live call before re-scoring the recording. The paused
+    // game keeps its own prior frame so a replay cannot trigger it again.
+    booth?.sync(false,previous,commentary,fans)
+    booth?.sync(true,previous,commentary,fans)
+    return {
+      stream:clip.stream,
+      advance(before,g){
+        playTransition(before,g,playSound)
+        // Only announce plays with room for the complete line. A recording
+        // of a short ruling still gets the glove, bat and umpire effects.
+        if(before.phase!==g.phase&&(g.phase==='play'&&g.ballPath?.range>85||
+          g.phase==='result'&&g.ballPath?.homeRun))booth?.update(before,g)
+      },
+      close(){
+        limiter.disconnect(clip)
+        for(const track of clip.stream.getTracks())track.stop()
+        booth?.sync(false,previous,commentary,fans)
+        mix()
+      }
+    }
+  } catch { return null }
 }

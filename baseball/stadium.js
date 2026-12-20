@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport9'
-import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay } from './venue.js?v=sport9'
+import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport10'
+import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport10'
 
 const { PI, sin, cos, hypot } = Math
 const CREAM = 0xfff3d7
@@ -100,6 +100,36 @@ class Cards extends Scenery {
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.rgb,3))
     g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2))
     const mat=new THREE.MeshBasicMaterial({map,vertexColors:true,alphaTest,side:THREE.DoubleSide})
+    if(alphaTest){
+      // The four vertices of a fan share a seed. Keep their feet on the
+      // step and move the shoulders in staggered, section-wide waves.
+      const seeds=new Float32Array(this.xyz.length/3*2)
+      for(let q=0;q<this.xyz.length/12;q++){
+        const phase=(Math.sin(q*73.137)*9121)%6.28
+        for(let k=0;k<4;k++){
+          seeds[q*8+k*2]=phase
+          seeds[q*8+k*2+1]=k<2?0:1
+        }
+      }
+      g.setAttribute('spectator',new THREE.BufferAttribute(seeds,2))
+      const crowdBeat={value:new THREE.Vector2()}
+      mat.onBeforeCompile=shader=>{
+        shader.uniforms.crowdBeat=crowdBeat
+        shader.vertexShader='uniform vec2 crowdBeat; attribute vec2 spectator;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          float wave = 0.5 + 0.5 * sin(crowdBeat.x * 3.4 + position.x * .21 + position.z * .07);
+          float up = sin(crowdBeat.x * 5.8 + spectator.x);
+          float cheer = crowdBeat.y * (wave * .50 + .50);
+          transformed.y += spectator.y * (.019 * up + cheer * (.215 + .155 * up));
+          transformed.x += spectator.y * (.015 + cheer*.032) * sin(crowdBeat.x*3.7+spectator.x);
+        `)
+      }
+      let reactivity=0
+      parent.userData.cheer=(time,energy,dt)=>{
+        reactivity+=(energy-reactivity)*(1-Math.exp(-Math.max(0,dt)*(energy>reactivity?8:2.6)))
+        crowdBeat.value.set(time,reactivity)
+      }
+    }
     const model=new THREE.Mesh(g,mat)
     model.name=name
     parent.add(model)
@@ -255,6 +285,7 @@ function stands(group,outline,rand,lights) {
       for(let j=0;j<8;j++) shade.panel(left(.3)+j*1.24,6,-.27,.036,5.58,0x1a3339)
       continue
     }
+    if(i===19)lights.backstop=sign(group,backstopMap(),len,wall-.05,x,wall*.5,z-.083,angle).material
     const bs = Math.max(1,Math.round(len/10))
     const adIndices = [5,1,0,3,4,2,7,0,0,1,6,0,4,7,2,5]
     for(let k=0;k<bs;k++) {
@@ -451,6 +482,7 @@ function setLighting(group,lights) {
     lights.windows.color.setScalar(trim*.89)
     lights.crowd.color.set(crowd)
     lights.ads.color.set(ads)
+    lights.backstop.color.set(ads)
     lights.trim.color.setScalar(trim)
     lights.lamps.color.setScalar(power)
     lights.bloom.opacity=glow

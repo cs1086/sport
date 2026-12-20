@@ -14,6 +14,20 @@ const faces = SIDELINES.slice(1).map(([x,y], i) => {
   const nx = (v-y)/len, ny = (x-u)/len
   return { nx, ny, limit: nx*x + ny*y }
 })
+// Keep a player's centre a shoulder width inside the padded wall, while
+// retaining tangential motion on a running catch or a sliding dive.
+export function stayInside(f, clearance=.38) {
+  const limit=WALL-clearance
+  const length=Math.hypot(f.x,f.y)
+  if(length>limit){f.x*=limit/length;f.y*=limit/length}
+  if(Math.abs(f.x)<=f.y&&length<POLE-clearance)return
+  for(const face of faces){
+    const {nx,ny,limit}=face
+    const past=nx*f.x+ny*f.y-limit+clearance
+    if(past>0){f.x-=nx*past;f.y-=ny*past}
+  }
+}
+
 export const PHYSICS_STEP = 1 / 120
 export const GRAVITY = 9.81
 export const BASE_OFFSET = 19.4
@@ -43,11 +57,11 @@ export function onClay(x, y) {
 export function strikeBall(pitch, aim, power, timing, quality) {
   const [x, y] = pitch.aim
   const under = y - aim[1], across = x - aim[0]
-  const attack = 2 + power * 26 - y * 3
-  const loft = clamp(attack + under * 63, -48, 72)
+  const attack = 2 + power * 26 - y * 3 - (pitch.type==='sinker'?5:pitch.type==='split'?3:0)
+  const loft = clamp(attack + under * 60, -48, 72)
   const spray = timing * 1.03 + x * .27 + across * .32 - .30 * (1 - power)
-  const energy = .39 + .61 * clamp(quality, 0, 1) ** .72
-  const speed = (24.5 + power * 22 + (pitch.speed - 140) * .043) * energy
+  const energy = .39 + .61 * clamp(quality, 0, 1) ** .53
+  const speed = (24.5 + power * 22 + 19 * power * (1-power) + (pitch.speed - 140) * .043) * energy
   const spin = clamp((loft - 4) * 84 + under * 1750 + (pitch.type === 'curve' ? 300 : 0), -2600, 3900)
   const side = clamp(1400 * timing + across * 1200, -1850, 1850)
   return { speed, loft, spray, spin, side }
@@ -149,7 +163,18 @@ function integrate({ x, y, z }, { speed, loft, spray, spin, side }) {
       }
     }
     let padding = null
-    if (overRail) {
+    if (homer) {
+      // A fair ball scores at the plane of the wall. Track the trip into
+      // the stands separately from the projected field-level distance.
+      const depth=Math.max(0,Math.hypot(x+dx,y+dy)-WALL)
+      const eye=Math.abs(x+dx)<10&&depth<10
+      const occupied=eye?9.05:WALL_HEIGHT+1.24+Math.max(0,depth-1)*.405/.815
+      if(!seats&&z+dz<=occupied)seats={t:t+dt,x:x+dx,y:y+dy,z:z+dz}
+      if(z+dz<=RADIUS&&dz<0){
+        fraction=clamp((RADIUS-z)/dz,.0001,1)
+        impact='carry'
+      }
+    } else if (overRail) {
       let depth = 0
       for (const { nx, ny, limit } of faces) depth = Math.max(depth, nx*(x+dx) + ny*(y+dy) - limit)
       if (z + dz <= standsHeight(depth)) impact = 'seats'
@@ -196,6 +221,7 @@ function integrate({ x, y, z }, { speed, loft, spray, spin, side }) {
       } else if (impact) fairPoint = point
     }
     points.push(point)
+    if(impact==='carry')break
     if (impact === 'seats') {
       seats = point
       break
@@ -208,8 +234,8 @@ function integrate({ x, y, z }, { speed, loft, spray, spin, side }) {
           continue
         }
       } else if (!ground && z - RADIUS > WALL_HEIGHT) {
-        homer = true
-        break
+        homer = overRail = true
+        continue
       }
       // Reflect the normal component off the padding, preserving the
       // direction along the fence. A carom is no longer a catchable fly.

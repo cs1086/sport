@@ -1,5 +1,7 @@
-import { Game, START, POS } from './game.mjs?v=sport9';
-import { listenTabs, connectTab } from './tab-link.js?v=sport9';
+import { sendFrames, receiveFrames, streamVersion } from './stream.js?v=sport10';
+import { lengthOf } from './career.mjs?v=sport10';
+import { Game, START, POS } from './game.mjs?v=sport10';
+import { listenTabs, connectTab } from './tab-link.js?v=sport10';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => alphabet[b % 32]).join('');
@@ -16,6 +18,7 @@ export function peerGameSocket() {
   let peer, upstream, timeout, ticker, reconnect, closeTabs;
   let code, host, game, innings, joined = false, lastTick = 0;
   const members = new Map();
+  const writers = new WeakMap();
 
   function emit(message) {
     const data = JSON.stringify(message);
@@ -67,6 +70,7 @@ export function peerGameSocket() {
     if (!link.open) return;
     if (message.type === 'frame' && message.s.phase !== 'over' &&
         link.dataChannel?.bufferedAmount > 65536) return;
+    if(message.type==='frame'&&writers.has(link))message=writers.get(link)(message.s);
     try { link.send(message)?.catch(() => link.close()); }
     catch { link.close(); }
   }
@@ -107,8 +111,8 @@ export function peerGameSocket() {
   }
 
   function start(m) {
-    innings = m.innings === 1 ? 1 : m.innings === 3 ? 3 : innings;
-    game = new Game(roster(), innings);
+    innings = lengthOf(m.innings, innings);
+    game = new Game(roster(), innings, Math.random, {multiplayer:true});
     lobby();
     broadcast({ type: 'frame', s: game.state() });
     clearInterval(ticker);
@@ -167,6 +171,7 @@ export function peerGameSocket() {
       const player = members.get(link);
       if (player) handle(player, m, link);
       else if (m.type === 'join' && m.code === code) {
+        if(m.stream===streamVersion)writers.set(link,sendFrames());
         enter(link, m);
         if (members.has(link)) clearTimeout(deadline);
       }
@@ -177,11 +182,14 @@ export function peerGameSocket() {
     let userId;
     if (!link) return exit(unavailable);
     upstream = link;
+    const expand=receiveFrames();
     const dropped = () => { if (upstream === link) exit(joined ? lost : unavailable); };
     link.on('close', dropped);
     link.on('error', dropped);
     link.on('data', data => {
       if (upstream !== link || !data || typeof data.type !== 'string') return;
+      data=expand(data);
+      if(!data)return;
       if (!joined && data.type === 'error') return exit(clean(data.text, 90) || unavailable);
       if (data.type === 'hello') {
         if (userId || typeof data.id !== 'string' || !data.id) return;
@@ -197,7 +205,7 @@ export function peerGameSocket() {
       if (data.type === 'frame' && (!Array.isArray(data.s?.players) || !data.s.stats?.[userId])) return;
       emit(data);
     });
-    const request = () => send(link, { ...m, code });
+    const request = () => send(link, { ...m, code, stream:streamVersion });
     if (link.open) request();
     else link.on('open', request);
   }
@@ -206,7 +214,7 @@ export function peerGameSocket() {
     const creating = m.type === 'create';
     code = creating ? makeCode() : clean(m.code, 5).toUpperCase();
     if (!/^[A-Z2-9]{5}$/.test(code)) return exit('請輸入五碼房間代碼');
-    innings = m.innings === 1 ? 1 : 3;
+    innings = lengthOf(m.innings);
     timeout = setTimeout(() => exit('連線逾時，請確認房號或換個網路再試'), 18000);
     if (creating) connectPeer(m, attempt);
     else closeTabs = connectTab(code, link => join(link, m), () => connectPeer(m, attempt));
