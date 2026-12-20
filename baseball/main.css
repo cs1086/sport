@@ -1110,17 +1110,21 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   #hud[data-mode=pitch]:has(#sign:not([hidden])) #identity b{min-width:44px;clip-path:none;padding:0}
   #hud[data-mode=pitch]:has(#sign:not([hidden])) #identity :is(span,svg){display:none}
   #sign{top:calc(var(--top) + 102px);left:calc(var(--left) + 49px);min-height:44px;line-height:1.23;padding-block:4px}
-  #hud[data-mode=pitch]:not(:has(#radar:not([hidden]))) #pitchReview:not(:has(#playStats:not([hidden]))){
-    top:calc(var(--top) + 102px);padding:6px 7px 7px 11px;gap:11px
+}
+@media(max-width:599px) and (orientation:portrait){
+  #hud:is([data-mode=pitch],[data-mode=bat]):not(:has(#radar:not([hidden]))) #pitchReview:not(:has(#playStats:not([hidden]))){
+    top:calc(var(--top) + 100px);padding:4px 8px 4px 12px;gap:12px
   }
-  #hud[data-mode=pitch] .miniZone{width:25px;height:34px}
+  #hud:is([data-mode=pitch],[data-mode=bat]) #pitchReview :is(strong,span){font-size:12px}
+  #hud:is([data-mode=pitch],[data-mode=bat]) #pitchReview b{font-size:21px}
+  #hud:is([data-mode=pitch],[data-mode=bat]) .miniZone{width:25px;height:34px}
 }
 @media(max-width:359px) and (orientation:portrait){
-  #hud[data-mode=pitch] #gameLog{max-width:calc(100vw - 164px);padding-inline:5px}
-  #hud[data-mode=pitch] #view{display:flex;top:calc(var(--top) + 52px)}
+  #hud:is([data-mode=pitch],[data-mode=bat]) #gameLog{max-width:calc(100vw - 164px);padding-inline:5px}
+  #hud:is([data-mode=pitch],[data-mode=bat]) #view{display:flex;top:calc(var(--top) + 52px)}
   #sign{font-size:11px;padding-inline:4px;gap:3px}
   #sign em{font-size:11px;padding-left:4px}
-  #hud[data-mode=pitch] #pitchReview :is(strong,span){font-size:11px}
+  #hud:is([data-mode=pitch],[data-mode=bat]) #pitchReview :is(strong,span){font-size:11px}
 }
 
 /* Show the force chain before confirming an automatic intentional walk. */
@@ -1201,20 +1205,31 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
 }
 @media(max-width:970px),(max-height:580px),(pointer:coarse){
   #switches kbd{display:none}
-  #switches{top:calc(var(--top) + 104px);gap:4px}
+  #switches{gap:4px}
   #switches button{font-size:13px;padding-inline:6px}
   #hands button{min-width:44px}
   #armSlot{min-width:86px}
+}
+/* Wide touchscreens still use the desktop sign and matchup positions. */
+@media(max-width:970px),(max-height:580px){
+  #switches{top:calc(var(--top) + 104px)}
   #hud:has(.strategy:not([hidden])) #switches{top:calc(var(--top) + 156px)}
 }
 @media(max-width:940px) and (orientation:portrait){
   #switches{top:calc(var(--top) + 147px)}
-  #hud:has(.strategy:not([hidden])) #switches{top:calc(var(--top) + 203px)}
+  #hud:has(.strategy:not([hidden])) #switches{top:calc(var(--top) + 155px)}
   #hands button{min-height:44px}
+}
+@media(min-width:461px) and (max-width:940px) and (orientation:portrait){
+  #hud[data-mode=pitch] #sign{left:calc(var(--left) + 193px);top:calc(var(--top) + 155px);min-height:50px}
+  #hud[data-mode=bat] #steal{left:calc(var(--left) + 103px);top:calc(var(--top) + 155px);min-height:50px}
+  #sign b{display:none}
 }
 @media(max-width:460px) and (orientation:portrait){
   #hud[data-mode=pitch]:has(.strategy:not([hidden])) #switches{top:calc(var(--top) + 153px)}
-  #hud[data-mode=bat]:has(#steal:not([hidden])) #switches{top:calc(var(--top) + 213px)}
+  /* Keep a runner's lead and both batting choices above the batter's helmet. */
+  #hud[data-mode=bat] #steal{left:calc(var(--left) + 103px);top:calc(var(--top) + 155px);min-height:50px;padding-block:3px}
+  #hud[data-mode=bat] #steal b{display:none}
   #switches button{font-size:12px}
   #armSlot{min-width:80px}
   #armSlot::after{margin-inline:1px}
@@ -1222,7 +1237,6 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
 @media(max-width:359px) and (orientation:portrait){
   #switches{gap:3px}
   #armSlot{min-width:72px;padding-inline:5px;gap:4px}
-  #hud[data-mode=bat] #switches{top:calc(var(--top) + 141px)}
 }
 @media(max-height:580px) and (orientation:landscape){
   #switches{top:calc(var(--top) + 141px)}

@@ -1,6 +1,6 @@
-import { Game, START, POS } from './game.mjs?v=sport26';
-import { lengthOf } from './career.mjs?v=sport26';
-import { saveGame, loadGame } from './season-game.mjs?v=sport26';
+import { Game, START, POS } from './game.mjs?v=sport27';
+import { lengthOf } from './career.mjs?v=sport27';
+import { saveGame, loadGame } from './season-game.mjs?v=sport27';
 
 // The static build runs the same simulation and delivers the same JSON events
 // as the server. Nothing in a solo match depends on a network connection.

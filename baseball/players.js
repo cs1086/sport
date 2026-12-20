@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport26'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport26'
+import {rosters} from './rosters.js?v=sport27'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport27'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math

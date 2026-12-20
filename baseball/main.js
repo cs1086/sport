@@ -1,18 +1,18 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport26';
-import * as field from './ballpark.js?v=sport26';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport26';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport26';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport26';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport26';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport26';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport26';
-import {leaderboard} from './rankings.js?v=sport26';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport26';
-import { receiveFrames, streamVersion } from './stream.js?v=sport26';
-import { installReplay } from './replay.js?v=sport26';
-import { createHighlights } from './highlights.js?v=sport26';
-import { gameSlots } from './season-game.mjs?v=sport26';
-import { localGameSocket } from './local-game.js?v=sport26';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport27';
+import * as field from './ballpark.js?v=sport27';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport27';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport27';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport27';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport27';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport27';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport27';
+import {leaderboard} from './rankings.js?v=sport27';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport27';
+import { receiveFrames, streamVersion } from './stream.js?v=sport27';
+import { installReplay } from './replay.js?v=sport27';
+import { createHighlights } from './highlights.js?v=sport27';
+import { gameSlots } from './season-game.mjs?v=sport27';
+import { localGameSocket } from './local-game.js?v=sport27';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -491,7 +491,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport26');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport27');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;

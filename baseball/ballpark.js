@@ -1,15 +1,15 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport26';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport26';
-import {jerseyFor} from './career.mjs?v=sport26';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport26';
-import {onClay} from './physics.mjs?v=sport26';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport26';
-import {createBroadcast} from './broadcast.js?v=sport26';
-import {createLights} from './lighting.js?v=sport26';
-import {buildStadium} from './stadium.js?v=sport26';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport26';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport26';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport27';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport27';
+import {jerseyFor} from './career.mjs?v=sport27';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport27';
+import {onClay} from './physics.mjs?v=sport27';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport27';
+import {createBroadcast} from './broadcast.js?v=sport27';
+import {createLights} from './lighting.js?v=sport27';
+import {buildStadium} from './stadium.js?v=sport27';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport27';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport27';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -348,12 +348,20 @@ function track(g,me,dt,pull=0){
     // Size the lens from the physical plate width so the reticle still
     // meets the seam of the ball at the corners, including on phones.
     const portraitPhone=mobile&&camera.aspect<.7;
-    const radius=portraitPhone?Math.min(height*.053,width*.098):Math.min(height*.061,width*.108);
+    let radius=portraitPhone?Math.min(height*.053,width*.098):Math.min(height*.061,width*.108);
+    let frameHeight=portraitPhone ? .77 : mobile ? .97 : 1.03;
+    // Short portrait screens need room above the helmets for both the
+    // catcher and hand controls, and below the zone for pickoffs. Fitting
+    // the lens keeps the real plate, pointer and pitch markers aligned.
+    if(!reel&&camera.aspect<1&&height<800){
+      radius=Math.min(radius,Math.max(24,(height-452)/4.6));
+      frameHeight=Math.max(frameHeight,1.92-(height*.5-222)*.30/radius);
+    }
     const shoulder=Math.min(2.48,width*(camera.aspect<1?.132:.082)/radius);
     const depth=44;
     // Keep the pitcher clear of the active box even in opposite-handed matchups.
     goal.set(-shoulder*handSign(g.batHand),2.21,-depth);
-    center.set(0,portraitPhone ? .77 : mobile ? .97 : 1.03,0);
+    center.set(0,frameHeight,0);
     fov=2*Math.atan(height*.15/(radius*goal.distanceTo(center)))*180/Math.PI;
   }else if(mode==='delivery'){
     // A true side view of the mound shows the entire stride and the
