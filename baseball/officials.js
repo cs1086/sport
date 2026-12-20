@@ -1,0 +1,73 @@
+import {makeUmpire} from './players.js?v=sport9'
+
+// +y is centre field. Corner umpires set up outside the foul lines. With
+// traffic near second, U2 comes inside, clear of the runner's path.
+export function station(base, g) {
+  const field = !!g.ballPath || g.phase==='held' || g.phase==='result' && (!g.pitchReview?.atPlate || g.umpireCalls?.some(c=>c.runner))
+  const steal = g.runners.some(r=>r.stealing)
+  if (base===4) return field ? {x:-2.52,y:-2.12} : {x:-.38,y:-2.92}
+  if (base===2) {
+    if (field || steal) return {x:3.1,y:42.1}
+    return g.bases[0]||g.bases[1] ? {x:3.21,y:33.5} : {x:-4.87,y:47.6}
+  }
+  const side=base===1?1:-1
+  if (field || steal) return {x:side*23.85,y:20.45}
+  if (g.bases[base-1]) return {x:side*22.55,y:20.92}
+  return {x:side*24.67,y:23.06}
+}
+
+export function makeCrew(scene,bag) {
+  const crew=[4,1,2,3].map(base=>{
+    const model=makeUmpire(base)
+    scene.add(model.root)
+    model.root.visible=false
+    return model
+  })
+  function draw(g,mode,dt,camera) {
+    // Echo the plate call down the affected line. The corner umpire is
+    // often the only official in the shot when the ball lands outside.
+    const alongLine=g?.ballPath?.kind==='foul' ? (g.ballPath.to.x>0?1:3) : 0
+    for (const official of crew) {
+      const {root,base}=official
+      if (!g) {root.visible=false; official.placed=false; continue}
+      const plate=base===4
+      const mark=station(base,g)
+      const call=g.umpireCalls?.find(c=>c.base===base || base===alongLine&&c.kind==='foul')
+      // If a play lingers while a runner rounds the bag, hold the signal
+      // for the opening of the broadcast close-up without repeating it.
+      const age=call ? g.time-call.at : 0
+      const near=g.throwBase===base || g.carryBase===base || call
+      const target=near&&call?.kind!=='foul' ? bag(base) : g.ball
+      const dx=mark.x-root.position.x,dy=mark.y+root.position.z
+      const d=Math.hypot(dx,dy)
+      // A new half inning has an edit back to the starting positions.
+      const cut=!official.placed||g.phase==='ready'&&official.phase!=='ready'
+      const step=cut?d:Math.min(d,dt*(near?5.3:3.8))
+      if(cut)root.position.set(mark.x,0,-mark.y)
+      else if(d>.0001){
+        root.position.x+=dx*step/d
+        root.position.z-=dy*step/d
+      }
+      const px=root.position.x,py=-root.position.z
+      const watch=call?.x!=null ? Math.atan2(call.x-px,py-call.y) : Math.atan2(target.x-px,py-target.y)
+      const look=cut?watch:root.rotation.y
+      const turn=Math.atan2(Math.sin(watch-look),Math.cos(watch-look))
+      root.rotation.y=look+turn*(1-Math.exp(-dt*14))
+      official.placed=true
+      official.phase=g.phase
+      const gait=cut||!dt?0:Math.min(1,step/(dt*3.5))
+      official.gait=cut?0:(official.gait||0)+(gait-(official.gait||0))*(1-Math.exp(-dt*16))
+      official.stride=cut?0:(official.stride||0)+step*2.3
+      const crouching=near||g.winding||g.phase==='pitch'||plate&&g.phase==='ready'
+      const set=crouching?1:.14
+      official.set=cut?set:official.set+(set-official.set)*(1-Math.exp(-dt*11))
+      // Looking through the catcher's slot should never put a mask in the
+      // aiming grid. The plate umpire is visible from the mound and field.
+      root.visible=!(plate && (mode==='plate'||mode==='homer')) &&
+        Math.hypot(camera.position.x-px,camera.position.z+py,camera.position.y-1)>1.8
+      const pause=mode==='call'&&call?.runner&&age-g.elapsed<.91?Math.min(.67,g.elapsed):0
+      if(root.visible)official.update(g.time,call?.kind,age-pause,official.set,official.gait,official.stride,turn*.24)
+    }
+  }
+  return {crew,draw}
+}

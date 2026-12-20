@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>貓哥野球｜貓哥體育</title>
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./main.css?v=sport6">
+<link rel="stylesheet" href="./main.css?v=sport9">
 <script type="importmap">{"imports":{"three":"./three/three.module.min.js","three/addons/":"./addons/"}}</script>
 <meta property="og:site_name" content="貓哥體育">
 <link rel="stylesheet" href="../home-link.css">
@@ -61,13 +61,26 @@
   </div>
   <div id="view"><button id="music" class="round" aria-label="背景音樂" title="背景音樂" data-icon="music"></button><button id="camera" class="round" aria-label="切換視角" title="切換視角（V）" data-icon="camera"></button><button id="chat" class="round" aria-label="聊天" title="聊天（Enter）" data-icon="chat"></button></div>
   <div id="banner" role="status" hidden></div>
-  <div id="floatNames"></div>
+  <div id="floatNames" role="group" aria-label="場上傳球">
+    <button data-throw-at="1" hidden>一壘</button>
+    <button data-throw-at="2" hidden>二壘</button>
+    <button data-throw-at="3" hidden>三壘</button>
+    <button data-throw-at="4" hidden>本壘</button>
+  </div>
+  <div id="ballEdge" aria-hidden="true" hidden><i class="pitchMark"></i></div>
   <div id="gameLog"></div>
-  <div id="zone" hidden><div id="reticle"></div><div id="target"></div></div>
-  <div id="beat" hidden><span>揮棒時機</span><div></div><i></i></div>
-  <div id="throwKeys" hidden>傳球　<kbd>D</kbd> 一壘　<kbd>W</kbd> 二壘　<kbd>A</kbd> 三壘　<kbd>S</kbd> 本壘</div>
+  <div id="zone" hidden><div id="callSpot" hidden></div><div id="lastSpot" class="pitchMark" hidden></div><div id="reticle"></div><div id="target"></div></div>
+  <div id="pitchReview" role="status" hidden>
+    <div class="miniZone"><i class="pitchMark"></i></div>
+    <div><span>上一球</span> <strong></strong><div><b></b> km/h</div></div>
+    <div id="playStats" hidden><div></div><div></div></div>
+  </div>
+  <button id="sign" class="strategy" aria-keyshortcuts="Q" hidden><b>C</b><span><small>捕手配球</small><strong></strong></span><em></em></button>
+  <button id="steal" class="strategy" aria-keyshortcuts="W S" hidden><b></b><span></span><em></em></button>
+  <div id="throwKeys" hidden>持球後　<kbd>D</kbd> 一壘　<kbd>W</kbd> 二壘　<kbd>A</kbd> 三壘　<kbd>S</kbd> 本壘</div>
   <div id="pickoffs" role="group" aria-label="牽制目標" hidden>
-    牽制
+    <button id="quick" aria-pressed="false" aria-keyshortcuts="F" title="縮短抬腿，球速降低 5 km/h"><kbd>F</kbd> 快投</button>
+    <span>牽制</span>
     <button data-pickoff="1" aria-keyshortcuts="D"><kbd>D</kbd> 一壘</button>
     <button data-pickoff="2" aria-keyshortcuts="W"><kbd>W</kbd> 二壘</button>
     <button data-pickoff="3" aria-keyshortcuts="A"><kbd>A</kbd> 三壘</button>
@@ -77,8 +90,13 @@
   <div id="bottom">
     <button id="identity" aria-label="查看球員數據" title="查看本場表現"><b></b><span><strong></strong><small></small></span><svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path d="M5 20v-7m7 7V4m7 16V9"/></svg></button>
     <div id="options">
-      <div id="pitches" role="group" aria-label="選擇球種"><button data-pitch="fast">直球</button><button data-pitch="curve">曲球</button><button data-pitch="change">變速</button></div>
-      <label id="power">力道<input aria-label="力道" type="range" min="0" max="100" value="45"><b>45%</b></label>
+      <div id="pitches" role="group" aria-label="選擇球種">
+        <button data-pitch="fast" aria-keyshortcuts="1" title="直球 · 球速快、下墜少"><kbd>1</kbd>直球<svg aria-hidden="true" viewBox="0 0 22 24"><path d="M8 3L12 20"/><circle cx="12" cy="20" r="3"/></svg></button>
+        <button data-pitch="curve" aria-keyshortcuts="2" title="曲球 · 大幅下墜"><kbd>2</kbd>曲球<svg aria-hidden="true" viewBox="0 0 22 24"><path d="M17 3Q17 19 5 20"/><circle cx="5" cy="20" r="3"/></svg></button>
+        <button data-pitch="change" aria-keyshortcuts="3" title="變速球 · 減速偏移"><kbd>3</kbd>變速<svg aria-hidden="true" viewBox="0 0 22 24"><path d="M5 3Q5 18 16 20"/><circle cx="16" cy="20" r="3"/></svg></button>
+        <button data-pitch="slider" aria-keyshortcuts="4" title="滑球 · 末段橫移"><kbd>4</kbd>滑球<svg aria-hidden="true" viewBox="0 0 22 24"><path d="M18 3L17 12Q17 17 4 18"/><circle cx="4" cy="18" r="3"/></svg></button>
+      </div>
+      <label id="power"><span>力道</span><input aria-label="力道" type="range" min="0" max="100" value="45"><b>45%</b><small hidden>km/h</small></label>
       <button id="strongSwing" aria-pressed="false" aria-keyshortcuts="F" hidden>強振 F</button>
     </div>
     <div id="fieldActions" role="group" aria-label="傳球目標">
@@ -88,8 +106,9 @@
       <button data-base="3" aria-keyshortcuts="A 3"><kbd>A</kbd> 三壘</button>
       <button data-base="4" aria-keyshortcuts="S 4"><kbd>S</kbd> 本壘</button>
     </div>
-    <div id="baseActions"><button id="back">退壘 S</button><button id="forward">進壘 W</button><button id="dive" aria-keyshortcuts="G">撲壘 G</button></div>
+    <div id="baseActions"><button id="back" aria-keyshortcuts="S">退壘 S</button><button id="forward" aria-keyshortcuts="W">進壘 W</button><button id="dive" aria-keyshortcuts="G">撲壘 G</button></div>
     <button id="jump" aria-keyshortcuts="W" hidden>跳接 W</button>
+    <button id="fieldDive" aria-keyshortcuts="S" hidden>撲球 S</button>
     <button id="bunt" hidden aria-pressed="false" aria-label="按住短打" aria-keyshortcuts="C">短打</button>
     <button id="act" class="primary"></button>
   </div>
@@ -99,7 +118,7 @@
   <form id="say" hidden><select aria-label="頻道"><option value="team">隊頻</option><option value="all">全場</option></select><input placeholder="輸入戰術或訊息" aria-label="訊息" maxlength="65"><button>送出</button></form>
 </section>
 <nav aria-label="遊戲工具">
- <button class="round" id="visuals" aria-label="畫面設定" title="畫面設定"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
+ <button class="round" id="visuals" aria-label="畫面與聲音設定" title="畫面與聲音設定"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg></button>
  <button class="round" id="audio" aria-label="全部聲音" title="全部聲音" data-icon="sound"></button>
  <button class="round" id="how" aria-label="玩法說明" title="玩法說明" data-icon="help"></button>
  <button class="round" id="quit" aria-label="離開比賽" title="離開比賽" data-icon="exit" hidden></button>
@@ -107,5 +126,5 @@
 <div id="toast" role="status" hidden></div>
 <dialog id="modal"><div class="sheet"><button class="close" data-icon="close" aria-label="關閉"></button><div id="content"></div></div></dialog>
 <div id="load" role="status"><img src="./icon.svg" alt=""><strong>貓哥野球<small>MAO GE BASEBALL</small></strong><div></div><b>球場準備中</b><button id="retry" class="primary" hidden>重新載入</button></div>
-<script type="module" src="./main.js?v=sport6"></script>
+<script type="module" src="./main.js?v=sport9"></script>
 </body></html>

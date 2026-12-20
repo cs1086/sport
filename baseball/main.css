@@ -287,6 +287,33 @@ nav,#view{position:absolute;top:var(--top);right:var(--right);gap:8px}
   position:absolute;right:var(--right);bottom:calc(var(--bottom) + 75px);
   display:flex;align-items:center;gap:6px;padding:5px 5px 5px 12px;font-size:14px
 }
+.strategy{
+  position:absolute;left:var(--left);top:calc(var(--top) + 122px);min-height:46px;
+  border:1px solid #b6e8ff55;border-left:3px solid #75edd7;border-radius:4px;
+  background:linear-gradient(110deg,#0b2337f5,#0d1b2cf0);color:var(--paper);
+  gap:10px;padding:6px 10px;font-size:14px;box-shadow:0 4px 15px #02071c36
+}
+.strategy b{font:800 20px/1 var(--latin);color:#83f8df}
+.strategy small{font-size:inherit;margin-right:1em}
+.strategy em{font-style:normal;color:var(--gold);font-size:13px;border-left:1px solid var(--line);padding-left:10px}
+.strategy[aria-pressed=true] em{color:#83f8df}
+#callSpot{
+  position:absolute;width:24%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);
+  border:2px dashed #8bffe0;background:#12cda535;box-shadow:0 0 0 1px #0c3736b8,0 0 12px #4fffd780
+}
+#forward{touch-action:none;-webkit-touch-callout:none}
+#baseActions #forward[aria-pressed=true]{color:#0a2433;background:#83f8df}
+#bottom #fieldActions button.urgent{border-color:#83f8df;background:#155855;color:white;box-shadow:0 0 12px #61ffd956}
+@media(max-width:970px){
+  .strategy{top:calc(var(--top) + 104px);font-size:13px;gap:7px;padding:5px 8px}
+}
+@media(max-width:940px) and (orientation:portrait){
+  .strategy{top:calc(var(--top) + 150px);font-size:13px}
+}
+@media(max-height:580px) and (orientation:landscape){
+  .strategy{top:calc(var(--top) + 91px);font-size:12px;gap:6px;min-height:44px}
+  .strategy em{font-size:12px;padding-left:6px}
+}
 #power{font-size:14px;gap:10px;white-space:nowrap}
 #power b{font:800 20px/1 var(--latin);width:2.15em;color:var(--gold);text-align:right}
 #power input{margin:0;width:clamp(90px,9vw,152px);height:44px;accent-color:var(--gold);cursor:pointer}
@@ -328,14 +355,6 @@ nav,#view{position:absolute;top:var(--top);right:var(--right);gap:8px}
   border-radius:2px;transform:translate(-50%,-50%) rotate(45deg);
   box-shadow:0 0 0 1px #062138bd,inset 0 0 0 1px #062138bd
 }
-#beat{
-  position:absolute;left:50%;transform:translateX(-50%);height:14px;
-  background:repeating-linear-gradient(90deg,#fffc 0 1px,transparent 1px 10%) 0 100%/100% 25% no-repeat,#102139ed;
-  border:2px solid #0a1626;box-shadow:0 0 0 1px #d8e9ff80,0 2px 7px #07152968;
-  width:min(43vw,230px);border-radius:3px
-}
-#beat div{position:absolute;left:calc(var(--sweet) - 10.5%);width:21%;height:100%;background:linear-gradient(90deg,#ffbf32,#ffe695,#ffbf32)}
-#beat i{position:absolute;top:-6px;width:4px;height:22px;border-radius:1px;background:white;box-shadow:0 0 0 1px #08172bc0}
 #feedback{top:77%;color:#ffc393;padding:5px 14px;font-size:14px}
 #feedback.good{color:var(--gold);border-color:#fbc85b91}
 #chatLog,#say{position:absolute;left:var(--left);bottom:calc(var(--bottom) + 141px);max-width:min(50vw,430px)}
@@ -419,7 +438,7 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   #pitches button,#fieldActions button,#baseActions button{padding:0 10px}
 }
 @media (min-width:971px) and (min-height:581px){
-  #hud:not(.aiming) #hint{bottom:calc(var(--bottom) + 15px)}
+  #hud[data-mode=watch] #hint{bottom:calc(var(--bottom) + 15px)}
   #hud:not([hidden])~#toast{left:var(--left);transform:none;bottom:calc(var(--bottom) + 78px)}
 }
 @media (max-width:970px){
@@ -593,7 +612,6 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   #act{height:51px;min-width:88px;font-size:16px}
   #hint,.aiming #hint{bottom:auto;top:var(--top);left:51%;font-size:11px;max-width:35vw;padding:6px 9px}
   #stick{bottom:var(--bottom);width:91px;height:91px}
-  #beat{width:min(34vw,178px)}
   #feedback{top:auto;bottom:var(--bottom);font-size:12px;padding:3px 9px}
   #hud[data-mode="run"] #feedback{bottom:calc(var(--bottom) + 60px)}
   #toast{top:calc(var(--top) + 40px);bottom:auto;font-size:12px}
@@ -641,35 +659,33 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   transform:rotate(46deg);box-shadow:0 0 0 2px #122337
 }
 #throwKeys{
-  position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 73px);
+  position:absolute;left:var(--left);bottom:calc(var(--bottom) + 80px);
   background:var(--glass);padding:8px 15px;white-space:nowrap;border-radius:5px;
   border:1px solid var(--line);font-size:13px
 }
 #hud kbd{display:inline-grid;place-items:center;font:800 16px/1 var(--latin);color:var(--gold);
   border-radius:4px;min-width:22px;height:23px;border:1px solid #ffe9a37d;background:#101d31}
-#bunt,#jump{
+#bunt,#jump,#fieldDive{
   border:1px solid #ffcb52ba;border-radius:5px;background:var(--glass);color:var(--gold);
   height:62px;min-width:98px;font-size:18px;touch-action:none;-webkit-touch-callout:none
 }
 #hud #bottom #bunt[aria-pressed=true]{background:#84f6c5;color:#0b2430;border-color:#caffee}
 #reticle.square{aspect-ratio:1.12;border-radius:26%;border-color:#84f6c5;background:#49edaa24}
-#beat span{position:absolute;right:calc(100% + 10px);top:50%;translate:0 -50%;white-space:nowrap;
-  font-size:12px;color:#ffe394;background:#0d1c30ef;border-radius:3px;padding:3px 8px}
-#beat div:after{content:"";position:absolute;height:100%;width:2px;left:50%;background:#88501a}
-#beat i{left:0;translate:-50% 0}
 #hud[data-mode=hold] #hint{bottom:calc(var(--bottom) + 78px)}
+@media(min-width:941px) and (min-height:581px),(orientation:landscape) and (min-height:581px){
+  #hud[data-mode=def] #hint{bottom:auto;top:calc(var(--top) + 5px)}
+}
 @media(max-width:970px){
-  #bunt,#jump{height:54px;min-width:78px;font-size:16px}
+  #bunt,#jump,#fieldDive{height:54px;min-width:78px;font-size:16px}
   #pickoffs button,#strongSwing{padding:0 8px}
-  #throwKeys{bottom:calc(var(--bottom) + 125px)}
 }
 @media(max-width:940px) and (orientation:portrait){
-  #throwKeys{bottom:calc(var(--bottom) + 149px);padding:6px 10px;font-size:12px}
+  #throwKeys{left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 149px);padding:6px 10px;font-size:12px}
   #hud[data-mode=hold] #hint{bottom:calc(var(--bottom) + 120px)}
   #hud[data-mode=bat] #options{margin-right:auto}
   #hud[data-mode=bat] #power{gap:5px}
   #hud[data-mode=bat] #power input{width:clamp(54px,19vw,100px)}
-  #bunt,#jump{height:64px;min-width:74px;font-size:15px}
+  #bunt,#jump,#fieldDive{height:64px;min-width:74px;font-size:15px}
   #strongSwing{width:100%}
   #pickoffs{bottom:calc(var(--bottom) + 118px)}
   #hud:has(#pickoffs:not([hidden])) #hint{bottom:calc(var(--bottom) + 180px)}
@@ -677,17 +693,16 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   #fieldActions button{padding:0 6px}
   #fieldActions #relay{grid-row:span 2;display:grid;place-content:center;justify-items:center;gap:6px}
   #baseActions button{padding:0 6px}
-  #beat span{right:calc(100% + 8px);padding:3px 6px}
   #identity strong{max-width:calc(100vw - 265px)}
 }
 @media(max-height:580px) and (orientation:landscape){
-  #bunt,#jump{height:50px}
+  #bunt,#jump,#fieldDive{height:50px}
   #pickoffs{bottom:calc(var(--bottom) + 60px)}
-  #throwKeys{bottom:var(--bottom);font-size:12px}
+  #throwKeys{left:calc(var(--left) + 106px);bottom:var(--bottom);font-size:12px}
   #hud[data-mode=hold] #hint{bottom:auto}
 }
 @media(max-height:580px) and (max-width:700px) and (orientation:landscape){
-  #throwKeys{bottom:calc(var(--bottom) + 60px)}
+  #throwKeys{left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 60px)}
 }
 @media(max-width:359px) and (orientation:portrait){
   #hud[data-mode=bat] #power b{display:none}
@@ -808,3 +823,229 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   .position .status{font-size:11px}
   #lineup header strong{font-size:14px}
 }
+
+/* The plate marker uses exactly the strike zone transform. A compact copy
+   remains available after the player camera follows a ball into the field. */
+.pitchMark{
+  position:absolute;display:block;width:17px;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%) rotate(-28deg);
+  overflow:hidden;background:radial-gradient(circle at 35% 30%,white 30%,#e4e5e2 66%,#a5bac1);
+  box-shadow:0 0 0 1px #07192bd4,0 0 0 3px #f9fdffb8,0 2px 9px #031325
+}
+.pitchMark:before,.pitchMark:after{
+  content:"";position:absolute;border:1.5px dashed #cc3628;width:76%;height:110%;top:-10%;border-radius:50%
+}
+.pitchMark:before{right:71%}
+.pitchMark:after{left:71%}
+#hud[data-mode="result"] #lastSpot{width:20px}
+.aiming #lastSpot{opacity:.77}
+#pitchReview{
+  position:absolute;top:calc(var(--top) + 110px);right:var(--right);display:flex;align-items:center;
+  color:white;background:var(--glass);border:1px solid var(--line);border-bottom:2px solid var(--gold);
+  border-radius:5px;gap:17px;padding:15px 14px 15px 16px;font-size:13px;
+  box-shadow:0 4px 15px #02071c36;line-height:1.35
+}
+#pitchReview span{color:var(--soft);font-size:12px;margin-right:4px}
+#pitchReview strong{font-size:15px}
+#pitchReview b{font:800 29px/1.1 var(--latin);color:var(--gold)}
+.miniZone{
+  position:relative;width:39px;height:51px;border:1px solid #e4f0ffb0;
+  background:linear-gradient(transparent calc(100% - 1px),#dde7ff66 0) 0 0/100% calc(100% / 3),
+    linear-gradient(90deg,transparent calc(100% - 1px),#dde7ff66 0) 0 0/calc(100% / 3) 100%,#081929
+}
+.miniZone.reverse{transform:scaleX(-1)}
+.miniZone .pitchMark{width:9px;box-shadow:0 0 0 2px #eab84c,0 0 6px #000}
+.miniZone .pitchMark:before,.miniZone .pitchMark:after{display:none}
+#hud:has(#radar:not([hidden])) #pitchReview{right:auto;left:var(--left);top:calc(var(--top) + 124px)}
+@media(max-width:970px),(max-height:580px){
+  #pitchReview{font-size:11px;gap:13px;padding:13px;top:calc(var(--top) + 100px)}
+  #pitchReview strong{font-size:13px}
+  #pitchReview b{font-size:24px}
+  .miniZone{width:30px;height:39px}
+}
+@media(max-width:940px) and (orientation:portrait){
+  #pitchReview,#hud:has(#radar:not([hidden])) #pitchReview{top:calc(var(--top) + 150px)}
+  #hud[data-mode=def] :is(#jump,#fieldDive){height:58px;min-width:56px}
+  #hud[data-mode=def] #act{min-width:70px}
+  #hud[data-mode=def] #bottom{gap:5px}
+}
+@media(max-width:460px) and (orientation:portrait){
+  .strategy{min-height:56px;padding-inline:7px;gap:6px}
+  .strategy small{display:block;text-align:left;margin:0;color:#83f8df;font-size:11px}
+  .strategy em{padding-left:6px}
+  #sign b{display:none}
+}
+@media(max-width:430px) and (max-height:780px) and (orientation:portrait){
+  /* The 3 × 3 review and the umpire call share the space above the plate. */
+  #hud:has(#lastSpot:not([hidden])) #banner{
+    top:calc(var(--top) + 151px);left:var(--left);transform:skew(-7deg);
+    max-width:calc(100vw - var(--left) - var(--right) - 163px);
+    padding:8px 13px;font-size:17px
+  }
+  #hud:has(#pitchReview:not([hidden])) #feedback{top:auto;bottom:calc(var(--bottom) + 78px)}
+}
+@media(max-width:359px) and (orientation:portrait){
+  #hud[data-mode=def] :is(#jump,#fieldDive){min-width:50px}
+  #hud[data-mode=def] #act{min-width:62px}
+  #hud[data-mode=def] #stick{width:90px;height:90px;left:var(--left)}
+  #identity{gap:4px;padding-right:5px}
+  #identity strong{max-width:calc(100vw - 240px);font-size:11px}
+  #identity svg{width:13px}
+  #pitchReview{padding:12px 7px 12px 11px;gap:11px}
+  #pitchReview span{font-size:11px}
+  #steal b{display:none}
+  #baseActions{gap:3px;padding:4px}
+  #baseActions button{padding-inline:4px;font-size:13px}
+  .strategy{font-size:12px;padding-inline:6px;gap:4px}
+  .strategy em{font-size:12px;padding-left:5px}
+}
+@media(max-height:580px) and (orientation:landscape){
+  #hud:has(#lastSpot:not([hidden])) #banner{top:14%;padding:6px 19px;font-size:19px}
+  .strategy{top:calc(var(--top) + 141px)}
+  #hud:has(#radar:not([hidden])) #pitchReview{top:calc(var(--top) + 143px)}
+  #hud[data-mode=def] :is(#jump,#fieldDive){min-width:60px}
+}
+
+/* Pitch selection and live measurements */
+#pitches button{
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:0 10px;white-space:nowrap;min-width:44px;line-height:1.2
+}
+#pitches button.on{background:#255262;color:#93ffea;border-color:#8bf5e2;box-shadow:inset 0 -2px #8bf5e2}
+#pitches button:disabled{opacity:.62}
+#pitches button.on:disabled{opacity:1}
+#pitches kbd{font-size:15px;color:currentColor;min-width:17px;opacity:.9}
+#pitches svg{width:17px;height:23px;fill:currentColor;opacity:.9}
+#pitches path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#pitches.reverse svg{transform:scaleX(-1)}
+#power small{font:800 15px/1 var(--latin);margin-left:-6px;color:var(--soft)}
+#power:has(small:not([hidden])) b{width:1.55em;font-size:25px}
+#pickoffs #quick{color:#96f6df;border-color:#82f2df77}
+#pickoffs #quick[aria-pressed=true]{background:#8bf5e2;color:#0b2936}
+#quick[aria-pressed=true] kbd{color:inherit;border-color:#1342445c}
+#pickoffs span{padding:0 3px}
+#pickoffs{padding-left:5px}
+#pitchReview{display:grid;grid-template-columns:auto auto;row-gap:10px}
+#playStats{grid-column:span 2;display:grid;gap:2px;padding-top:7px;border-top:1px solid var(--line);color:#b4f7e7;font-size:13px;white-space:nowrap}
+#playStats div+div{color:var(--paper)}
+#playStats:empty{display:none}
+#steal span{white-space:pre-line}
+@media(max-width:1179px),(pointer:coarse){
+  #pitches kbd{display:none}
+  #pitches button{gap:4px;padding-inline:7px}
+  #power small{margin-left:-2px}
+}
+@media(max-width:970px),(max-height:580px){
+  #pitches button{padding-inline:5px;gap:3px}
+  #power:has(small:not([hidden])) b{font-size:21px}
+  #playStats{font-size:12px}
+}
+@media(max-width:940px) and (orientation:portrait){
+  #hud:is([data-mode=pitch],[data-mode=call]) #bottom{justify-content:space-between;gap:6px}
+  #hud:is([data-mode=pitch],[data-mode=call]) #options{flex:1;padding-inline:5px;min-width:0}
+  #pitches{display:grid;width:100%;grid-template-columns:repeat(4,minmax(44px,1fr))}
+  #pitches button{padding:0;font-size:14px}
+  #power:has(small:not([hidden])){width:100%;padding-inline:4px;gap:6px}
+  #power:has(small:not([hidden])) input{flex:1;width:58px;min-width:48px}
+  #power small{font-size:14px}
+  #pickoffs{white-space:nowrap}
+  #steal span{max-width:6.2em;line-height:1.35}
+  #hud[data-mode=result]:has(#playStats:not([hidden])) #banner{
+    top:auto;bottom:calc(var(--bottom) + 90px);font-size:18px
+  }
+  #hud[data-mode=result]:has(#playStats:not([hidden])) #feedback{
+    top:auto;bottom:calc(var(--bottom) + 45px)
+  }
+}
+@media(max-width:425px) and (orientation:portrait),(max-width:764px) and (orientation:landscape){
+  #pitches svg{display:none}
+  #pickoffs kbd{display:none}
+  #pickoffs button{padding-inline:6px;min-width:44px}
+  #pickoffs{gap:3px}
+}
+@media(max-width:359px) and (orientation:portrait){
+  #hud:is([data-mode=pitch],[data-mode=call]) #act{min-width:72px;font-size:15px;padding:0 6px}
+  #pitches{gap:3px}
+  #pitches button{font-size:13px}
+  #playStats{font-size:11px}
+}
+@media(max-height:580px) and (orientation:landscape){
+  #hud:is([data-mode=pitch],[data-mode=call]) #bottom{gap:7px}
+  #power:has(small:not([hidden])) input{width:clamp(55px,12vw,100px)}
+  #hud:has(#radar:not([hidden])) #pitchReview:has(#playStats:not([hidden])){
+    top:calc(var(--top) + 140px);padding-block:9px;row-gap:6px
+  }
+  #playStats{padding-top:4px;font-size:11px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #pitchReview:not([hidden]),.strategy:not([hidden]){animation:panel-in .19s ease-out both}
+  #pitches button{transition:color .14s,background-color .14s,border-color .14s}
+}
+@media(max-width:600px),(max-height:510px) and (orientation:landscape){
+  /* Keep the base path visible until the play is over. */
+  #hud:not([data-mode=result]) #playStats{display:none}
+  #hud[data-mode=run] #pitchReview{left:var(--left);right:auto;top:calc(var(--top) + 150px)}
+}
+#banner[data-ruling]{
+  --ruling:#96f8d6;border-color:var(--ruling);top:16%;display:flex;align-items:center;gap:16px;
+  font-size:clamp(22px,3.2vh,36px);padding:9px 25px
+}
+#banner[data-ruling=out]{--ruling:#ff946a}
+#banner[data-ruling=foul]{--ruling:#ffcb62}
+#banner[data-ruling]:before{
+  content:attr(data-base);color:var(--ruling);font:900 17px/1.5 var(--display);
+  border-right:1px solid var(--line);padding-right:15px;white-space:nowrap
+}
+@media(max-width:940px) and (orientation:portrait){
+  #hud #banner[data-ruling]{
+    top:auto;bottom:calc(var(--bottom) + 86px);padding:8px 13px;font-size:17px;gap:8px;max-width:91vw
+  }
+  #banner[data-ruling]:before{font-size:13px;padding-right:9px}
+}
+@media(max-height:580px) and (orientation:landscape){
+  #banner[data-ruling]{top:var(--top);max-width:38vw;gap:6px;padding:6px 10px;font-size:15px}
+  #banner[data-ruling]:before{font-size:12px;padding-right:6px}
+}
+@media(max-height:580px) and (max-width:660px) and (orientation:landscape){
+  #banner[data-ruling]{
+    left:calc(50% + 6px);max-width:calc(100vw - var(--left) - var(--right) - 402px);
+    font-size:13px;letter-spacing:0;flex-direction:column;gap:1px;padding:4px 6px
+  }
+  #banner[data-ruling]:before{border:0;padding:0}
+}
+@media(min-height:581px) and (orientation:landscape){
+  #hud[data-mode=run] #feedback{top:auto;bottom:calc(var(--bottom) + 128px)}
+}
+@media(min-width:971px) and (min-height:581px){
+  #hud[data-mode=def]:has(#throwKeys:not([hidden]))~#toast{bottom:calc(var(--bottom) + 143px)}
+}
+@media(max-width:480px) and (max-height:720px) and (orientation:portrait){
+  /* Keep the umpire's arms clear of the numbers on small phones. */
+  #hud:has(#banner[data-ruling]:not([hidden])) #pitchReview:has(#playStats:not([hidden])){
+    left:var(--left);right:var(--right);grid-template-columns:auto auto 1fr;
+    padding:10px 12px 10px 14px;gap:13px
+  }
+  #hud:has(#banner[data-ruling]:not([hidden])) #playStats{
+    grid-column:auto;border:0;border-left:1px solid var(--line);padding:1px 0 1px 10px
+  }
+}
+
+#steal.risk,#pickoffs .risk{border-color:#ffac66;color:#ffcb94;background:#3f281deb}
+#floatNames button{
+  position:absolute;left:0;top:0;min-width:62px;height:44px;padding:0 11px;
+  font-size:14px;background:#0a1a2eef;color:white;border:1px solid #e2eefe88;
+  border-radius:5px;box-shadow:0 2px 9px #07131e73;will-change:transform
+}
+#floatNames button:after{
+  content:'';position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);
+  border:5px solid transparent;border-top-color:#f4f8ff
+}
+#floatNames button.covered,#hud #fieldActions button.covered{border-bottom:3px solid #8cf3df}
+#floatNames button.urgent,#floatNames button:focus-visible{background:#185651;border-color:#88ffe1}
+#ballEdge{
+  position:absolute;top:-15px;left:-15px;width:30px;height:30px;border-radius:50%;
+  background:#08172bdd;border:1px solid #fff8;box-shadow:0 2px 7px #0006;pointer-events:none
+}
+#ballEdge:after{
+  content:'';position:absolute;left:calc(100% + 3px);top:7px;border:7px solid transparent;border-left:9px solid white
+}
+#ballEdge .pitchMark{top:50%;left:50%;width:16px;box-shadow:none}

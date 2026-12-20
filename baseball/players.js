@@ -638,17 +638,22 @@ export function battingLoad(progress) {
 
 // Two Hermite arcs share their velocity at impact. Timing is in seconds.
 // A very early swing still has to travel from the current load position.
+const impactRate=2.58
 export function swingPhase(load,elapsed,plateTime) {
   const contact=max(plateTime,(.43-load)*.32)
-  const speed=2.58
   if(elapsed<contact) {
     const t=max(0,elapsed/contact)
-    return load+t*t*((.43-load)*(3-2*t)-speed*contact*(1-t))
+    return load+t*t*((.43-load)*(3-2*t)-impactRate*contact*(1-t))
   }
-  const follow=elapsed-contact
+  return swingFinish(elapsed-contact)
+}
+
+// After a confirmed touch use the age of the batted ball, including when
+// the first frame another player receives is already past the plate.
+export function swingFinish(follow) {
   if(follow<.24) {
     const t=follow/.24
-    return .43+.39*t*t*(3-2*t)+speed*.24*t*(1-t)**2
+    return .43+.39*t*t*(3-2*t)+impactRate*.24*t*(1-t)**2
   }
   return .82+.18*min(1,max(0,(follow-.28)/.39))
 }
@@ -706,18 +711,37 @@ export function makePlayer(team,number) {
   const releasePoint=new THREE.Object3D()
   root.add(releasePoint)
 
-  function update(pose='idle',time=0,progress=0,offense=false,gait=0,stride=0,batAim) {
+  // Crossfade the targets BEFORE solving the limbs. Interpolating meshes
+  // separately would leave elbows and wrists detached during an exchange.
+  let previousPose, transition
+  function update(pose='idle',time=0,progress=0,offense=false,gait=0,stride=0,batAim,motion) {
+    const group=pose==='swing'?'batter':pose
+    if(!motion || motion.reset)transition=null
+    else if(previousPose!==group) {
+      const duration=pose==='throw'?min(.12,motion.windup*.49):
+        pose==='fieldDive'||pose==='jump'||pose==='dive'?.055:
+        pose==='slide'?.17:pose==='catch'?.085:.145
+      transition={
+        at:time,duration,hip:hips.position.clone(),body:body.quaternion.clone(),
+        facing:face.quaternion.clone(),pelvis:hips.quaternion.clone(),glove:glove.quaternion.clone(),
+        ends:sides.map(s=>({palm:s.palm.clone(),foot:s.foot.position.clone(),sole:s.foot.quaternion.clone()})),
+      }
+    }
+    previousPose=group
+    const weight=transition?1-smooth(time,transition.at,transition.at+transition.duration):0
+    if(!weight)transition=null
     const bunting=pose==='bunt'
     const batting=pose==='batter'||pose==='swing'||bunting
-    const sliding=pose==='slide', diving=pose==='dive', jumping=pose==='jump'
+    const fieldDive=pose==='fieldDive'
+    const sliding=pose==='slide', diving=pose==='dive'||fieldDive, jumping=pose==='jump'
     const pitching=pose==='pitch', throwing=pose==='throw'
     const catcher=pose==='catcher', portrait=pose==='portrait'
     const catching=pose==='catch', cheering=pose==='cheer'
-    const attack=offense||batting||sliding||diving
+    const attack=offense||batting||sliding||pose==='dive'
     club.visible=batting
-    helmet.visible=attack||catcher
+    helmet.visible=attack||catcher||!!motion?.mask
     hat.visible=!helmet.visible
-    cage.visible=chestPad.visible=catcher
+    cage.visible=chestPad.visible=catcher||!!motion?.mask
     glove.visible=!attack
     const pulse=sin(2.9*time+id*1.4)
     const p=min(1,max(0,progress))
@@ -728,7 +752,8 @@ export function makePlayer(team,number) {
     const wind=smooth(p,0,release-.2)
     const drive=smooth(p,release-.27,release)
     const finish=smooth(p,release,1)
-    const lift=sin(PI*smooth(p,.02,release-.048))
+    const lift=pitching ? smooth(p,.015,.318)*(1-smooth(p,.351,.63))*(motion?.quick?.35:1)
+      :sin(PI*smooth(p,.02,release-.048))
     let y=.941+.004*pulse,z=0,x=0
     let yaw=0,lean=.059,roll=0,look=0,nod=.015
     let stance=.191,hipYaw=0
@@ -758,6 +783,11 @@ export function makePlayer(team,number) {
     } else if(batting) {
       // Shift over the trailing leg, stride and open the pelvis before
       // turning the shoulders. Lead with the hands through the hitting zone.
+      // Vary the ready stance by hitter. Settle the waggle during the
+      // stride so the barrel still crosses the exact aimed point at impact.
+      const ready=1-smooth(swing,0,.18)+smooth(swing,.86,1)
+      const waggle=ready*(.076*sin(time*4.21+id)+.029*sin(time*6.78+id*.5))
+      const open=ready*((id%3)-1)
       const turn=smooth(swing,.19,.52)
       const touch=smooth(swing,.213,.441)
       const follow=smooth(swing,.43,.8)
@@ -768,28 +798,28 @@ export function makePlayer(team,number) {
       const across=plane*min(1,max(-1,batAim?.[0]||0))
       const high=plane*min(1,max(-1,batAim?.[1]||0))
       const low=max(0,-high)
-      yaw=1.61-.203*load+.77*turn+.99*follow-1.76*reset+.012*pulse
-      hipYaw=1.74+.97*legs+.316*follow-1.286*reset
+      yaw=1.61-.203*load+.77*turn+.99*follow-1.76*reset+.012*pulse-.085*open+.12*waggle
+      hipYaw=1.74+.97*legs+.316*follow-1.286*reset-.12*open+.009*ready*pulse
       look=2.91-.215*touch+.41*follow-.195*reset-.16*across
-      nod=.09+.23*touch-.26*follow+.03*reset-.142*high
+      nod=.09+.23*touch-.26*follow+.03*reset-.142*high-.055*(motion?.trackY||0)*(1-touch)
       lean=.183+.018*load-.044*touch-.015*follow+.059*reset+.065*across+.103*low
       roll=-.063-.064*load+.142*touch+.024*follow-.166*reset-.09*across-.20*low
       y=.827+.003*pulse-.035*load+.009*touch-.012*follow+.003*reset-.11*low
       z=.032+.073*load-.114*legs-.017*follow+.131*reset+.022*across
-      x=.119*across
+      x=.119*across+.008*pulse*ready
 
       // The handle and barrel share a single rigid frame. For an outside
       // pitch reach across the plate; on a low pitch bend at the hips too.
       const side=-.234-.023*touch+.484*follow-.461*reset
       const extend=smooth(swing,.43,.53)-smooth(swing,.53,.704)
-      const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.226*reset*(1-reset)+.044*reset
+      const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.226*reset*(1-reset)+.044*reset+.15*waggle
         +extend*(.222-.162*low-.081*max(0,high))
       club.position.set(cos(yaw)*side+sin(yaw)*front+.165*across,
         y+.56-.403*touch+.418*follow-.015*reset+.28*high+.156*low,
         z-sin(yaw)*side+cos(yaw)*front-.022*across)
       const sweep=smooth(swing,.2,.66)
-      const a=PI/2-.104+.024*across+4.95*(sweep-.5)+1.03*follow+(2*PI-5.98)*reset
-      const level=1.13+.018*pulse-1.226*touch+1.07*follow+.156*reset+.44*sin(PI*reset)
+      const a=PI/2-.104+.098*open+waggle+.024*across+4.95*(sweep-.5)+1.03*follow+(2*PI-5.98)*reset
+      const level=1.13+.018*pulse-.062*open+waggle*.62-1.226*touch+1.07*follow+.156*reset+.44*sin(PI*reset)
       const rise=-.052+.14*high-.046*low, run=.518+.135*across
       const elevation=level+Math.atan2(rise,run)-Math.atan2(-.052,.518)
       barrel.set(sin(a)*cos(elevation),sin(elevation),cos(a)*cos(elevation))
@@ -799,33 +829,43 @@ export function makePlayer(team,number) {
     } else if(pitching||throwing) {
       const reach=pitching?1:.62
       const separation=smooth(p,release-.44,release-.14)
+      const set=pitching?(1-wind)*pulse:0
       const extend=smooth(p,release-.145,release)
       const reachBack=sin(PI*smooth(p,release-.405,release-.083))
       yaw=-1.277*wind+1.53*drive+.72*finish
       hipYaw=-.94*wind+1.68*smooth(p,release-.32,release-.03)+.19*finish
       lean=.033-.094*wind+.335*drive+.516*finish
       roll=-.064*wind+.076*drive+.172*finish
-      y=.934-.087*drive-.084*finish+.02*lift
+      y=.934-.115*drive-.056*finish+.011*lift+.004*set-.027*sin(PI*drive)
       x=-.066*lift-.064*finish
-      z=reach*(-.065*wind+.318*drive+.143*finish)
+      z=reach*(-.056*wind+.343*drive+.119*finish)
       l.set(.055+.231*wind-.04*drive+.034*finish,
-        1.324+.123*lift-.179*drive-.136*finish,
+        1.324+.123*lift+.013*set-.179*drive-.136*finish,
         .349+.335*separation-.432*drive+z)
       r.set(-.007-.104*wind-.326*separation+.12*extend+.64*finish,
-        1.306+.126*lift-.42*reachBack+.482*separation-.049*extend-.981*finish,
+        1.306+.126*lift+.013*set-.42*reachBack+.482*separation-.049*extend-.981*finish,
         .304-.786*separation+(pitching?1.401:1.281)*extend-.207*finish)
+      // The torso rotates over a braced front leg, the eyes stay on target.
+      nod=.019-.082*wind+.096*drive+.129*finish
+      look=-.117*wind+.143*drive+.128*finish
       glove.rotation.set(-.16,-.76-.64*separation,.64*wind-1.52*drive)
     } else if(diving) {
-      // The runner's hands, not the centre of the torso, reach the bag.
-      // Pitch the chest over the hips, with the eyes still facing forward.
+      // A runner reaches the bag with both hands. A defender extends the
+      // open mitt into the ball's path and braces with the other arm.
       y=.881-.69*dive
-      z=-.834*dive
+      z=(fieldDive?-.45:-.834)*dive
       lean=.31+1.137*dive
-      nod=.032-.208*dive
+      nod=.032+(fieldDive?.038:-.208)*dive
       const height=y+.49*cos(lean)-.402+.26*dive
       const forward=z+.49*sin(lean)+.353+.254*dive
       l.set(.239,height,forward)
       r.set(-.235,height+.019,forward-.068)
+      if(fieldDive){
+        l.y+=.078*dive
+        l.z+=.03*dive
+        r.z-=.21*dive
+        glove.rotation.set(.2+.79*dive,-.12,-.15)
+      }
     } else if(sliding) {
       y=.149
       lean=-1.047
@@ -839,9 +879,15 @@ export function makePlayer(team,number) {
       y=.438+.007*pulse
       lean=.328
       z=-.206
-      l.set(.015,.858+.012*pulse,.509)
-      r.set(-.288,.542,-.322)
-      glove.rotation.set(-.162,-.133,.356)
+      const horizontal=motion?.gloveX||0, height=motion?.gloveY??.858
+      const low=max(0,.8-height)
+      y+=max(0,height-1.04)*.43
+      x=.44*horizontal
+      lean+=low*.28
+      nod=.13*(.96-height)
+      l.set(.015+horizontal,height+.012*pulse,.509-abs(horizontal)*.22)
+      r.set(-.288+x,y+.104,-.322)
+      glove.rotation.set(-.162+.27*low,-.133-horizontal,.356+horizontal*.42)
     } else if(cheering) {
       y=.903+.133*max(0,sin(7*time))
       roll=sin(7*time)*.084
@@ -849,6 +895,20 @@ export function makePlayer(team,number) {
       l.set(.454,y+1.066,.124)
       r.set(-.41,y+1.075,.132)
       glove.rotation.set(-.1,-.24,-.5)
+    } else if(catching&&motion?.gloveY!=null) {
+      const height=min(2.01,max(.12,motion.gloveY))
+      const low=1-smooth(height,.14,.95), high=smooth(height,1.09,1.97)
+      const side=motion.gloveX||0
+      y=.774-.28*low+.132*high
+      stance=.335+.073*low-.118*high
+      lean=.26+.578*low-.19*high
+      roll=-side*.295
+      nod=.51*low-.35*high
+      x=.34*side
+      z=-.093*low
+      l.set(.112+side,height,.664+.048*low-.405*high)
+      r.set(-.105+.56*side,y+.254-.26*low+.255*high,.526-.193*high)
+      glove.rotation.set(-.19+.938*low,-.084-side*.62,.32-2.81*low-.451*high)
     } else if(catching||jumping) {
       // Keep the ground shadow in place while the hips and both feet rise
       // by the simulated height. Lead with the glove, then tuck the knees.
@@ -882,7 +942,7 @@ export function makePlayer(team,number) {
     // their windup and release while the same stride drives the legs below.
     const step=sin(stride), liftPhase=cos(stride)
     if(gait&&!throwing) {
-      y+=(.819+.069*step*step-y)*gait
+      y+=(.86-.067*step*step-y)*gait
       z*=1-gait
       lean+=(.276-lean)*gait
       yaw=(catching?.12:.36)*step*gait
@@ -907,22 +967,34 @@ export function makePlayer(team,number) {
     hips.rotation.set(lean*(.31+.69*dive),hipYaw,roll*.26,'YXZ')
     body.position.copy(hips.position)
     body.rotation.set(lean,yaw,roll,'YXZ')
+    if(transition) {
+      body.position.lerp(transition.hip,weight)
+      hips.position.copy(body.position)
+      body.quaternion.slerp(transition.body,weight)
+      hips.quaternion.slerp(transition.pelvis,weight)
+      glove.quaternion.slerp(transition.glove,weight)
+      if(!batting){
+        r.lerp(transition.ends[0].palm,weight)
+        l.lerp(transition.ends[1].palm,weight)
+      }
+    }
     face.position.set(0,.749,.037).applyQuaternion(body.quaternion).add(body.position)
     face.rotation.set(nod,look,roll*.41,'YXZ')
-    glove.position.copy(l)
-    releasePoint.position.copy(r)
+    if(transition)face.quaternion.slerp(transition.facing,weight)
     shade.scale.set(sliding?.44:.47,1,sliding?.96:.32+.77*dive)
     shade.position.z=-.62*dive
     for(const {side:s,upper,lower,palm,hand,battingGlove,thigh,shin,foot,underfoot} of sides) {
+      origin.set(s*.193,.49,0).applyQuaternion(body.quaternion).add(body.position)
+      if(!batting && origin.distanceTo(palm)>.649)palm.sub(origin).setLength(.649).add(origin)
       if(hand){
         hand.visible=!attack
         hand.position.copy(palm)
-        hand.rotation.set(-.27,.43,.18)
+        const snap=(pitching||throwing)?smooth(p,release-.06,release+.07):0
+        hand.rotation.set(-.27+1.24*snap,.43-.55*snap,.18-.63*snap)
       }
       battingGlove.visible=attack
       battingGlove.position.copy(palm)
       if(!batting)battingGlove.rotation.set(.23,-s*.47,-s*.09)
-      origin.set(s*.193,.49,0).applyQuaternion(body.quaternion).add(body.position)
       pole.set(s*.62,-.81,-.73)
       if(diving)pole.set(s,.114,-.41)
       if(batting){
@@ -941,7 +1013,7 @@ export function makePlayer(team,number) {
         else pole.set(-.84+.64*finish,-.64+1.23*finish+.58*cock,.43+.42*finish)
         pole.applyQuaternion(body.quaternion)
       }
-      if((pitching||throwing)&&s<0)pole.set(-.95,-.67+wind*.74,-.33)
+      if((pitching||throwing)&&s<0)pole.set(-.94,-.68+wind*.96-.61*finish,-.14+.73*drive)
       limb(upper,lower,origin,palm,pole,.326)
       if(batting){
         // Keep fingers around the handle while the wrists roll with the forearms.
@@ -985,11 +1057,11 @@ export function makePlayer(team,number) {
         if(s>0) {
           foot.position.x-=.237*lift
           foot.position.y+=lift*(pitching?.466:.093)
-          foot.position.z=.203*lift+drive*(pitching?.658:.373)
+          foot.position.z=.203*lift+(pitching?.579*smooth(p,.365,.647):drive*.373)
           toe=.31*lift
         } else {
           foot.position.y+=finish*.425
-          foot.position.z=-.207*wind+.115*finish
+          foot.position.z=-.123*wind+.094*finish
           toe=.37*drive+.52*finish
           footYaw-=.86*wind-.771*drive
         }
@@ -1005,6 +1077,11 @@ export function makePlayer(team,number) {
       }
       foot.position.y+=sin(abs(toe))*(toe>0?.152:.039)
       foot.rotation.set(toe,footYaw,0,'YXZ')
+      if(transition){
+        const prior=transition.ends[s>0?1:0]
+        foot.position.lerp(prior.foot,weight)
+        foot.quaternion.slerp(prior.sole,weight)
+      }
       const contactWeight=max(0,1-3.7*(foot.position.y-.084))
       underfoot.visible=contactWeight>.04
       underfoot.position.set(foot.position.x+sin(footYaw)*.066,.019,foot.position.z+cos(footYaw)*.066)
@@ -1015,7 +1092,136 @@ export function makePlayer(team,number) {
       if(diving)pole.set(s*(.19+.62*dive),-.75*dive,1-dive)
       limb(thigh,shin,origin,foot.position,pole,.438)
     }
+    glove.position.copy(l)
+    releasePoint.position.copy(fieldDive?l:r)
   }
   update()
-  return {root,update,releasePoint,body,face,club,sides}
+  return {root,update,releasePoint,body,face,club,glove,sides}
+}
+
+// Umpires have their own kit and skeleton. Sharing the construction tools
+// keeps their scale, light response and ground contact consistent with the teams.
+const umpireKit = { main: 0x192534, dark: 0x0c121d, light: 0x97d3e9, letter: 'U' }
+const slate = 0x697282
+function polo(p,skin,plate) {
+  const {main,dark,light}=umpireKit
+  p.add(slate,loft([[-.09,.07,.062],[-.055,.147,.112],[.035,.18,.133],[.084,.177,.136]],20))
+  p.band(dark,.075,.182,.049,.14)
+  p.bar(0xb8bbbf,0,.075,.143,.059,.036,.006)
+  p.bar(dark,0,.075,.147,.045,.024,.007)
+  p.add(main,loft([
+    [.093,.172,.14],[.129,.194,.157],[.158,.187,.145],[.186,.195,.151],
+    [.29,.195,.159],[.41,.226,.155],[.49,.233,.141],[.545,.225,.123],
+    [.58,.157,.11],[.60,.09,.08],[.603,.065,.062]
+  ],24,(v,a)=>.96+.046*sin(7*a+v.y*14)+.036*cos(14*a-v.y*12)))
+  p.band(skin,.622,.069,.114)
+  p.band(dark,.588,.115,.045,.105)
+  p.band(white,.608,.11,.006,.105)
+  for(const s of [-1,1]) {
+    p.bar(dark,.071*s,.54,.113,.073,.117,.022,.36,.21*s,-s*.45)
+    p.bar(light,.047*s,.535,.133,.009,.124,.008,.36,.21*s,-s*.45)
+    if(plate) {
+      // Ball bags sit outside the hips, clear of the crouching knees.
+      p.bar(dark,.189*s,.008,-.035,.082,.18,.196,0,-s*.11,-s*.11)
+      p.bar(main,.191*s,.065,-.034,.09,.056,.207)
+    }
+  }
+  p.bar(dark,0,.435,.154,.034,.109,.011)
+  for(const y of [.405,.452,.496])p.oval(white,0,y,.161,.006,.006,.004)
+  p.bar(white,.103,.439,.142,.068,.063,.012,0,.28)
+  p.bar(dark,.104,.439,.146,.059,.055,.013,0,.28)
+  p.bar(light,.106,.439,.155,.033,.032,.011,0,.28,.785)
+}
+function trousers(p,upper){
+  const rows=upper?
+    [[-.477,.035],[-.442,.083],[-.416,.09],[-.37,.086],[-.279,.096],[-.126,.098],[-.064,.105],[.015,.095],[.071,.042]]:
+    [[-.431,.082,.081],[-.41,.09,.098],[-.394,.083,.094],[-.364,.091,.092],[-.301,.081,.082],[-.168,.088],[-.06,.089],[.014,.082],[.046,.047]]
+  p.add(slate,loft(rows,16,(v,a)=>.93+.05*sin(7*a+v.y*23)+.04*cos(12*a-v.y*7)))
+  p.bar(0x828996,0,-.227,.089,.006,.323,.006)
+}
+function umpireArm(p,skin,upper){
+  if(upper){
+    p.add(umpireKit.main,loft([[-.254,.072],[-.232,.082],[-.12,.087],[.006,.091],[.059,.068],[.081,.015]],16))
+    p.band(white,-.217,.084,.019)
+    p.band(umpireKit.light,-.24,.082,.009)
+    p.add(skin,loft([[-.362,.039],[-.33,.055],[-.246,.064]],14))
+  }else{
+    p.add(skin,loft([[-.314,.039],[-.254,.041],[-.116,.053],[-.057,.061],[.014,.052],[.042,.023]],14))
+    p.band(ink,-.262,.045,.049)
+  }
+}
+
+export function makeUmpire(base){
+  const plate=base===4
+  const profile=faces[(base+4)%faces.length],skin=profile.tone
+  const root=new THREE.Group()
+  root.name=plate?'Home plate umpire':'Base umpire '+base
+  const body=attach(root,'official'+base,p=>polo(p,skin,plate),cloth)
+  const face=attach(root,'umpireHead'+base,p=>head(p,profile,0x221a1b,base),complexion)
+  attach(face,'umpCap',p=>cap(p,umpireKit,false),printedKit(umpireKit))
+  const cage=plate?attach(face,'cage',mask):null
+  const shade=contact.clone()
+  shade.position.y=.017
+  root.add(shade)
+  const sides=[-1,1].map(side=>({
+    side,palm:new V(),
+    upper:attach(root,'umpSleeve'+skin,p=>umpireArm(p,skin,true)),
+    lower:attach(root,'umpArm'+skin,p=>umpireArm(p,skin,false)),
+    hand:attach(root,'umpPalm'+skin+side,p=>fingers(p,skin,null,side),complexion),
+    thigh:attach(root,'umpThigh',p=>trousers(p,true),cloth),
+    shin:attach(root,'umpShin',p=>trousers(p,false),cloth),
+    foot:attach(root,'umpShoe',p=>cleat(p,umpireKit),hide),
+  }))
+  const origin=new V(), pole=new V(), target=new V()
+  // age is game time since the ruling, independent of the animation rate.
+  function update(time,kind='',age=0,set=0,gait=0,stride=0,turn=0){
+    const call=kind?smooth(age,.045,.215)*(1-smooth(age,.85,1.27)):0
+    const punch=smooth(age,.17,.29)*(1-smooth(age,.45,.8))
+    const crouch=max(0,set)*(1-call)*(1-gait)
+    const step=sin(stride), lift=cos(stride)
+    const y=.925-(plate?.289:.149)*crouch+.01*sin(time*2.74+base)+gait*(.064*step*step-.082)
+    const lean=.07+crouch*.37+.16*gait
+    body.position.set(0,y,-.12*crouch)
+    body.rotation.set(lean,gait*step*.25-(kind==='strike'?.38:0)*call,0,'YXZ')
+    face.position.set(0,.751,.034).applyQuaternion(body.quaternion).add(body.position)
+    face.rotation.set(.041+crouch*(plate?-.07:.12),turn,0,'YXZ')
+    shade.scale.set(.55,1,.37)
+    if(cage)cage.visible=plate
+    for(const {side:s,palm,upper,lower,hand,thigh,shin,foot} of sides){
+      palm.set(s*(.308+.02*crouch),y-.113-.022*crouch,.104+.24*crouch)
+      palm.lerp(target.set(s*.279,y+.103-.17*s*step,.12-.34*s*step),gait)
+      if(call){
+        if(kind==='safe'){
+          // Sweep both hands out from the chest and finish at shoulder level.
+          const wide=smooth(age,.112,.279)
+          palm.lerp(target.set(s*(.092+.725*wide),y+.47,.452-.338*wide),call)
+        }else if(kind==='foul'){
+          palm.lerp(target.set(s*.496,y+1.025,.146),call)
+        }else if(kind!=='ball'){
+          if(s>0)palm.lerp(target.set(.199,y+.179,.221),call)
+          else if(kind==='homer'){
+            palm.lerp(target.set(-.237+.161*cos(age*11),y+1.048,.165+.128*sin(age*11)),call)
+          }else if(kind==='strike'){
+            palm.lerp(target.set(-.672,y+.542,.339),call)
+          }else{
+            palm.lerp(target.set(-.445-.102*punch,y+.934-.22*punch,.147+.232*punch),call)
+          }
+        }
+      }
+      origin.set(s*.205,.486,0).applyQuaternion(body.quaternion).add(body.position)
+      if(origin.distanceTo(palm)>.647)palm.sub(origin).setLength(.647).add(origin)
+      hand.position.copy(palm)
+      hand.rotation.set(-.2,-s*.42,-s*(.13+call*1.39))
+      hand.scale.set(1,1+(kind==='safe'||kind==='foul'?.72:0)*call,1)
+      pole.set(s*.69,-.6,-.83)
+      limb(upper,lower,origin,palm,pole,.326)
+      foot.position.set(s*(.226+.138*crouch-.088*gait),.084+.17*max(0,s*lift)*gait,.057*s+.35*s*step*gait)
+      foot.rotation.set(0,s*.21,0)
+      origin.set(s*.094,y,-.12*crouch)
+      pole.set(s*(.24+.46*crouch),0,1)
+      limb(thigh,shin,origin,foot.position,pole,.44)
+    }
+  }
+  update(0)
+  return {root,base,body,face,cage,sides,update}
 }

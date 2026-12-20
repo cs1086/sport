@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay } from './venue.js?v=sport6'
+import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport9'
+import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay } from './venue.js?v=sport9'
 
-const { PI, sin, cos, hypot, sqrt } = Math
-const POLE = 100 / sqrt(2)
+const { PI, sin, cos, hypot } = Math
 const CREAM = 0xfff3d7
 const BLUE = 0x156ec9
 const ORANGE = 0xff6e32
@@ -111,9 +111,9 @@ function boundary() {
   const path=[]
   for(let i=-8;i<=8;i++) {
     const t=i*PI/32
-    path.push([100*sin(t),-100*cos(t)])
+    path.push([WALL*sin(t),-WALL*cos(t)])
   }
-  path.push([POLE,-49],[12,9.71],[6,14],[-6,14],[-12,9.71],[-POLE,-49])
+  for (const [x,y] of SIDELINES.slice(1,-1)) path.push([x,-y])
   return path
 }
 
@@ -226,7 +226,7 @@ function stands(group,outline,rand,lights) {
     const L=Math.tan((angle-angles[(i+n-1)%n])*.5)
     const R=Math.tan((angles[(i+1)%n]-angle)*.5)
     const left=d=>-len/2-L*d, right=d=>len/2+R*d
-    const wall=arc ? 3.42 : 2.28
+    const wall=arc ? WALL_HEIGHT : SIDE_HEIGHT
     const bays=Math.max(1,Math.round(len/12))
     // Loft the decks along the angle bisectors to keep stair treads
     // continuous even at the steep corners near each foul pole.

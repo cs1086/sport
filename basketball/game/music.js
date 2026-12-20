@@ -2,19 +2,19 @@
 // melodic phrase. The numbers are MIDI notes, '-' ties and '.' leaves space.
 // Eight or sixteen cells per measure allow both long lines and syncopation.
 const songs = {
-  baseball: { // Home Stretch — shuffling organ trio with brass responses
-    bpm:112, shuffle:.27, trim:[1.06,1.42], instrument:'organ', harmony:'keys', bass:'finger',
+  baseball: { // Home Stretch — stadium brass, organ stabs and a marching section
+    bpm:144, shuffle:.06, trim:[.94,1.19], instrument:'brass', harmony:'organ', bass:'finger',
     chords:{
       F:[41,57,60,62,67], A:[40,55,60,64,69], D:[38,53,57,60,64],
       G:[43,53,58,62,65], C:[36,52,58,62,67], B:[34,53,57,62,65],
       T:[45,55,61,64,70]
     },
-    changes:'F A B C F D G C B A D T G C F C',
+    changes:'F B D C F A B C G A D T B C F C',
     tune:[
-      '. 65 69 72 - 74 72 .','69 - 67 . . 64 65 67','70 - 74 77 - 76 74 .','72 - - . 67 69 70 67',
-      '69 . 72 74 77 - 76 72','74 - 69 - . 65 64 62','67 69 70 - 74 . 70 69','67 - - . . . . 72',
-      '74 - - 70 77 - 74 .','76 - 72 69 - . 67 64','65 . 69 72 74 - 72 69','73 - 76 . - 70 69 67',
-      '70 - 69 67 - . 62 65','67 . 70 72 76 - 74 72','77 - - 72 69 - 65 .','. . . 60 64 67 70 67'
+      '65 65 . 69 72 - 74 72','70 - 74 77 - . 74 70','69 69 . 72 74 - 77 76','76 - 72 - . 67 69 70',
+      '72 72 . 74 77 - 76 72','69 - 72 76 - . 72 69','70 70 . 72 74 - 77 74','76 - - 72 - . . .',
+      '. 67 70 74 - . . 65','. 69 72 76 - . . 67','69 - . 65 62 - 65 69','73 . 73 76 79 - 76 73',
+      '74 74 . 77 82 - 81 77','76 . 76 79 82 - 79 76','77 - - 72 69 - 65 .','67 - . 67 69 . 70 . 72 - . . 60 . 64 .'
     ]
   },
   basketball: { // Asphalt Hours — late snare, Rhodes and sub bass in F# minor
@@ -91,6 +91,7 @@ function voice(name) {
     sub:    [.012,.66,0, [[1,1],[2,.27,1],[3,.14,3],[5,.08,7]]],
     vibe:   [.005,1.3,.001, [[1,.82],[1.003,.28],[4.01,.25,3],[9.2,.12,10]]],
     horn:   [.05,.42,.003, [[1,.57],[1.006,.36],[.994,.18],[2,.44],[3,.29],[4,.24],[5,.17],[6,.12],[7,.05]]],
+    brass:  [.016,.86,.0026, [[1,.71],[1.005,.31],[.994,.18],[2,.53],[2.012,.19],[3,.32],[4,.22,1],[5,.18,3],[6,.11,6],[8,.086,9]]],
     string: [.17,.29,.002, [[1,.54],[.996,.34],[1.006,.33],[2,.23],[2.009,.16],[3,.13],[4,.08],[5,.05]]],
     guitar: [.003,3.1,0, [[1,.87],[2,.37,2],[3,.31,4],[5,.1,9],[7,.14,16],[9,.1,20]]],
     pan:    [.004,2.6,.001, [[1,.83],[1.013,.27],[1.998,.33,3],[3.007,.26,6],[4.3,.17,13],[5.79,.095,10]]],
@@ -100,7 +101,7 @@ function voice(name) {
   }
   const [attack, decay, vibrato, partials] = timbre[name]
   const data = new Float32Array(rate * (name==='string' || name==='horn' ? 4 : 2))
-  const stretch = name==='horn' ? .025 : name==='sub' ? -.045 : 0
+  const stretch = name==='horn' || name==='brass' ? .025 : name==='sub' ? -.045 : 0
   for (const [ratio, strength, loss=0] of partials) {
     const speed = tau * hz(root) * ratio / rate
     const damp = Math.exp(-(decay+loss)/rate)
@@ -162,9 +163,9 @@ function percussion(name,random){
 // figure is the interval above the root. Choruses add a second drum part.
 const grooves={
   baseball:{
-    snare:[.139,62,.081], kick:[[0,7,10],[0,6,10,15]], back:[4,12], extra:[3,7,11,14],
-    bass:[[0,3,0],[4,2.8,7],[8,3,12],[12,3,7]],
-    comp:[[2,1.9],[6,2.8],[11,1.5],[14,2.6]],
+    snare:[.166,63,.122], kick:[[0,3,6,8,11,14],[0,4,7,8,10,14]], back:[4,12], extra:[1,3,7,9,11,13,15],
+    bass:[[0,2.7,0],[3,1,12],[4,1.6,7],[6,1.8,0],[8,2.8,12],[11,1.5,7],[14,1.6,0]],
+    comp:[[2,1.7],[6,1.6],[10,1.7],[13,2.6]],
   },
   basketball:{
     snare:[.178,57,.071], kick:[[0,6,9,14],[0,3,7,10]], back:[4,12], extra:[3,7,9,13,15],
@@ -257,6 +258,16 @@ function render(sport){
       else if(sport==='soccer')drum(lift,'tom',i,.119,i%4?-.39:.4,59+i%3)
       else drum(lift,'hat',i,.049,-.38,66+random()*2)
     }
+    if(sport==='baseball'){
+      for(const step of [4,12]){
+        drum(bed,'clap',step+.14,.077,.52,64)
+        drum(lift,'tom',step,.12,-.34,56)
+      }
+      if(!bridge)for(const i of [2,6,10,14])drum(lift,'tom',i,.072,i%8===2?.41:-.38,i<8?62:57)
+      if(fill)for(const i of [10,10.5,11.5,12,13,13.5,14,15]){
+        drum(lift,'snare',i,.052+(i-10)*.013,i%1?.18:-.18,64)
+      }
+    }
     if(sport==='volleyball'){
       for(const i of [3,7,10,13])drum(bed,'conga',i,i===7?.098:.063,-.34,i===10?54:61)
     }
@@ -284,7 +295,7 @@ function render(sport){
 
     // Strum the chord across the stereo field. Octave doublings
     // and answering figures are reserved for the intensity layer.
-    const level={keys:.039,string:.046,guitar:.052,drive:.05}[song.harmony]
+    const level={keys:.039,string:.046,guitar:.052,drive:.05,organ:.035}[song.harmony]
     for(const [step,duration] of groove.comp){
       if(bridge&&step>6)continue
       voicing.forEach((note,j)=>{
@@ -297,7 +308,7 @@ function render(sport){
       sequence.forEach((j,i)=>play(lift,'guitar',down+2*i,voicing[j]+(sport==='fight'?12:0),
         2.5,i%2?.063:.086,i%2?-.5:.5))
     }else{
-      const answer=sport==='baseball'?'horn':sport==='volleyball'?'guitar':'keys'
+      const answer=sport==='baseball'?'brass':sport==='volleyball'?'guitar':'keys'
       for(const step of response?[2,10,13]:[6,14]){
         for(const j of [1,3]){
           play(lift,answer,grid(step),voicing[j],2.7,.056,j===1?-.45:.42)

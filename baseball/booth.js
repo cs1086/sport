@@ -1,0 +1,213 @@
+import { calls } from './calls.js?v=sport9'
+
+// Only react to public events. In particular, no voice can give away a sign,
+// a queued steal, or the outcome of a fly ball before the umpire calls it.
+export function commentary(before, state, variant = false) {
+  const { phase, score, batting, message = '', pitch, runners } = state
+  if (!before || before.phase === 'over') return phase === 'ready' ? (variant || state.duration < 2 ? 'playball' : 'open') : null
+  if (runners?.some(r => r.stealing && !before.runners?.find(p => p.id === r.id)?.stealing)) return 'steal'
+  if (phase === 'throw' && !state.stealPlay) {
+    const windup = state.ballPath?.windup ?? 0
+    if ((state.elapsed ?? 0) >= windup && (before.phase !== 'throw' || before.elapsed < windup)) {
+      if (state.throwBase === 4) return 'home'
+      if (state.throwBase === 1 && before.outs > 0 && variant) return 'first'
+    }
+  }
+  if (phase === before.phase) return null
+  if (phase === 'over') return score[0] === score[1] ? 'draw' : score[1] > score[0] ? 'win' : 'away'
+  if (phase === 'ready') {
+    if (before.batting !== batting) return batting && state.inning === state.innings ? 'last' : 'change'
+    if (state.balls === 3 && state.strikes === 2 && (before.balls !== 3 || before.strikes !== 2)) return 'full'
+    if (state.bases?.every(Boolean) && !state.strikes && !state.balls) return 'loaded'
+  }
+  if (phase === 'pickoff') return 'pick'
+  if (phase === 'play') {
+    if (state.ballPath?.kind === 'wild') return 'wild'
+    if (before.phase !== 'pitch') return null
+    if (state.bunted) return 'bunt'
+    if (message === '平飛球') return 'line'
+    if (state.ballPath?.range > 85 && message === '高飛球') return 'deep'
+    if (state.contactReport?.quality > 72) return variant ? 'solid' : 'solid2'
+    if (message === '滾地球' && state.ballPath?.range < 42) return 'ground'
+    return message === '高飛球' ? 'fly' : 'contact'
+  }
+  if (phase !== 'result') return null
+  if (message.includes('場內全壘打')) return 'inpark'
+  const runs = score[batting] - before.score[batting]
+  if (message.includes('全壘打')) return runs === 4 ? 'slam' : variant ? 'hr' : 'hr2'
+  if (message.includes('盜壘失敗')) return message.includes('三振') ? 'punch' : 'caught'
+  if (message.includes('盜壘成功')) return 'stolen'
+  if (message.includes('三殺')) return 'tp'
+  if (message.includes('雙殺')) return 'dp'
+  if (runs > 0) {
+    if (score[batting] === score[1-batting]) return 'tie'
+    if (before.score[batting] <= score[1-batting] && score[batting] > score[1-batting]) return 'ahead'
+    return 'score'
+  }
+  if (message.includes('牽制出局')) return 'picked'
+  if (message.includes('安全回壘') || message.includes('失誤上壘')) return 'safe'
+  if (message.includes('三振')) return !state.swung && !state.bunted ? 'looking' : variant ? 'strikeout' : 'strikeout2'
+  if (message.includes('保送')) return 'walk'
+  if (message.includes('犧牲')) return 'sac'
+  if (message.includes('界外')) return variant ? 'foul' : 'foul2'
+  if (message.includes('接殺')) return variant ? 'catch' : 'catch2'
+  if (message.includes('二壘安打')) return 'double'
+  if (message.includes('三壘安打')) return 'triple'
+  if (message.includes('安打')) return variant ? 'single' : 'single2'
+  if (message.includes('出局') || message.includes('野手選擇')) {
+    if (state.outs === 3) return 'changeover'
+    if (state.fieldOut === '觸殺出局') return 'tag'
+    return state.fieldOut === '封殺出局' && variant ? 'force' : 'out'
+  }
+  if (message === '好球') {
+    if (state.strikes === 2 && state.balls === 3) return 'full'
+    if (pitch?.aim.every(n => Math.abs(n) > .67)) return 'corner'
+    return variant ? 'strike' : 'strike2'
+  }
+  if (message === '揮棒落空') return variant ? 'miss' : 'miss2'
+  if (message === '壞球') {
+    if (state.balls === 3 && state.strikes === 2) return 'full'
+    return pitch?.aim[1] > 1 ? 'high' : pitch?.aim[1] < -1 ? 'low' : 'ball'
+  }
+  return null
+}
+
+const tracks = {
+  booth: './sound/booth.mp3?v=sport9',
+  stands: './sound/stands.mp3?v=sport9',
+  bat: './sound/crack.wav?v=sport9',
+}
+
+export function createBooth(context, output, musicBus) {
+  const buffers = {}, active = new Set()
+  const crowdBus = context.createGain()
+  crowdBus.connect(output)
+  let voice, bedUntil = 0, chantAt = 0, variant = false
+  let enabled = false, speaking = true, fans = true, latest = null
+
+  // Start decoding once after a user gesture. The game never waits on audio.
+  for (const [key, path] of Object.entries(tracks)) {
+    fetch(new URL(path, import.meta.url))
+      .then(response => response.ok ? response.arrayBuffer() : Promise.reject())
+      .then(data => context.decodeAudioData(data))
+      .then(buffer => {
+        buffers[key] = buffer
+        if (key === 'booth' && latest?.phase === 'ready' && latest.time < 1.4 && enabled && speaking) {
+          announce(latest.duration < 2 ? 'playball' : 'open', 1)
+        }
+      }).catch(() => {}) // Synthesised effects still work if a sample is unavailable.
+  }
+
+  function clip(key, start, offset, duration, level, rate = 1, attack = .004, release = .035) {
+    if (!buffers[key] || !enabled) return null
+    const src = context.createBufferSource(), gain = context.createGain()
+    src.buffer = buffers[key]
+    src.playbackRate.value = rate
+    const end = start + duration / rate
+    gain.gain.setValueAtTime(0, start)
+    gain.gain.linearRampToValueAtTime(level, start + attack)
+    gain.gain.setValueAtTime(level, end - release)
+    gain.gain.linearRampToValueAtTime(0, end)
+    src.connect(gain)
+    gain.connect(key === 'stands' ? crowdBus : output)
+    const sound = { src, gain, end, key }
+    active.add(sound)
+    src.onended = () => {
+      active.delete(sound)
+      src.disconnect()
+      gain.disconnect()
+    }
+    src.start(start, offset, duration)
+    return sound
+  }
+
+  function stop(sound) {
+    const t = context.currentTime
+    sound.gain.gain.cancelScheduledValues(t)
+    sound.gain.gain.setTargetAtTime(0, t, .008)
+    sound.src.stop(t + .04)
+  }
+
+  function announce(key, priority) {
+    if (!speaking || !buffers.booth || !enabled) return
+    const [offset, duration] = calls[key]
+    let start = context.currentTime + .07
+    if (voice && voice.end > start) {
+      if (priority < voice.priority || priority === 1) return
+      if (voice.end - start < .32) start = voice.end + .04
+      else stop(voice)
+    }
+    voice = clip('booth', start, offset, duration, 1.04, 1.045)
+    voice.priority = priority
+    // Keep the crowd and band running, leaving the play-by-play enough
+    // space even when a home run triggers the loudest cheer.
+    for (const [bus, level] of [[musicBus, .38], [crowdBus, .58]]) {
+      bus.gain.cancelScheduledValues(context.currentTime)
+      bus.gain.setTargetAtTime(level, start - .035, .035)
+      bus.gain.setTargetAtTime(1, voice.end, .18)
+    }
+  }
+
+  function sync(on, state, commentaryOn, standsOn) {
+    enabled = on
+    latest = state
+    speaking = commentaryOn
+    fans = standsOn
+    if (enabled && state && speaking && fans) return
+    for (const sound of active) {
+      if (!enabled || !state || (!speaking && sound.key === 'booth') || (!fans && sound.key === 'stands')) stop(sound)
+    }
+    if (!enabled || !state || !speaking) {
+      voice = null
+      for (const bus of [musicBus, crowdBus]) {
+        bus.gain.cancelScheduledValues(context.currentTime)
+        bus.gain.setTargetAtTime(1, context.currentTime, .05)
+      }
+    }
+    if (!enabled || !state || !fans) {
+      bedUntil = chantAt = 0
+    }
+  }
+
+  function update(before, state) {
+    latest = state
+    if (!enabled) return
+    const now = context.currentTime
+    const switched = before?.phase !== state.phase
+    const key = commentary(before, state, variant)
+    if (key) {
+      const priority = state.phase === 'over' ? 4 : state.phase === 'result' ? 3 : state.phase === 'ready' ? 1 : 2
+      announce(key, priority)
+      variant = !variant
+    }
+    if (!fans || !buffers.stands) return
+    if (state.phase !== 'over' && now >= bedUntil) {
+      // Vary the section under each play and crossfade between sections.
+      const length = 7 + 3 * Math.random()
+      clip('stands', now, .15 + Math.random() * 2.7, length, .105, 1, .45, .65)
+      bedUntil = now + length - .55
+    }
+    if (!before || state.phase === 'over' && !switched) return
+    const scored = state.score.some((value, team) => value > before.score[team])
+    if (scored || state.phase === 'over' || key === 'dp' || key === 'tp') {
+      clip('stands', now + .085, 17.9, 5.4, .65, .98 + Math.random() * .06, .13, 1.35)
+    } else if (state.outs > before.outs || key === 'stolen' || key === 'double' || key === 'triple') {
+      clip('stands', now + .12, 13.3 + Math.random(), 2.15, .43, 1, .15, .85)
+    } else if (before.phase === 'foul' && switched && state.ballPath?.seatsAt != null) {
+      clip('stands', now, 13.4, 1.72, .37, 1.04, .06, .65)
+    } else if (before.phase === 'pitch' && state.phase === 'play') {
+      const strong = state.contactReport?.quality > 72 || state.ballPath?.range > 65
+      clip('stands', now + .18, 13.32, strong ? 3.35 : 1.65, strong ? .46 : .27, .98, .22, .7)
+    } else if (switched && state.phase === 'ready' && now >= chantAt && state.duration >= 2.5 &&
+      (state.runners.length || state.strikes === 2 || state.time > 12)) {
+      clip('stands', now + .15, 23.6, 2.75, .43, 1, .1, .48)
+      chantAt = now + 16
+    }
+  }
+
+  function crack(t, quality) {
+    const rate = 1.09 - quality * .17 + .04 * Math.random()
+    return !!clip('bat', t, 0, .41, .55 + quality * .56, rate, .001, .025)
+  }
+  return { sync, update, crack }
+}

@@ -1,4 +1,4 @@
-import { Game, START, POS } from './game.mjs?v=sport6';
+import { Game, START, POS } from './game.mjs?v=sport9';
 
 // The static build runs the same simulation and delivers the same JSON events
 // as the server. Nothing in a solo match depends on a network connection.
@@ -32,11 +32,14 @@ export function localGameSocket() {
           configure(msg);
           game = new Game([profile], innings);
           room();
-          emit({type: 'frame', s: game.state()});
+          emit({type: 'frame', s: game.state(id)});
           resume();
           break;
         case 'input':
-          if (game && (!document.hidden || msg.act==='bunt' && msg.held===false)) game.input(id, msg);
+          if (game && (!document.hidden || msg.act==='bunt' && msg.held===false)) {
+            const subframe=previous===null?0:remaining+(performance.now()-previous)/1000;
+            game.input(id,msg,subframe);
+          }
           break;
         case 'team':
         case 'seat':
@@ -123,7 +126,7 @@ export function localGameSocket() {
         game.step(step);
         remaining -= step;
       }
-      emit({type: 'frame', s: game.state()});
+      emit({type: 'frame', s: game.state(id)});
     }
     if (game.phase === 'over') pause();
     else resume();

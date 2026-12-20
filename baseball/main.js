@@ -1,6 +1,6 @@
-import * as field from './ballpark.js?v=sport6';
-import {cancelInput,installGame, paint,reset} from './match.js?v=sport6';
-import {unlockAudio,setSound,setMusic,playSound} from './audio.js?v=sport6';
+import * as field from './ballpark.js?v=sport9';
+import {cancelInput,installGame, paint,reset} from './match.js?v=sport9';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport9';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  music:'M9 18V6l12-3v12 M9 10l12-3 M9 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M21 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
@@ -29,6 +29,7 @@ const modal=$('#modal'),nickname=$('#nickname input');
 const pages=document.documentElement.hasAttribute('data-pages');
 let offline,peer,busy=false;
 let ws,id,room,team=1,pos='SS',innings=3,ready=false,sound=true,music=true,snapshot=null,timer;
+const stadium={voice:true,crowd:true};
 nickname.value=localStorage.getItem('sunportName')||'小海';
 const playerName=()=>nickname.value.trim()||'小海';
 const say=text=>{clearTimeout(timer);$('#toast').hidden=false;$('#toast').textContent=text;timer=setTimeout(()=>$('#toast').hidden=true,2600)};
@@ -49,8 +50,9 @@ const timeLabel={day:'日場　・　晴朗',sunset:'夕照　・　日落',nigh
 function refreshControls(){
   $('#weather').textContent=timeLabel[field.timeOfDay];
   $('#location span[data-icon]').innerHTML=field.timeOfDay==='night'?icon('moon'):icon('sun');
-  for(const el of all('[data-time],[data-quality]')){
-    const current=el.dataset.time?el.dataset.time===field.timeOfDay:el.dataset.quality===field.quality;
+  for(const el of all('[data-time],[data-quality],[data-stadium]')){
+    const current=el.dataset.stadium?stadium[el.dataset.stadium]:
+      el.dataset.time?el.dataset.time===field.timeOfDay:el.dataset.quality===field.quality;
     el.classList.toggle('on',current);
     el.setAttribute('aria-pressed',String(current));
   }
@@ -67,19 +69,27 @@ $('#weather').onclick=()=>{
 $('#visuals').onclick=()=>{
   const choices=(type,map)=>'<div class="choices">'+Object.entries(map).map(([id,name])=>
     '<button data-'+type+'="'+id+'">'+name+'</button>').join('')+'</div>';
-  show('BROADCAST  /  DISPLAY','畫面設定',
+  show('BROADCAST  /  SETTINGS','畫面與聲音設定',
     '<h3>球場時段</h3>'+choices('time',periods)+
     '<h3>畫質</h3>'+choices('quality',settings)+
     '<p>高畫質提供即時陰影。流暢模式降低解析度並保留球路和落點提示。</p>'+
-    '<p>設定會儲存在此瀏覽器，僅影響你的畫面。'+(snapshot?'比賽仍在進行。':'')+'</p>');
+    '<h3>球場聲音</h3>'+choices('stadium',{voice:'中文播報',crowd:'球迷應援'})+
+    '<p>點按可分別開關。'+(sound?'':'目前已靜音，按喇叭開啟聲音。')+'設定會儲存在此瀏覽器。'+(snapshot?'比賽仍在進行。':'')+'</p>');
   refreshControls();
   for(const el of all('[data-time],[data-quality]'))el.onclick=()=>changeView(el.dataset.time||field.timeOfDay,el.dataset.quality||field.quality);
+  for(const el of all('[data-stadium]'))el.onclick=()=>{
+    const key=el.dataset.stadium;
+    stadium[key]=!stadium[key];
+    try{localStorage.setItem('baseball.'+key,stadium[key]?'on':'off')}catch{}
+    setStadium(stadium.voice,stadium.crowd);
+    refreshControls();
+  };
 };
 refreshControls();
 
 const statNumber=n=>Number.isFinite(n)?n:0;
 const metrics=items=>'<div class="metrics">'+items.map(([n,label])=>'<div><b>'+statNumber(n)+'</b>'+label+'</div>').join('')+'</div>';
-const matchStats=st=>metrics([[st.ab,'打數'],[st.h,'安打'],[st.rbi,'打點'],[st.r,'得分'],[st.putouts,'刺殺'],[st.assists,'助殺']]);
+const matchStats=st=>metrics([[st.ab,'打數'],[st.h,'安打'],[st.rbi,'打點'],[st.r,'得分'],[st.sb,'盜壘成功'],[st.cs,'盜壘失敗'],[st.k,'被三振'],[st.putouts,'刺殺'],[st.assists,'助殺']]);
 $('#identity').onclick=()=>{
   if(!snapshot)return;
   const st=snapshot.stats[id];
@@ -98,20 +108,25 @@ $('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中
 
 $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間分享房號。等候開賽時，先發名單會顯示兩隊球員。金色是你的守位，點任一隊的 AI 即可換位。已由玩家選擇的守位會鎖定。每隊最多 9 人，每半局 3 出局換邊。</p>
-<h3>守備　方向鍵移動，W 跳接</h3><p>用方向鍵或手機左側搖桿移向橘圈，按住空白鍵擴大接球範圍。球從頭頂飛過時，按 W 跳起接球。按 V 切換視角，點球員名牌查看本場數據。</p>
-<h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘</h3><p>持球後可跑去踩壘，或按對應鍵、點壘包按鈕傳球。確認有人補位再傳，以免暴傳。距離太遠時，按 E 傳給沒在守壘的二壘手或游擊手中繼。</p>
-<h3>打擊　F 強振，空白鍵揮棒</h3><p>藍色菱形預告球通過本壘的位置。移動滑鼠或觸碰九宮格，讓黃圈套住菱形。下方黃條顯示揮棒時機。白色指針越靠近黃區中心，時機越準。按空白鍵、點擊畫面或按揮棒出手。按 F 立即將力道調為 100%，仍需瞄準並選好時機揮棒。可用滑桿降低力道，放大命中範圍。</p>
+<h3>守備　W 跳接，S 撲球</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。站定時會朝球撲出，落地後需要時間起身。按 V 切換視角，點球員名牌查看本場數據。</p>
+<h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘</h3><p>持球後可跑去踩壘，或按對應鍵、點場上壘包標籤傳球。壘包按鈕下方的青綠線表示已有隊友補位。距離太遠時，按 E 傳給沒在守壘的二壘手或游擊手中繼。</p>
+<h3>打擊　F 強振，空白鍵揮棒</h3><p>藍色菱形預告球通過本壘的位置。移動滑鼠、按方向鍵或觸碰九宮格，讓黃圈套住菱形。觀察球路，按空白鍵、點擊畫面或按揮棒出手。按 F 可將力道調為 100%，降低力道則能放大命中範圍。</p>
 <h3>短打　按住 C 配合方向鍵</h3><p>按住 C 或短打鈕，對準來球並保持到球碰棒。用方向鍵調整，往左點向三壘，往右點向一壘。手機用另一指瞄準。球到本壘前放開可收棒。兩好球後短打界外會三振。</p>
-<h3>球場聲音</h3><p>喇叭控制全部聲音。比賽中可單獨關閉音符按鈕，保留打擊、傳球和接球音效。</p>
-<h3>跑壘　W 進壘，S 退壘</h3><p>打出球會自動起跑。接近壘包時按 R 滑壘或 G 撲壘。小心投手牽制，可按 S 退壘或 G 撲回。輪到你再打時，由 AI 接替壘上的跑者。</p>
-<h3>投球與牽制</h3><p>選擇球種、調整力道，用方向鍵或點選九宮格瞄準，再按空白鍵或投球鈕。投手開始投球前，按 D 牽制一壘、W 二壘、A 三壘，或直接點畫面上的牽制目標。只會列出有跑者的壘包。超時由 AI 代投。按 Enter 傳送訊息。</p>
+<h3>跑壘　W 進壘，S 退壘</h3><p>擊球後自動起跑。按 W 多跑一個壘包，按住連續推進，按 S 退回前一壘。被迫進壘時必須先踩壘。接近壘包時按 R 滑壘或 G 撲壘。</p>
+<h3>盜壘　W 起跑，S 取消或回壘</h3><p>下一壘空著時，投球前按 W 會在投手抬腿時起跑，等投手出手再按也能跑。提早離壘要小心牽制，按 G 可撲回壘包。輪到你再打時，可用 W、S 或盜壘鈕指揮代跑，方向鍵照常瞄準。</p>
+<h3>捕手配球與投球</h3><p>按 1 直球、2 曲球、3 變速球或 4 滑球，調整力道，用方向鍵或點九宮格瞄準。捕手按空白鍵送暗號。投手按 Q 採用建議或自行選球，再按空白鍵投球。AI 投手會依暗號投球。</p>
+<h3>牽制與阻殺</h3><p>壘上有人時，投手可按 F 切換快投，縮短抬腿，球速降低 5 km/h。抬腿前按 D 牽制一壘、W 二壘、A 三壘。跑者起跑後，捕手接球就能按壘包鍵阻殺。低球和變化球需要較長的換手時間。</p>
+<h3>看懂判決與回顧</h3><p>上一球的白色小球會留在實際進壘點，旁邊列出球速和球種。擊球進場後還能查看擊球初速、仰角與距離。盜壘時可查看離壘距離和捕手傳到壘包的時間。主審和三位壘審會在場上判決，張開雙臂表示安全上壘，握拳表示出局。</p>
+<h3>聲音與聊天</h3><p>喇叭控制全部聲音，音符控制背景音樂。畫面與聲音設定裡可分別開關中文播報、球迷應援。按 Enter 傳送訊息。</p>
 ${pages?'<h3>連線方式</h3><p>單人賽切到背景會暫停。多人房用 PeerJS 配對，同一瀏覽器可開兩個分頁測試。跨裝置使用 WebRTC 直連，若連線逾時可改用其他網路。請只與信任的朋友分享房號。房主請保持分頁開啟，離開後房間會關閉。</p>':''}`);
 try {
   sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off';
   music=(localStorage.getItem('sport.music')??localStorage.getItem('baseball.music'))!=='off';
+  for(const key of Object.keys(stadium))stadium[key]=localStorage.getItem('baseball.'+key)!=='off';
 }catch{}
 function mixer(){
   setSound(sound);setMusic(music);
+  setStadium(stadium.voice,stadium.crowd);
   $('#audio').innerHTML=icon(sound?'sound':'off');
   $('#audio').setAttribute('aria-pressed',sound);
   $('#music').setAttribute('aria-pressed',music);
@@ -258,7 +273,7 @@ async function enter(type,code){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport6');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport9');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -365,7 +380,7 @@ function handle(m){
 async function connect(){
   if(pages){
     try{
-      const {localGameSocket}=await import('./local-game.js?v=sport6');
+      const {localGameSocket}=await import('./local-game.js?v=sport9');
       offline=ws=localGameSocket();
       ws.onmessage=e=>handle(JSON.parse(e.data));
     }catch(e){

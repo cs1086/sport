@@ -1,7 +1,9 @@
+import { createBooth } from './booth.js?v=sport9'
+
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
-let context, output, noise, score, loading, previous
-let sound = true, music = true
+let context, output, noise, score, loading, previous, booth, musicBus
+let sound = true, music = true, commentary = true, fans = true
 const audible = () => context && sound && !document.hidden
 const playing = () => previous && previous.phase !== 'over'
 
@@ -13,6 +15,8 @@ export function unlockAudio() {
     } catch { return }
     output = context.createGain()
     output.gain.value = sound ? 1 : 0
+    musicBus = context.createGain()
+    musicBus.connect(output)
     const limiter = context.createDynamicsCompressor()
     limiter.threshold.value = -9
     limiter.ratio.value = 5
@@ -37,6 +41,11 @@ export function setMusic(enabled) {
   music = enabled
   mix()
 }
+export function setStadium(voice, crowd) {
+  commentary = voice
+  fans = crowd
+  mix()
+}
 export function resetAudio() {
   previous = null
   mix()
@@ -46,15 +55,21 @@ function mix() {
   if (!context) return
   const now = context.currentTime
   output.gain.setTargetAtTime(audible() ? 1 : 0, now, .006)
+  if (!booth && audible()) booth = createBooth(context, output, musicBus)
+  booth?.sync(audible(), previous, commentary, fans)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport6').then(({matchScore})=>{
-      score=matchScore(context,output,'baseball')
+    loading=import('./score.js?v=sport9').then(({matchScore})=>{
+      score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})
   }
   score?.allow(music)
   score?.sync(!!playing(),music && sound)
-  if (playing()) score?.accent(previous.phase==='play'?.8:.28,previous.phase==='pitch')
+  if (playing()) {
+    const live = ['play','throw','pickoff','held','foul'].includes(previous.phase)
+    const pressure = previous.strikes === 2 || previous.runners.some(r => r.progress >= 2 || r.stealing)
+    score?.accent(live ? 1 : pressure ? .86 : .52, previous.phase === 'pitch')
+  }
 }
 
 function envelope(node, bus, t, attack, duration, volume) {
@@ -90,13 +105,22 @@ function air(t, start, end, length, volume, attack=.001, bus=output) {
 
 const hz = midi => 440 * 2**((midi-69)/12)
 
-export function playSound(kind, delay=0) {
+export function playSound(kind, delay=0, quality=.65) {
   if (!audible()) return
   const t = context.currentTime + delay
   // Different impact materials have distinct transients, resonances and tails.
   const pitch = .97 + .06*Math.random()
   if (['score','hit','out','end'].includes(kind)) score?.accent(kind==='out'?.34:1,true)
   switch (kind) {
+    case 'wall':
+      tone(t,138*pitch,53,.21,.32*quality)
+      air(t,2030,230,.18,.22*quality)
+      break
+    case 'grass':
+    case 'clay':
+      tone(t,kind==='grass'?106:174,62,.094,.16*quality)
+      air(t,kind==='grass'?1080:2800,540,.093,.23*quality)
+      break
     case 'slide':
       air(t,2200,300,.45,.33,.027)
       for(let i=0;i<8;i++)air(t+.02+i*.027,4700,1900,.045,.14/(1+i*.22))
@@ -123,8 +147,21 @@ export function playSound(kind, delay=0) {
     case 'hit':
     case 'bunt':
     case 'foul': {
-      const power = kind==='hit'?1:kind==='bunt'?.42:.62
+      const power = kind==='hit'?.42 + quality*.68:kind==='bunt'?.34:.56
       const speed = pitch*(kind==='bunt'?1.26:1)
+      if ((kind === 'hit' || kind === 'foul') && booth?.crack(t, quality)) {
+        // A clean barrel strike carries more low end and a longer response
+        // from the stands; weak contact keeps the short wood transient.
+        const solid = quality > .72
+        tone(t+.005, 198*speed, 93, solid ? .24 : .12, (solid ? .37 : .19)*power)
+        air(t+.004, 5350, 1830, .041, .37*power)
+        air(t+.021, 1480, 470, solid ? .37 : .19, (solid ? .22 : .1)*power, .018)
+        if (solid) {
+          tone(t+.09, 420*speed, 303, .22, .072)
+          air(t+.16, 3200, 920, .36, .13, .021)
+        }
+        break
+      }
       air(t,4700,1300,.052,.52*power)
       tone(t,1010*speed,837*speed,.078,.21*power)
       tone(t,428*speed,380*speed,.14,.23*power)
@@ -152,15 +189,6 @@ export function playSound(kind, delay=0) {
     case 'out':
     case 'score':
     case 'end': {
-      if(kind!=='out'){
-        // Crowd swells are staggered so that the initial bat strike stays distinct.
-        for(let i=0;i<7;i++){
-          const at=t+.02+i*.16
-          air(at,720+Math.random()*240,460,.93,.34,.24)
-          air(at,1700,1080,.86,.21,.27)
-          if(i%2===0)tone(at+.23,1350+Math.random()*250,1710,.42,.024,output,'sine',.11)
-        }
-      }
       const notes = kind==='out'?[60,55]:kind==='score'?[65,69,72]:[65,69,72,74,77]
       notes.forEach((note,i)=>{
         const at = t+i*.105
@@ -177,11 +205,13 @@ export function updateAudio(state) {
   previous = state
   if (before?.phase!==state.phase) mix()
   if (before && audible()) playTransition(before, state, playSound)
+  if (audible()) booth?.update(before, state)
 }
 
 // A missed throw returns to 'play' without a second bat contact. An out
 // can also happen while the same fielder carries the ball to a base.
 export function playTransition(before, state, play) {
+  if (state.impact && state.impact.at !== before.impact?.at) play(state.impact.surface,0,state.impact.strength)
   if (state.phase==='pitch' && !before.swung && state.swung && !state.bunted) play('swing')
   if (state.score.some((runs,i)=>runs>before.score[i])) play('score',.14)
   else if (state.outs>before.outs) play('out',.14)
@@ -189,6 +219,9 @@ export function playTransition(before, state, play) {
     if(!runner.diving&&!runner.sliding)continue
     const last=before.runners?.find(r=>r.id===runner.id)
     if(!last?.diving&&!last?.sliding)play(runner.diving?'dive':'slide')
+  }
+  for (const player of state.players || []) {
+    if (player.lunge && !before.players?.find(p => p.id === player.id)?.lunge) play('dive')
   }
   if (state.phase==='throw' || state.phase==='pickoff') {
     const windup = state.ballPath?.windup ?? 0
@@ -200,13 +233,18 @@ export function playTransition(before, state, play) {
   if (state.phase==='over') play('end')
   if (before.phase==='pitch') {
     const bunt = state.bunted || state.contactReport?.bunt
-    if (state.phase==='play') play(bunt?'bunt':'hit')
+    if (state.phase==='play' || state.phase==='foul') {
+      const quality = Math.max(0,Math.min(1,(state.contactReport?.quality??65)/100))
+      play(bunt?'bunt':state.phase==='foul'?'foul':'hit',0,quality)
+    }
+    if (state.phase==='held' && state.stealPlay) return play('mitt')
     if (state.phase==='result') {
       if (state.message.includes('界外')) play(bunt?'bunt':'foul')
       else play('mitt')
     }
   }
-  if (state.phase==='held' || (state.phase==='result' &&
+  const pulledBack=before.phase==='throw' && before.elapsed < before.ballPath?.windup
+  if ((state.phase==='held' && !pulledBack) || (state.phase==='result' &&
       (before.phase==='throw' || before.phase==='play' && state.outs>before.outs))) {
     play('catch')
   }

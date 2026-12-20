@@ -1,0 +1,18 @@
+# 港灣球場聲音製作
+
+## 播報
+
+球賽中文台詞收錄在 `public/calls.js`。短句使用 [Qwen3-TTS CustomVoice](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit) 的預設合成聲線在本機生成。經切分、濾波和音量調整後，整合為 `booth.mp3`。球迷喊「加油」使用多種合成聲線，經分層、調音及左右聲道配置。網站只載入成品，不需要語音服務。
+
+## 球場與球棒
+
+以下錄音均以 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 提供。成品擷取自 Freesound 的高品質預覽。
+
+| 錄音與作者 | 遊戲內用途 |
+| --- | --- |
+| [Bat Hit 4 FF100.aif · martinimeniscus](https://freesound.org/people/martinimeniscus/sounds/162867/) | `crack.wav` 的擊球瞬間，裁切、等化並加入球棒共鳴與球場反射 |
+| [Crowd2.wav · eeease](https://freesound.org/people/eeease/sounds/354054/) | `stands.mp3` 的棒球場環境底聲 |
+| [yells.mp3 · jasinski](https://freesound.org/people/jasinski/sounds/18365/) | `stands.mp3` 的球場人群和歡呼 |
+| [Crowd Cheering · SoundsExciting](https://freesound.org/people/SoundsExciting/sounds/365132/) | `stands.mp3` 的拍手與喝采 |
+
+觀眾錄音經分段、交疊、等化及音量調整。遊戲按投打、跑壘和得分狀況混合不同片段。樂曲、短打、擦棒和傳接球等音效由程式合成。

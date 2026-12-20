@@ -1,5 +1,5 @@
-import { Game, START, POS } from './game.mjs?v=sport6';
-import { listenTabs, connectTab } from './tab-link.js?v=sport6';
+import { Game, START, POS } from './game.mjs?v=sport9';
+import { listenTabs, connectTab } from './tab-link.js?v=sport9';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => alphabet[b % 32]).join('');
@@ -14,7 +14,7 @@ const lost = '房主已離開或連線中斷，比賽已結束';
 // and chat routing. Guests never supply their own player ID.
 export function peerGameSocket() {
   let peer, upstream, timeout, ticker, reconnect, closeTabs;
-  let code, host, game, innings, joined = false;
+  let code, host, game, innings, joined = false, lastTick = 0;
   const members = new Map();
 
   function emit(message) {
@@ -73,7 +73,8 @@ export function peerGameSocket() {
 
   function broadcast(message, team) {
     for (const [link, player] of members) {
-      if (team === undefined || player.team === team) send(link, message);
+      if (team !== undefined && player.team !== team) continue;
+      send(link, message.type === 'frame' ? { type: 'frame', s: game.viewFor(message.s, player.id) } : message);
     }
   }
 
@@ -112,6 +113,7 @@ export function peerGameSocket() {
     broadcast({ type: 'frame', s: game.state() });
     clearInterval(ticker);
     ticker = setInterval(() => {
+      lastTick = performance.now();
       game.step(1 / 30);
       broadcast({ type: 'frame', s: game.state() });
       if (game.phase === 'over') clearInterval(ticker);
@@ -135,7 +137,7 @@ export function peerGameSocket() {
       lobby();
     } else if (m.type === 'input' && game) {
       // Game.input validates and clamps movement, aim, power, actions and bases.
-      game.input(player.id, m);
+      game.input(player.id, m, (performance.now() - lastTick) / 1000);
     } else if (m.type === 'chat') {
       const text = clean(m.text, 65);
       if (!text || Date.now() - (chats.get(player) || 0) < 500) return;
