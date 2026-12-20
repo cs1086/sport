@@ -1,5 +1,5 @@
-import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight} from './game.mjs?v=sport12'
-import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, pitchMultiplier, completionCoins} from './economy.mjs?v=sport12'
+import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight} from './game.mjs?v=sport13'
+import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, pitchMultiplier, completionCoins} from './economy.mjs?v=sport13'
 
 export const money=n=>n.toLocaleString('en-US')
 const guide={
@@ -98,7 +98,7 @@ export function arsenal(c,ctx){
     </details>`
 }
 
-import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport12'
+import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport13'
 
 const shopTabs=active=>`<div role="group" class="shop-tabs" aria-label="商城">
   <button data-tab="shop" aria-pressed="${active==='shop'}">球種商店</button>

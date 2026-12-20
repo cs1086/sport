@@ -2,12 +2,12 @@ import {
   completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, DIFFICULTY, FACILITIES,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
   signClub, skillEffect, SKILLS, standings, train, upgradeCost, battingAverage
-} from './career.mjs?v=sport12'
-import {buyPitch,buyPoint} from './economy.mjs?v=sport12'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport12'
-import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport12'
-import {dailyTrack,slamLine} from './drills.mjs?v=sport12'
-import {highlightLimit} from './highlights.js?v=sport12'
+} from './career.mjs?v=sport13'
+import {buyPitch,buyPoint} from './economy.mjs?v=sport13'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport13'
+import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport13'
+import {dailyTrack,slamLine} from './drills.mjs?v=sport13'
+import {highlightLimit} from './highlights.js?v=sport13'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -376,7 +376,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport12')
+      const {openCard}=await import('./challenge-card.js?v=sport13')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{

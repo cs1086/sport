@@ -1,10 +1,10 @@
-import {CLUBS} from './career.mjs?v=sport12'
-import {CATEGORIES,rankField,boardLink,publicScore,validScore,placeScores,printValue,minAtBats,isRate} from './leaderboard.mjs?v=sport12'
-import {safe,crest} from './career-ui.js?v=sport12'
+import {CLUBS} from './career.mjs?v=sport13'
+import {CATEGORIES,rankField,boardLink,publicScore,validScore,placeScores,printValue,minAtBats,isRate} from './leaderboard.mjs?v=sport13'
+import {safe,crest} from './career-ui.js?v=sport13'
 
 const PREF='sunport.rank.1'
 const cacheLife=120000
-const online=()=>import('./ranking-cloud.js?v=sport12')
+const online=()=>import('./ranking-cloud.js?v=sport13')
 const money=x=>x.toLocaleString('en-US')
 const hint=key=>({
   avg:'安打 ÷ 打數，零打數不排名',hr:'生涯全壘打總數',rbi:'生涯打點總數',h:'生涯安打總數',
@@ -133,7 +133,7 @@ export function leaderboard({store,storage}){
       message='我在貓哥野球'+label+'拿到第 '+data.place+' 名，換你上場！'
     }
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport12')
+      const {openCard}=await import('./challenge-card.js?v=sport13')
       await openCard(data,url,message+' '+url,button)
     }catch{
       feedback='無法製作圖卡，請稍後重試。'

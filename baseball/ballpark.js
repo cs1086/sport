@@ -1,14 +1,14 @@
 import * as T from 'three';
-import {makeCrew} from './officials.js?v=sport12';
-import {jerseyFor} from './career.mjs?v=sport12';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport12';
-import {onClay} from './physics.mjs?v=sport12';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport12';
-import {createBroadcast} from './broadcast.js?v=sport12';
-import {createLights} from './lighting.js?v=sport12';
-import {buildStadium} from './stadium.js?v=sport12';
-import {battingLoad,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport12';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport12';
+import {makeCrew} from './officials.js?v=sport13';
+import {jerseyFor} from './career.mjs?v=sport13';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport13';
+import {onClay} from './physics.mjs?v=sport13';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport13';
+import {createBroadcast} from './broadcast.js?v=sport13';
+import {createLights} from './lighting.js?v=sport13';
+import {buildStadium} from './stadium.js?v=sport13';
+import {battingLoad,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport13';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport13';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);

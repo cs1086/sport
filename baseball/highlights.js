@@ -1,4 +1,4 @@
-import {sendFrames,receiveFrames,streamVersion} from './stream.js?v=sport12'
+import {sendFrames,receiveFrames,streamVersion} from './stream.js?v=sport13'
 
 export const highlightLimit=12
 const firstPlays={hit:'h',rbi:'rbi',homer:'hr',steal:'sb',punch:'so'}

@@ -1,17 +1,17 @@
-import * as field from './ballpark.js?v=sport12';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport12';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport12';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge, slamLine, slamTarget } from './drills.mjs?v=sport12';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge,grandIntro,grandReport } from './practice-ui.js?v=sport12';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport12';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport12';
-import {leaderboard} from './rankings.js?v=sport12';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport12';
-import { receiveFrames, streamVersion } from './stream.js?v=sport12';
-import { installReplay } from './replay.js?v=sport12';
-import { createHighlights } from './highlights.js?v=sport12';
-import { gameSlots } from './season-game.mjs?v=sport12';
-import { localGameSocket } from './local-game.js?v=sport12';
+import * as field from './ballpark.js?v=sport13';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport13';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport13';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge, slamLine, slamTarget } from './drills.mjs?v=sport13';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge,grandIntro,grandReport } from './practice-ui.js?v=sport13';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport13';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport13';
+import {leaderboard} from './rankings.js?v=sport13';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport13';
+import { receiveFrames, streamVersion } from './stream.js?v=sport13';
+import { installReplay } from './replay.js?v=sport13';
+import { createHighlights } from './highlights.js?v=sport13';
+import { gameSlots } from './season-game.mjs?v=sport13';
+import { localGameSocket } from './local-game.js?v=sport13';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  music:'M9 18V6l12-3v12 M9 10l12-3 M9 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M21 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
@@ -419,7 +419,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport12');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport13');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;

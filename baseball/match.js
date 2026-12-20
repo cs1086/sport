@@ -1,6 +1,6 @@
-import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport12';
-import {CLUBS} from './career.mjs?v=sport12';
-import {DRILLS,paceText} from './drills.mjs?v=sport12';
+import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport13';
+import {CLUBS} from './career.mjs?v=sport13';
+import {DRILLS,paceText} from './drills.mjs?v=sport13';
 export let precision=false;
 try{precision=localStorage.getItem('baseball.release')==='meter'}catch{}
 export function setPrecision(value){
@@ -10,8 +10,8 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&g?.solo&&(g.practice?.kind==='pitch'||precision);
 }
-import {PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport12';
-import {updateAudio,resetAudio} from './audio.js?v=sport12';
+import {PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport13';
+import {updateAudio,resetAudio} from './audio.js?v=sport13';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
