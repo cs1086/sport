@@ -1,8 +1,8 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {newInventory,readInventory} from './capsule.mjs?v=sport27'
-import {claimsOf} from './campaigns.mjs?v=sport27'
-import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport27'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport27'
+import {newInventory,readInventory} from './capsule.mjs?v=sport28'
+import {claimsOf} from './campaigns.mjs?v=sport28'
+import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport28'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport28'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']

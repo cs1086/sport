@@ -1,15 +1,15 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport27';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport27';
-import {jerseyFor} from './career.mjs?v=sport27';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport27';
-import {onClay} from './physics.mjs?v=sport27';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport27';
-import {createBroadcast} from './broadcast.js?v=sport27';
-import {createLights} from './lighting.js?v=sport27';
-import {buildStadium} from './stadium.js?v=sport27';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport27';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport27';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport28';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport28';
+import {jerseyFor} from './career.mjs?v=sport28';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport28';
+import {onClay} from './physics.mjs?v=sport28';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport28';
+import {createBroadcast} from './broadcast.js?v=sport28';
+import {createLights} from './lighting.js?v=sport28';
+import {buildStadium} from './stadium.js?v=sport28';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport28';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport28';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);

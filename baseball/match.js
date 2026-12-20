@@ -1,7 +1,7 @@
-import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport27';
-import {beginSwing,switchCamera,movement,reversed,walkSceneAge} from './ballpark.js?v=sport27';
-import {CLUBS} from './career.mjs?v=sport27';
-import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport27';
+import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport28';
+import {beginSwing,switchCamera,movement,reversed,walkSceneAge} from './ballpark.js?v=sport28';
+import {CLUBS} from './career.mjs?v=sport28';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport28';
 export let precision=false;
 try{precision=localStorage.getItem('baseball.release')==='meter'}catch{}
 export function setPrecision(value){
@@ -11,9 +11,9 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&g?.solo&&(g.practice?.kind==='pitch'||precision);
 }
-import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport27';
-import {insidePitch,limitAim,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport27';
-import {updateAudio,resetAudio} from './audio.js?v=sport27';
+import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport28';
+import {insidePitch,limitAim,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport28';
+import {updateAudio,resetAudio} from './audio.js?v=sport28';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;

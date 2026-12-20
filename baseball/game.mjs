@@ -1,11 +1,11 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport27'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport28'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport27'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport28'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport27'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport27'
-import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport27'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport28'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport28'
+import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport28'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -414,6 +414,7 @@ export class Game {
     if(msg.act==='switch'){
       if(this.phase!=='ready'||this.delivery||this.duration-this.elapsed<=this.windup+1e-9||
         msg.turn!==this.readyNumber)return
+      const {throwHand,armSlot,batHand}=p
       if(p===this.pitcher){
         if(isHand(msg.throwHand))p.throwHand=msg.throwHand
         if(typeof msg.armSlot==='string'&&Object.hasOwn(ARM_SLOTS,msg.armSlot))p.armSlot=msg.armSlot
@@ -424,7 +425,8 @@ export class Game {
         if(this.pitchCall?.manual)this.pitchCall.aim[0]=limitAim(this.pitchCall.aim[0],p.batHand)
         for(const {control} of [this.pitcher,this.catcher])control.aim[0]=limitAim(control.aim[0],p.batHand)
       }
-      return
+      // A solo game can persist a new preference before the next pitch.
+      return p.throwHand!==throwHand||p.armSlot!==armSlot||p.batHand!==batHand
     }
     if(msg.act==='intentionalWalk'){
       // Recheck on the authority. A delayed confirmation must never apply
