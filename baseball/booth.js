@@ -1,11 +1,10 @@
-import { calls } from './calls.js?v=sport13'
+import { calls } from './calls.js?v=sport14'
 
 // Only react to public events. In particular, no voice can give away a sign,
 // a queued steal, or the outcome of a fly ball before the umpire calls it.
 export function commentary(before, state, variant = false) {
   const { phase, score, batting, message = '', pitch, runners } = state
   if (state.practice && phase === 'over') return null
-  if (state.practice?.kind==='grand'&&phase==='ready'&&(!before||before.phase==='over'))return 'loaded'
   if (!before || before.phase === 'over') return phase === 'ready' ? (variant || state.duration < 2 ? 'playball' : 'open') : null
   if (runners?.some(r => r.stealing && !before.runners?.find(p => p.id === r.id)?.stealing)) return 'steal'
   if (phase === 'throw' && !state.stealPlay) {
@@ -80,9 +79,9 @@ export function commentary(before, state, variant = false) {
 }
 
 const tracks = {
-  booth: './sound/booth.mp3?v=sport13',
-  stands: './sound/stands.mp3?v=sport13',
-  bat: './sound/crack.wav?v=sport13',
+  booth: './sound/booth.mp3?v=sport14',
+  stands: './sound/stands.mp3?v=sport14',
+  bat: './sound/crack.wav?v=sport14',
 }
 
 export function createBooth(context, output, musicBus) {

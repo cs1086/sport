@@ -598,61 +598,7 @@
   #firstAtBat span{display:none}
 }
 
-#content .situation,.slam-head{position:relative;display:flex;align-items:center;justify-content:space-between;
-  gap:10px;width:100%;text-align:left;color:var(--paper);border:1px solid #eaa65386;border-radius:8px;
-  background:repeating-linear-gradient(120deg,transparent 0 17px,#acd6fe09 17px 18px),
-    linear-gradient(111deg,#0d213b 44%,#184582 85%,#1551a2)}
-#content .situation{margin-top:14px;padding:13px 18px}
-.situation small,.slam-head>span{display:block;color:#ffcf69;font-size:13px;letter-spacing:.06em}
-.situation b{font-size:22px;font-family:var(--display)}
-.situation strong{font-size:14px}
-#content .situation:hover{border-color:var(--gold)}
-.slam-head{padding:17px 21px;align-items:start;flex-direction:column}
-.slam-head strong{font:800 44px/1 var(--latin)}
-.slam-head strong small{font:900 17px var(--display);margin-left:3px}
-.slam-head strong em{color:var(--gold);font-style:normal}
-.slam-head div{transform:rotate(45deg);position:absolute;right:33px;top:34px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
-.slam-head i{display:block;width:16px;height:16px;border-radius:2px;background:var(--gold);box-shadow:0 2px #b57012}
-#content p.slam-meta{font-size:13px;letter-spacing:0;text-align:center;margin:11px 0 0}
-@media(max-width:365px){
-  #content .situation,.slam-head{padding:11px}
-  .situation small,.situation strong,.slam-head>span{font-size:12px}
-  .slam-head div{right:23px;top:26px}
-  .slam-head i{width:12px;height:12px}
-  .slam-head strong{font-size:33px}
-  .slam-head strong small{font-size:14px}
-}
-
 #challengeLink:empty{display:none}
-.slam-links{display:flex}
-#content .slam-links .link{margin:3px auto 0;color:#99dbff;font-size:14px}
-@media(max-width:350px){
-  #content .slam-links .link{font-size:13px;gap:4px}
-}
-#spotWrap{text-align:center}
-#spotWrap video{display:block;margin:auto;object-fit:contain;background:#020c17;
-  aspect-ratio:9/16;max-height:max(210px,calc(100dvh - 292px));max-width:100%;border-radius:5px}
-#spotWrap a{display:inline-flex;justify-content:center;align-items:center;height:42px;color:#aed8fc;font-size:14px}
-@media(orientation:landscape) and (max-height:580px){
-  #spotWrap{display:grid;grid-template-columns:1fr 1.1fr;align-items:center;gap:12px}
-  #spotWrap video{max-height:calc(100dvh - 135px);width:auto}
-  #content:has(#spotWrap) h2{margin-bottom:5px;font-size:20px}
-  #spotWrap #spotStart{font-size:16px}
-}
-
-/* A single at-bat from the lobby. On smaller screens a saved game
-   gets the slot back. The challenge is also in the practice menu. */
-#grandNow{
-  background:repeating-linear-gradient(120deg,transparent 0 13px,#ffd5a30b 13px 14px),
-    linear-gradient(110deg,#672719,#a5381d);
-  color:#fff9ec;border-radius:0 6px 6px 0
-}
-#grandNow svg{width:25px;height:23px}
-#grandNow span{line-height:1.2;text-align:left}
-#slamNote{display:block;color:#ffdda6;font-size:11px;margin-top:2px}
-@media(max-width:1179px){
-  #careerDock.has-save #grandNow{display:none}
-}
 @media(max-width:970px){
   #careerDock svg{display:none}
   #careerDock button{padding-inline:8px}
@@ -679,7 +625,6 @@
   #careerDock{left:49%}
   #careerDock button{padding-inline:5px;font-size:13px}
   #career i b{font-size:23px}
-  #slamNote{display:none}
 }
 @media(max-width:545px) and (orientation:landscape){
   #brand>div{display:none}

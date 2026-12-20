@@ -1,17 +1,17 @@
-import * as field from './ballpark.js?v=sport13';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport13';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport13';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge, slamLine, slamTarget } from './drills.mjs?v=sport13';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge,grandIntro,grandReport } from './practice-ui.js?v=sport13';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport13';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport13';
-import {leaderboard} from './rankings.js?v=sport13';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport13';
-import { receiveFrames, streamVersion } from './stream.js?v=sport13';
-import { installReplay } from './replay.js?v=sport13';
-import { createHighlights } from './highlights.js?v=sport13';
-import { gameSlots } from './season-game.mjs?v=sport13';
-import { localGameSocket } from './local-game.js?v=sport13';
+import * as field from './ballpark.js?v=sport14';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport14';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport14';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport14';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport14';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport14';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport14';
+import {leaderboard} from './rankings.js?v=sport14';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport14';
+import { receiveFrames, streamVersion } from './stream.js?v=sport14';
+import { installReplay } from './replay.js?v=sport14';
+import { createHighlights } from './highlights.js?v=sport14';
+import { gameSlots } from './season-game.mjs?v=sport14';
+import { localGameSocket } from './local-game.js?v=sport14';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  music:'M9 18V6l12-3v12 M9 10l12-3 M9 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M21 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
@@ -187,7 +187,7 @@ function loadFailure(text){
 $('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中斷，請重新載入球場'));
 
 $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
-<h3>第一次玩</h3><p>點「入門先攻一局」，自動瞄準後按空白鍵或「揮棒」打出第一球。也可以按難度選單切換成標準或職業。也能到練習場選「開始打擊」練慢速正中直球。今天想和朋友比遠，試試今日十球。也可直接挑戰「再見滿貫」，一棒決勝。打完能複製挑戰連結。控球挑戰要先投球，等白圈縮進綠圈再按出手。</p>
+<h3>第一次玩</h3><p>點「入門先攻一局」，自動瞄準後按空白鍵或「揮棒」打出第一球。也可以按難度選單切換成標準或職業。也能到練習場選「開始打擊」練慢速正中直球。今天想和朋友比遠，試試今日十球。打完能複製挑戰連結。控球挑戰要先投球，等白圈縮進綠圈再按出手。</p>
 <h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，八項能力均為 0。每升一級得 1 點，最高 99 級。球威、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位和難度，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
 <h3>全服排行榜</h3><p>在賽後或「球員生涯 → 排行」查看打擊率、全壘打、打點、安打、球幣和完賽場次。按「公開成績」並同意後才會上榜，之後自動更新。按「圖卡」可邀朋友比同一項。撤下成績不會影響本機進度，換裝置或清除網站資料前請先撤下。</p>
 <h3>球種商城與連動</h3><p>開局只有直球。到「球員生涯 → 商城」花 20,000 球幣學習球種，最高練至 10 級，每級增加初始位移的 5%。升級頁也可花 40,000 球幣購買 1 點技能點。每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
@@ -419,7 +419,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport13');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport14');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -445,30 +445,7 @@ async function enter(type,code,custom){
 function openDrills(){
   if(snapshot||room||busy)return;
   show('TRAINING　/　SUNPORT','練習場',drillMenu(storage,readChallenge(query)));
-  bindDrills(beginPractice,openGrand);
-}
-function openGrand(){
-  if(snapshot||room||busy)return;
-  show('WALK-OFF　/　9TH','再見滿貫',grandIntro(storage,slamTarget(query)));
-  const play=()=>{
-    $('#grandFilm')?.pause();
-    beginPractice({kind:'grand'});
-  };
-  $('#grandStart').onclick=play;
-  bindChallenge({kind:'grand',day:datestring()});
-  $('#watchGrand').onclick=()=>{
-    show('REPLAY  /  17 SEC','九局下的最後一棒',
-      '<div id="spotWrap"><video id="grandFilm" src="./grand.mp4" playsinline controls aria-label="貓哥野球實機滿貫挑戰"></video>'+
-      '<div><button id="spotStart" class="primary">換我挑戰</button>'+
-      '<a href="./grand.mp4" download="貓哥野球-再見滿貫.mp4">下載實戰短片</a></div></div>');
-    const video=$('#grandFilm');
-    video.muted=!sound;
-    video.play().catch(()=>{});
-    $('#spotStart').onclick=play;
-    modal.addEventListener('close',()=>{
-      video.pause();video.removeAttribute('src');video.load();
-    },{once:true});
-  };
+  bindDrills(beginPractice);
 }
 function beginPractice(settings){
   if(!oldSelection)oldSelection={pos,team,innings};
@@ -484,7 +461,7 @@ function beginPractice(settings){
   modal.close();
   career.refresh();
   const c=career.current;
-  enter('solo',undefined,{name:playerName(),pos:pitch?'P':oldSelection.pos,team:pitch||settings.kind==='grand'?1:0,innings:settings.kind==='grand'?9:1,
+  enter('solo',undefined,{name:playerName(),pos:pitch?'P':oldSelection.pos,team:pitch?1:0,innings:1,
     options:{...playerBuild(c),number:c.number,stance:c.stance,practice:settings}});
 }
 function endPractice(){
@@ -494,7 +471,6 @@ function endPractice(){
   }
 }
 $('#trainNow').onclick=openDrills;
-$('#grandNow').onclick=openGrand;
 function selectLevel(level){
   career.update(c=>{c.difficulty=level});
   clubhouse.drawDock();modal.close();
@@ -590,17 +566,16 @@ $('#quit').onclick=()=>{
 };
 function finishDrill(g){
   const d=g.practice;
-  const grand=d.kind==='grand';
   if(finishedKey!==g.matchId){
-    award=grand?slamLine(storage,g):drillBest(storage,d.kind,d.day,d.score);
+    award=drillBest(storage,d.kind,d.day,d.score);
     if(d.kind==='daily')award.record=dailyTrack(storage,d.day,d);
     finishedKey=g.matchId;
   }
   const saved=slots.read(false);
-  const title=grand?(d.last?.hr&&g.score[1]===4?'再見滿貫！':g.score[1]?'追回 '+g.score[1]+' 分':d.last?.message||'挑戰結束'):DRILLS[d.kind]+'完成';
-  const report=grand?grandReport(g,award,slamTarget(query)):drillReport(d,award,d.kind==='daily'?race:null);
+  const title=DRILLS[d.kind]+'完成';
+  const report=drillReport(d,award,d.kind==='daily'?race:null);
   show('REPORT  /  TRAINING',safe(title),report+reviewButton()+
-    '<button class="primary" id="againDrill">'+(grand?'再挑戰一棒':'再練十球')+'</button>'+
+    '<button class="primary" id="againDrill">再練十球</button>'+
     '<button class="recap-button" id="fromDrill">'+(saved?'繼續單人賽':'挑戰一局　·　完賽 +55 XP')+'</button>'+
     '<button id="home" class="link">回到選位</button>');
   enableReview();
@@ -677,7 +652,6 @@ function handle(m){
         $('#joinForm input').value=invitation;
         $('#joinForm button').focus();
       }else if(challenge||query.get('play')==='daily')openDrills();
-      else if(query.get('play')==='grand')openGrand();
       else if(query.get('play')==='bat')chooseLevel();
       else if(['ranks','rankings','leaderboard'].includes(query.get('play')))clubhouse.open('ranks');
       else if(query.get('play')==='events')clubhouse.open('events');

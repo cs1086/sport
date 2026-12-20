@@ -1,5 +1,5 @@
-import {canRecord,movie,still} from './movie.js?v=sport13'
-import {clipId,clipDuration as duration} from './highlights.js?v=sport13'
+import {canRecord,movie,still} from './movie.js?v=sport14'
+import {clipId,clipDuration as duration} from './highlights.js?v=sport14'
 
 // Preserve a short lead-in plus the actual play. The game owns all rulings.
 // Neither playback nor scrubbing can submit input, fire audio or award XP.

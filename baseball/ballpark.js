@@ -1,14 +1,14 @@
 import * as T from 'three';
-import {makeCrew} from './officials.js?v=sport13';
-import {jerseyFor} from './career.mjs?v=sport13';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport13';
-import {onClay} from './physics.mjs?v=sport13';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport13';
-import {createBroadcast} from './broadcast.js?v=sport13';
-import {createLights} from './lighting.js?v=sport13';
-import {buildStadium} from './stadium.js?v=sport13';
-import {battingLoad,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport13';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport13';
+import {makeCrew} from './officials.js?v=sport14';
+import {jerseyFor} from './career.mjs?v=sport14';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport14';
+import {onClay} from './physics.mjs?v=sport14';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport14';
+import {createBroadcast} from './broadcast.js?v=sport14';
+import {createLights} from './lighting.js?v=sport14';
+import {buildStadium} from './stadium.js?v=sport14';
+import {battingLoad,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport14';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport14';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -309,7 +309,7 @@ function track(g,me,dt){
   const drive=mine&&!view&&live&&!reduced.matches&&g.phase==='play'&&g.ballPath?.kind==='fly'&&
     g.contactReport?.exitSpeed>=92&&g.contactReport.launchAngle>=13&&g.elapsed<2.05&&g.ball.z>1.2&&
     runner?.id===me.id&&runner.progress<.63&&!runner.sliding&&!runner.diving;
-  if(!reel&&(g.practice&&g.practice.kind!=='grand'&&live||drive))mode='follow';
+  if(!reel&&(g.practice&&live||drive))mode='follow';
   if(reel){
     batMode=(!inPlay(g)&&(!g.contactReport?.exitSpeed||g.phase!=='result'))||followThrough(g);
     mode=batMode?reel.angle:reel.angle==='plate'?'overview':'follow';
@@ -599,7 +599,7 @@ function renderScene(now,force,game){
       const retired=decision&&{x:decision.rx,y:decision.ry,progress:decision.progress,target:decision.base};
       const r=attack&&!(batter&&followThrough(g))&&(g.runners.find(rr=>rr.id===p.id)||retired);
       if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul))continue;
-      if(g.practice&&g.practice.kind!=='pitch'&&g.practice.kind!=='grand'&&!attack&&!['P','C'].includes(p.pos))continue;
+      if(g.practice&&g.practice.kind!=='pitch'&&!attack&&!['P','C'].includes(p.pos))continue;
       if(!attack&&p.pos==='C'&&((batMode&&!reversed()&&lastMode!=='dugout')||homer))continue;
       const model=teamPerson(g.clubs?.[p.team]??p.team,p.pos);
       if(g.jersey&&me.team===p.team)model.uniformFor(jerseyFor(p.pos,me.pos,g.jersey),p.id===me.id?p.name:undefined);

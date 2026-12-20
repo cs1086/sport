@@ -1,6 +1,6 @@
-import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport13';
-import {CLUBS} from './career.mjs?v=sport13';
-import {DRILLS,paceText} from './drills.mjs?v=sport13';
+import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport14';
+import {CLUBS} from './career.mjs?v=sport14';
+import {DRILLS,paceText} from './drills.mjs?v=sport14';
 export let precision=false;
 try{precision=localStorage.getItem('baseball.release')==='meter'}catch{}
 export function setPrecision(value){
@@ -10,8 +10,8 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&g?.solo&&(g.practice?.kind==='pitch'||precision);
 }
-import {PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport13';
-import {updateAudio,resetAudio} from './audio.js?v=sport13';
+import {PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport14';
+import {updateAudio,resetAudio} from './audio.js?v=sport14';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -445,8 +445,6 @@ function reviewPitch(selectable){
 }
 export function paint(state,id,race=null){
   const prev=g;g=state;me=id;
-  const grand=g.practice?.kind==='grand';
-  if(grand&&!prev)power.bat=100;
   player=g.players.find(p=>p.id===me);
   if(!player)return;
   const defense=g.batting!==player.team;
@@ -454,7 +452,7 @@ export function paint(state,id,race=null){
   const runner=g.runners.find(r=>r.id===(g.runControl?.id||id));
   const isRunning=runner&&(runner.id===id||active);
   const ended=g.phase==='over'||g.phase==='result';
-  const nextMode=ended?'result':g.practice&&!grand&&active?'drive':g.phase==='foul'?'foul':defense?g.pitcher===id&&!active?'pitch':g.catcher===id&&!active?'call':
+  const nextMode=ended?'result':g.practice&&active?'drive':g.phase==='foul'?'foul':defense?g.pitcher===id&&!active?'pitch':g.catcher===id&&!active?'call':
     g.holder===id?'hold':'def':isRunning?'run':g.batter===id&&!active?'bat':'watch';
   if(nextMode!==mode){
     if(mode==='bat')releaseBunt();
@@ -525,7 +523,7 @@ export function paint(state,id,race=null){
   });
   const aboard=g.bases.map((v,i)=>v?baseNames[i+1]:'').filter(Boolean).join('、');
   attr($('#board'),'aria-label',CLUBS[teams[0]].short+' '+g.score[0]+' 比'+CLUBS[teams[1]].short+' '+g.score[1]+'，'+g.inning+' 局'+(g.batting?'下':'上')+'，'+g.balls+' 壞球、'+g.strikes+' 好球、'+g.outs+' 出局，'+(aboard?aboard+' 有人':'壘上無人'));
-  const drill=grand?null:g.practice;
+  const drill=g.practice;
   if(!prev||prev.practice?.kind!==g.practice?.kind){
     $('#board').classList.toggle('training',!!drill);
     visible('#drillBoard',!!drill);
@@ -563,10 +561,6 @@ export function paint(state,id,race=null){
     const report=drill.kind==='pitch'?'控球　·　每球最高 100 分':'最遠 '+drill.longest+' m　·　全壘打 '+drill.homers;
     changed(log,active?g.contactReport.distance+' m　·　'+g.contactReport.exitSpeed+' km/h':report);
     changed($('#identity small'),drill.kind==='pitch'?'精準投球':drill.slow?'慢速練習':'十球打擊');
-  }
-  if(grand){
-    changed($('#identity small'),'再見滿貫挑戰');
-    if(g.phase==='ready')changed(log,'落後 3 分　·　滿球數');
   }
   const selectable=mode==='bat'||mode==='pitch'||mode==='call';
   drawStrategy(runner);

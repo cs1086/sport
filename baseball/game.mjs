@@ -1,10 +1,10 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport13'
-export { fieldHeight } from './physics.mjs?v=sport13'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport14'
+export { fieldHeight } from './physics.mjs?v=sport14'
 
-import {pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport13'
-import { cleanBuild, CLUBS, DIFFICULTY, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills } from './career.mjs?v=sport13'
-import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport13'
+import {pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport14'
+import { cleanBuild, CLUBS, DIFFICULTY, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills } from './career.mjs?v=sport14'
+import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport14'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -204,7 +204,7 @@ export class Game {
     const pitches=options.practice?.kind==='pitch'&&build?pitchTypes.filter(k=>build.pitches[k]):pitchTypes
     this.practice = this.solo&&!this.league ? createDrill(options.practice,players[0],pitches,random) : null
     if(this.practice)this.difficulty=this.practice.kind==='bat'?'rookie':'standard'
-    this.autoAim=this.solo&&(this.grand||!this.practice&&this.difficulty==='rookie')
+    this.autoAim=this.solo&&!this.practice&&this.difficulty==='rookie'
     this.batting = 0
     this.score = [0, 0]
     this.outs = this.balls = this.strikes = 0
@@ -244,20 +244,8 @@ export class Game {
       }
       return (lineup.length ? lineup : this.players.filter(p => p.team === team)).map(p => p.id)
     })
-    if(this.grand){
-      this.innings=this.inning=9
-      this.batting=1
-      this.outs=this.strikes=2
-      this.balls=3
-      this.line=[[0,0,1,0,0,0,2,0,0],Array(9).fill(0)]
-      this.score=[3,0]
-      const aboard=this.players.filter(p=>p.team===1&&p.bot)
-      this.runners=[1,2,3].map(n=>runner(aboard[n-1].id,n))
-    }
     this.prepare()
   }
-
-  get grand(){return this.practice?.kind==='grand'}
 
   disconnect(id) {
     const p = this.byId.get(id)
@@ -524,7 +512,7 @@ export class Game {
         continue
       }
       if (this.play) this.play.time += delta
-      if(this.practice&&!this.grand&&this.phase==='play'){
+      if(this.practice&&this.phase==='play'){
         this.sampleContact(this.play,this.elapsed)
         if(this.elapsed>=this.duration){
           this.contactReport.distance=this.play.carry
@@ -940,7 +928,7 @@ export class Game {
     const first = path.wall && (!path.ground || path.wall.t < path.ground.t) ? path.wall : path.ground
     const fly = launch.loft >= 10 && !this.bunted
     const low = fly && launch.loft < 25
-    if(this.practice&&!this.grand){
+    if(this.practice){
       // Batting practice measures the first landing or fence, ignoring
       // roll-out. Keep the short hop visible before calling the distance.
       const marker=path.homer?path.end:first
@@ -1680,7 +1668,7 @@ export class Game {
     this.runners = []
     this.stats[this.batter.id].h++
     this.stats[this.batter.id].hr++
-    this.result(this.practice&&!this.grand?'全壘打！ '+this.play.carry+' 公尺':'全壘打！得 ' + scoring.length + ' 分', true)
+    this.result(this.practice?'全壘打！ '+this.play.carry+' 公尺':'全壘打！得 ' + scoring.length + ' 分', true)
   }
 
   finishPlay() {
@@ -1750,14 +1738,10 @@ export class Game {
     this.log.length = Math.min(this.log.length, 12)
     this.holder = this.throwBase = this.landing = this.play = null
     const hr=this.ballPath?.homeRun
-    this.phaseFor('result', hr?Math.max(this.grand?2.5:1.85,hr.seats-hr.wall+1.15):this.practice?1.38:endAtBat || message.includes('盜壘') ? 1.85 : 0.95)
+    this.phaseFor('result', hr?Math.max(1.85,hr.seats-hr.wall+1.15):this.practice?1.38:endAtBat || message.includes('盜壘') ? 1.85 : 0.95)
   }
 
   nextPlay() {
-    if(this.grand){
-      if(this.endAtBat||this.outs>=3)return this.phaseFor('over',0)
-      return this.prepare()
-    }
     if(this.practice){
       if(this.practice.attempts.length>=this.practice.pattern.length){
         this.message='特訓完成'

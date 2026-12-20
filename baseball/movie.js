@@ -1,4 +1,4 @@
-import {captureGameAudio} from './audio.js?v=sport13'
+import {captureGameAudio} from './audio.js?v=sport14'
 
 // Re-render the selected play into a clean video frame. No browser UI,
 // scoreboard controls, chat, player list or private signs enter the movie.
@@ -25,7 +25,7 @@ function compositor(source){
     ink.drawImage(source,0,0,w,h)
     const brand=size*5, gold='#ffcd55',dark='#07192bea'
     label('貓哥野球',pad,pad,brand,'#0d2038',gold)
-    const training=g.practice?.kind==='grand'?null:g.practice
+    const training=g.practice
     const context=training?'十球挑戰　'+training.score+' 分':
       g.inning+' 局'+(g.batting?'下':'上')+'　'+g.score[0]+' – '+g.score[1]
     label(context,pad+brand,pad,size*8.5,'#fff9f0',dark)

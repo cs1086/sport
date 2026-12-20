@@ -1,7 +1,7 @@
 // Loaded only when someone requests a card. The barcode is drawn locally.
-import {qrcode} from './qrcode.mjs?v=sport13'
-import {download} from './career-ui.js?v=sport13'
-import {awards,campaignMaximum} from './campaigns.mjs?v=sport13'
+import {qrcode} from './qrcode.mjs?v=sport14'
+import {download} from './career-ui.js?v=sport14'
+import {awards,campaignMaximum} from './campaigns.mjs?v=sport14'
 
 const gold='#ffd15f', cream='#fff9ef', mist='#bed6ef', ink='#091c33'
 const han='"Noto Sans TC","PingFang TC",sans-serif', latin='"Barlow",sans-serif'
@@ -124,12 +124,11 @@ async function poster(d,url){
   card.width=1080
   card.height=1350
   const ctx=card.getContext('2d',{alpha:false})
-  const grand=d.kind==='grand',hit=d.last,won=grand&&hit?.hr
   const cover=new Image()
-  cover.src=grand?'./grand-cover.jpg':'./cover.jpg'
+  cover.src='./cover.jpg'
   await Promise.all([
     cover.decode(),
-    document.fonts.load('900 56px '+han,'挑戰今日十球再見滿貫公尺分九局下兩出局落後三一棒逆轉全壘打擊初速掃碼比遠最免安裝朋友'),
+    document.fonts.load('900 56px '+han,'挑戰今日十球分全壘打擊初速掃碼比遠最免安裝朋友'),
     document.fonts.load('800 160px '+latin,'MAO GE BASEBALL WALK OFF DAILY 0123456789')
   ])
   const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
@@ -147,7 +146,7 @@ async function poster(d,url){
     return width
   }
   const grad=ctx.createLinearGradient(0,500,880,1290)
-  grad.addColorStop(0,grand?'#1a4070':'#115264')
+  grad.addColorStop(0,'#115264')
   grad.addColorStop(.68,'#0a203e')
   grad.addColorStop(1,'#051225')
   rect(0,0,1080,1350,grad)
@@ -179,39 +178,28 @@ async function poster(d,url){
     card.setAttribute('aria-label','貓哥野球連動邀請圖，貓哥夢、貓哥群俠傳，掃碼看活動')
     return card
   }
-  text(grand?'再見滿貫':'今日十球',64,655,70)
-  text(grand?'9 局下   /   2 出局   /   滿壘':d.day.replaceAll('-','  /  '),1010,646,grand?36:46,gold,grand?han:latin,true,'right')
-  const headline=grand?(won?hit.distance:'一棒逆轉'):d.score
-  const w=text(headline,61,804,grand&&!won?121:196,gold,grand&&!won?han:latin)
-  if(!grand||won)text(grand?'公尺':'分',91+w,835,49)
-  if(grand){
-    const legend=won?'擊球初速':'落後三分'
-    text(legend,1007,762,36,mist,han,false,'right')
-    text(won?hit.exitSpeed+' km/h':'3 – 0',1007,836,69,cream,latin,true,'right')
-  }else{
-    text('全壘打    '+d.homers+' 支',1007,762,38,mist,han,false,'right')
-    text('最遠    '+d.longest+' m',1007,835,42,cream,han,false,'right')
-  }
+  if(d.kind!=='daily')throw Error('Unknown challenge')
+  text('今日十球',64,655,70)
+  text(d.day.replaceAll('-','  /  '),1010,646,46,gold,latin,true,'right')
+  const w=text(d.score,61,804,196,gold,latin)
+  text('分',91+w,835,49)
+  text('全壘打    '+d.homers+' 支',1007,762,38,mist,han,false,'right')
+  text('最遠    '+d.longest+' m',1007,835,42,cream,han,false,'right')
   rect(63,899,954,2,'#89adc370')
-  if(grand){
-    text(won?'你能打得更遠嗎？':'你能打出滿貫嗎？',61,1011,59)
-    text('第一球 145 km/h 直球',65,1106,38,mist,han,false)
-  }else{
-    const bars=d.attempts
-    const peak=Math.max(1,...bars.map(row=>row.points))
-    for(let i=0;i<bars.length;i++){
-      const x=68+56*i,top=1050-Math.round(bars[i].points/peak*98)
-      rect(x,top,39,Math.max(4,1054-top),bars[i].hr?gold:'#70ead4')
-      text(i+1,x+19,1083,29,mist,latin,false,'center')
-    }
-    text('同樣十球，換你拚高分。',65,1154,41)
+  const bars=d.attempts
+  const peak=Math.max(1,...bars.map(row=>row.points))
+  for(let i=0;i<bars.length;i++){
+    const x=68+56*i,top=1050-Math.round(bars[i].points/peak*98)
+    rect(x,top,39,Math.max(4,1054-top),bars[i].hr?gold:'#70ead4')
+    text(i+1,x+19,1083,29,mist,latin,false,'center')
   }
+  text('同樣十球，換你拚高分。',65,1154,41)
   rect(64,1221,12,58,gold)
   text('掃碼挑戰',101,1245,43,gold)
   text('手機、電腦都能玩',304,1247,32,mist,han,false)
   barcode(ctx,url)
   card.setAttribute('role','img')
-  card.setAttribute('aria-label',(grand?'再見滿貫 '+(won?hit.distance+' 公尺':'挑戰'):'今日十球 '+d.score+' 分')+'，掃碼開打')
+  card.setAttribute('aria-label','今日十球 '+d.score+' 分，掃碼開打')
   return card
 }
 

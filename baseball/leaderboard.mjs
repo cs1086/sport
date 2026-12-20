@@ -1,4 +1,4 @@
-import {cleanName,progress,battingAverage} from './career.mjs?v=sport13'
+import {cleanName,progress,battingAverage} from './career.mjs?v=sport14'
 
 export const CATEGORIES={
   avg:['打擊率','AVG'],hr:['全壘打','HR'],rbi:['打點','RBI'],

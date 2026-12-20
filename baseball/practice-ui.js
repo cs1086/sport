@@ -1,7 +1,7 @@
-import { DRILLS, drillBest, dailyTrack, slamLine } from './drills.mjs?v=sport13'
-import { datestring } from './career.mjs?v=sport13'
-import { PITCHES } from './game.mjs?v=sport13'
-import { symbol, safe } from './career-ui.js?v=sport13'
+import { DRILLS, drillBest, dailyTrack } from './drills.mjs?v=sport14'
+import { datestring } from './career.mjs?v=sport14'
+import { PITCHES } from './game.mjs?v=sport14'
+import { symbol, safe } from './career-ui.js?v=sport14'
 const $=s=>document.querySelector(s)
 const name=type=>PITCHES[type]?.name||'直球'
 const delta=v=>v==null?'—':(v>0?'+':'')+v+' ms'
@@ -25,7 +25,6 @@ export function drillMenu(storage,goal=null){
     <p>每天同一組十球，所有人使用相同能力。${guide('daily')}</p>
     <button class="primary" id="drillDaily">${symbol('play')} 挑戰十球</button>
   </section>
-  <button id="grandOpen" class="situation"><span><small>9 局下　2 出局　滿壘</small><b>再見滿貫</b></span><strong>挑戰一打席　›</strong></button>
   <h3>打擊練習</h3>
   <p>先練正中直球，再挑戰變化球。每次十球，套用生涯能力和較大的打擊框。</p>
   <div class="drill-select">
@@ -37,14 +36,12 @@ export function drillMenu(storage,goal=null){
   <h3>控球挑戰</h3><p>${guide('pitch')}</p><button class="recap-button" id="drillControl">${symbol('flash')} 挑戰十次出手</button>
   <p>練習獨立計分，不會覆蓋比賽進度。完成一場比賽即可累積生涯經驗。</p>`
 }
-export function bindDrills(begin,openGrand){
-  $('#grandOpen').onclick=openGrand
+export function bindDrills(begin){
   $('#drillDaily').onclick=()=>begin({kind:'daily',day:datestring()})
   $('#drillBat').onclick=()=>begin({kind:'bat',type:$('#drillPitch').value,center:$('#drillLocation').value==='center',slow:$('#drillSpeed').value==='slow'})
   $('#drillControl').onclick=()=>begin({kind:'pitch'})
 }
 export function trainingBook(d){
-  if(d.kind==='grand')return '<p>九局下，兩出局，滿壘，落後三分。只有這一個打席。開局已選強振，球到本壘前按空白鍵或揮棒。界外可繼續纏鬥，短打界外會三振。</p>'
   return `<div class="figures training-totals">${[[d.score,'分數'],[d.done,'已投'],[d.limit-d.done,'剩餘']].map(([v,k])=>`<div><b>${v}</b>${k}</div>`).join('')}</div><p>${guide(d.kind)}</p>`
 }
 function coaching(d){
@@ -85,29 +82,21 @@ function challengeActions(){
 function invitation(d){
   // A fresh path excludes any previous invitation, match code and URL fragment.
   const url=new URL(location.pathname,location.origin)
-  const grand=d.kind==='grand'
-  let message
-  if(grand){
-    url.searchParams.set('play','grand')
-    if(d.last?.hr)url.searchParams.set('distance',d.last.distance)
-    message=(d.last?.hr?'我的再見滿貫飛了 '+d.last.distance+' 公尺！你能打得更遠嗎？ ':'九局下，兩出局滿壘，落後三分。這一棒換你！ ')+url.href
-  }else{
-    url.searchParams.set('challenge',d.day)
-    url.searchParams.set('target',d.score)
-    url.searchParams.set('pace',d.attempts.map(row=>row.points).join('-'))
-    message='我在貓哥野球「'+DRILLS[d.kind]+'」拿下 '+d.score+' 分，換你挑戰！ '+url.href
-  }
-  return {grand,message,url:url.href}
+  url.searchParams.set('challenge',d.day)
+  url.searchParams.set('target',d.score)
+  url.searchParams.set('pace',d.attempts.map(row=>row.points).join('-'))
+  const message='我在貓哥野球「'+DRILLS[d.kind]+'」拿下 '+d.score+' 分，換你挑戰！ '+url.href
+  return {message,url:url.href}
 }
 export function bindChallenge(d){
-  const {grand,message,url}=invitation(d)
+  const {message,url}=invitation(d)
   const where=$('#challengeLink')
   const card=$('#makeChallenge')
   card.onclick=async()=>{
     card.disabled=true
     where.textContent='正在製作圖卡…'
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport13')
+      const {openCard}=await import('./challenge-card.js?v=sport14')
       await openCard(d,url,message,card)
       where.textContent=''
     }catch{
@@ -115,47 +104,14 @@ export function bindChallenge(d){
     }finally{card.disabled=false}
   }
   const copy=$('#sendChallenge')
-  if(copy)copy.onclick=()=>copyInvite(where,message,grand)
+  if(copy)copy.onclick=()=>copyInvite(where,message)
 }
-async function copyInvite(where,message,grand){
+async function copyInvite(where,message){
   try{
     await navigator.clipboard.writeText(message)
-    where.textContent=grand?'已複製滿貫挑戰連結。':'已複製今日挑戰和十球分數，可貼給朋友比賽。'
+    where.textContent='已複製今日挑戰和十球分數，可貼給朋友比賽。'
   }catch{
     where.innerHTML=`<textarea readonly aria-label="挑戰連結">${safe(message)}</textarea>`
     where.firstElementChild.select()
   }
-}
-
-export function grandIntro(storage,target){
-  const line=slamLine(storage)
-  return `<section class="slam-head">
-    <span>9 局下　2 出局　滿球數</span>
-    <strong>3 <small>烈日</small>　<em>0</em> <small>港灣</small></strong>
-    <div><i></i><i></i><i></i></div>
-  </section>
-  ${target?`<p class="coach">朋友的滿貫飛了 <b>${target} 公尺</b>，打得更遠就贏了。</p>`:''}
-  <p>滿壘，落後三分。把球打出牆，四個人就能一起回家。</p>
-  <p>第一球是 145 km/h 直球。已開啟自動瞄準和強振，球快到本壘時按空白鍵或「揮棒」。界外可以繼續打。</p>
-  <button id="grandStart" class="primary">${symbol('play')} 挑戰這一棒</button>
-  <div class="slam-links">
-    <button id="watchGrand" class="link">${symbol('play')} 看 17 秒實戰</button>
-    <button id="makeChallenge" class="link">${symbol('trophy')} 邀請圖卡</button>
-  </div>
-  <div id="challengeLink" role="status"></div>
-  <p class="slam-meta">${line.tries?'滿貫 '+line.slams+' / '+line.tries+'　·　最遠 '+(line.best?line.best+' m':'—'):'單一打席練習　·　獨立計分，不影響生涯'}</p>`
-}
-export function grandReport(g,line,target){
-  const hit=g.practice.last
-  const success=hit?.hr&&g.score[1]===4
-  const race=target?success?target===hit.distance?'追平朋友的距離':target>hit.distance?'再多 '+(target-hit.distance)+' 公尺就追平':'超越朋友 '+(hit.distance-target)+' 公尺':'朋友的紀錄　'+target+' 公尺':''
-  const tip=success?line.newBest?'刷新個人滿貫紀錄！':'再試一棒，挑戰更遠的落點。':
-    hit?.offset==null?'球接近本壘前，按空白鍵或「揮棒」。':
-    Math.abs(hit.offset)>22?'這次'+(hit.offset<0?'早':'晚')+'了 '+Math.abs(hit.offset)+' 毫秒，下次稍微'+(hit.offset<0?'等一下。':'提早揮棒。'):
-    '把打擊力道推到 100%，挑戰一棒過牆。'
-  const metrics=[[g.score[0]+' – '+g.score[1],'最後比分'],[hit?.exitSpeed||'—','初速 km/h'],[hit?.distance||'—','距離 m']]
-  return `<div class="metrics drill-metrics" style="--columns:3">${metrics.map(([val,label])=>`<div><b>${val}</b>${label}</div>`).join('')}</div>
-    <p class="coach">${race||tip}</p>
-    <p class="slam-meta">${line.temporary?'暫存模式　·　':''}滿貫 ${line.slams} / ${line.tries}　·　連續 ${line.streak} 棒　·　最遠 ${line.best?line.best+' m':'—'}</p>
-    ${challengeActions()}`
 }

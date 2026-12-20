@@ -1,5 +1,5 @@
-import { datestring } from './career.mjs?v=sport13'
-export const DRILLS=Object.freeze({daily:'今日十球',bat:'打擊練習',pitch:'控球挑戰',grand:'再見滿貫'})
+import { datestring } from './career.mjs?v=sport14'
+export const DRILLS=Object.freeze({daily:'今日十球',bat:'打擊練習',pitch:'控球挑戰'})
 export const DRILL_KEY='sunport.drills.1'
 export const RELEASE_POINT=.76
 export const RELEASE_WINDOW=.056
@@ -14,18 +14,6 @@ function seeded(day){
 export function createDrill(options,player,types,random=Math.random){
   if(!options||!Object.hasOwn(DRILLS,options.kind))return null
   const {kind}=options
-  if(kind==='grand'){
-    // A fixed, shareable plate appearance. A two-strike foul keeps the
-    // runners, count and inning intact and advances to the next pitch.
-    if(player.team!==1)return null
-    const pattern=[
-      {type:'fast',aim:[.08,.03],power:.37},
-      {type:'slider',aim:[-.39,-.27],power:.54},
-      {type:'fast',aim:[-.21,.41],power:.69},
-      {type:'split',aim:[.14,-.54],power:.6}
-    ]
-    return {kind,day:datestring(),pattern,slow:false,attempts:[],score:0,longest:0,homers:0}
-  }
   const pitch=kind==='pitch',daily=kind==='daily'
   if(pitch?(player.pos!=='P'||player.team!==1):player.team!==0)return null
   const day=/^\d{4}-\d\d-\d\d$/.test(options.day)?options.day:datestring()
@@ -77,7 +65,7 @@ export function recordDrill(drill,pitch,message,hit,release){
 }
 export function drillState(drill,over){
   const {kind,day,score,longest,homers,attempts,slow}=drill
-  return {kind,day,score,longest,homers,slow,done:attempts.length,limit:kind==='grand'?null:drill.pattern.length,
+  return {kind,day,score,longest,homers,slow,done:attempts.length,limit:drill.pattern.length,
     last:attempts.length?{...attempts.at(-1)}:null,...(over?{attempts:attempts.map(row=>({...row}))}:{})}
 }
 export function drillBest(storage,kind,day,score){
@@ -142,30 +130,4 @@ export function paceText(race,done,score){
   if(!race.points||!done)return race.label+' '+race.total
   const gap=score-race.points.slice(0,done).reduce((a,b)=>a+b,0)
   return gap===0?'平手':(gap>0?'領先 ':'落後 ')+Math.abs(gap)
-}
-
-// Only a completed, off-the-bat grand slam qualifies for the distance board.
-// This uses its own storage slot, never the nine-inning career award path.
-export function slamLine(storage,state){
-  const key=DRILL_KEY+'.grand'
-  const fresh={tries:0,slams:0,streak:0,best:0,last:null}
-  let line=fresh,temporary=false
-  try{
-    const stored=JSON.parse(storage.getItem(key)||'null')
-    if(stored&&['tries','slams','streak','best'].every(k=>Number.isSafeInteger(stored[k])&&stored[k]>=0)&&
-      stored.streak<=stored.slams&&stored.slams<=stored.tries&&stored.best<=300&&typeof stored.last==='string')line=stored
-  }catch{temporary=true}
-  if(!state||state.phase!=='over'||state.practice?.kind!=='grand'||!state.matchId||line.last===state.matchId)
-    return {...line,temporary}
-  const result=state.practice.last
-  const success=state.score[1]===4&&!!result?.hr
-  const metres=success?result.distance:0
-  const next={tries:line.tries+1,slams:line.slams+Number(success),streak:success?line.streak+1:0,
-    best:Math.max(line.best,metres),last:state.matchId}
-  try{storage.setItem(key,JSON.stringify(next))}catch{temporary=true}
-  return {...next,temporary,newBest:metres>line.best}
-}
-export function slamTarget(query){
-  const v=query.get('distance')
-  return query.get('play')==='grand'&&/^\d{3}$/.test(v)&&+v>=100&&+v<=300?+v:null
 }
