@@ -1,17 +1,17 @@
-import { calls, plateCalls } from './calls.js?v=sport23'
+import { calls, plateCalls } from './calls.js?v=sport24'
 
 // One short field call per ruling. A steal may continue after that ruling.
 // Do not call a foul at contact, or repeat a call when the steal ends.
 export function plateCall(before, state) {
   if (!before || before.phase === state.phase) return null
   if (state.phase === 'result' && state.walkFrom) return 'takeBase'
-  if (before.phase === 'foul' && state.phase !== 'result') return null
-  if (!['foul','pitch'].includes(before.phase) ||
-      !(state.phase === 'result' || state.phase === 'held' && state.stealPlay)) return null
+  const foul = before.phase === 'foul' && state.phase === 'result'
+  const taken = before.phase === 'pitch' && (state.phase === 'result' || state.phase === 'held' && state.stealPlay)
+  if (!foul && !taken) return null
   const call = state.umpireCalls?.find(c => c.base === 4)?.kind
   const text = state.message || ''
   if (call === 'out' || text.includes('三振')) return state.outs === 3 ? 'strikeThreeAlt' : 'strikeThree'
-  if (before.phase === 'foul' || call === 'foul' || text.includes('界外')) return 'foul'
+  if (foul || call === 'foul' || text.includes('界外')) return 'foul'
   if (call === 'hbp' || call === 'ibb' || /觸身球|敬遠/.test(text)) return 'takeBase'
   if (text.includes('保送') || state.balls === 4) return 'ballFour'
   if (call === 'ball' || text.includes('壞球')) return 'ball'
@@ -116,10 +116,10 @@ export function commentary(before, state, variant = false) {
 }
 
 const tracks = {
-  booth: './sound/booth.mp3?v=sport23',
-  plate: './sound/plate.mp3?v=sport23',
-  stands: './sound/stands.mp3?v=sport23',
-  bat: './sound/crack.wav?v=sport23',
+  booth: './sound/booth.mp3?v=sport24',
+  plate: './sound/plate.mp3?v=sport24',
+  stands: './sound/stands.mp3?v=sport24',
+  bat: './sound/crack.wav?v=sport24',
 }
 
 export function createBooth(context, output, musicBus) {
@@ -185,14 +185,20 @@ export function createBooth(context, output, musicBus) {
   function callPlate(key) {
     if (!key || !calling || !enabled || !buffers.plate) return
     const [offset, duration] = plateCalls[key]
-    const start = context.currentTime + (['ball','strike','foul'].includes(key) ? .055 : .105)
-    if (voice && voice.end > start) stop(voice)
+    const now = context.currentTime
+    let start = now + (['ball','strike','foul'].includes(key) ? .055 : .105)
+    // A sharp ground ball can get to the bag just before the last word.
+    // Finish a short syllable without queuing slow calls behind the play.
+    if (voice && voice.end > start) {
+      if (voice.end - start < .24) start = voice.end + .042
+      else stop(voice)
+    }
     voice = null
     if (umpire && umpire.end > start) stop(umpire)
     // Both recordings were matched at the same RMS before mixing.
     umpire = clip('plate', start, offset, duration, .46)
     umpire.fieldCall = true
-    makeRoom(start, umpire.end)
+    makeRoom(now, umpire.end)
   }
 
   function announce(key, priority) {

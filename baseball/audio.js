@@ -1,4 +1,4 @@
-import { createBooth } from './booth.js?v=sport23'
+import { createBooth } from './booth.js?v=sport24'
 
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
@@ -17,12 +17,23 @@ export function unlockAudio() {
     output.gain.value = sound ? 1 : 0
     musicBus = context.createGain()
     musicBus.connect(output)
-    limiter = context.createDynamicsCompressor()
-    limiter.threshold.value = -9
-    limiter.ratio.value = 5
-    limiter.attack.value = .003
-    limiter.release.value = .13
-    output.connect(limiter)
+    const compressor = context.createDynamicsCompressor()
+    compressor.threshold.value = -9
+    compressor.ratio.value = 5
+    compressor.attack.value = .003
+    compressor.release.value = .13
+    output.connect(compressor)
+    // A bat crack can peak faster than the compressor attack. Allow up to
+    // twice full scale into the curve and keep normal voices at unity.
+    const headroom = context.createGain()
+    headroom.gain.value = .5
+    limiter = context.createWaveShaper()
+    limiter.curve = Float32Array.from({length:4097}, (_, i) => {
+      const x = i / 1024 - 2
+      return Math.abs(x) <= .71 ? x : Math.sign(x) * (.71 + .21 * Math.tanh((Math.abs(x) - .71) / .21))
+    })
+    compressor.connect(headroom)
+    headroom.connect(limiter)
     limiter.connect(context.destination)
     noise = context.createBuffer(1, context.sampleRate, context.sampleRate)
     const samples = noise.getChannelData(0)
@@ -59,7 +70,7 @@ function mix() {
   if (!booth && audible()) booth = createBooth(context, output, musicBus)
   booth?.sync(audible(), previous, commentary, fans, plateVoice)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport23').then(({matchScore})=>{
+    loading=import('./score.js?v=sport24').then(({matchScore})=>{
       score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})

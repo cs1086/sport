@@ -2,9 +2,9 @@
 
 ## 播報
 
-球賽中文台詞收錄在 `public/calls.js`。短句使用 [Qwen3-TTS CustomVoice](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit) 的預設合成聲線在本機生成。經切分、濾波和音量調整後，整合為 `booth.mp3`。球迷喊「加油」使用多種合成聲線，經分層、調音及左右聲道配置。網站只載入成品，不需要語音服務。
+球賽中英文台詞收錄在 `public/calls.js`。短句使用 [Qwen3-TTS CustomVoice](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit) 的預設合成聲線在本機生成。經切分、濾波和音量調整後，整合為 `booth.mp3`。球迷喊「加油」使用多種合成聲線，經分層、調音及左右聲道配置。網站只載入成品，不需要語音服務。
 
-主審會先喊「Ball」「Strike」「Foul ball」，第三好球改喊「Strike three!」，第四壞球喊「Ball four!」。敬遠和觸身球保送時喊「Take your base!」。接殺、封殺和觸殺可聽到「Out!」或「He’s out!」。裁判的英文口令與近身球、敬遠的中文播報使用同一組模型的不同預設聲線，收錄在 `plate.mp3`。裁判比主播低約 7 分貝，兩人依序說話。「畫面與聲音設定」可分別開關中文播報、英文裁判和球迷應援。
+主審會先喊「Ball」「Strike」「Foul ball」，第三好球改喊「Strike three!」，第四壞球喊「Ball four!」。敬遠和觸身球保送時喊「Take your base!」。接殺、封殺和觸殺可聽到「Out!」或「He’s out!」。裁判的英文口令與近身球、敬遠的中文播報使用同一組模型的不同預設聲線，收錄在 `plate.mp3`。裁判比主播低約 7 分貝，兩人依序說話。遇到快速雙殺，前段解說只剩短促尾音時，會留時間讓主播說完。「畫面與聲音設定」可分別開關中文播報、英文裁判和球迷應援。
 
 ## 球場與球棒
 
@@ -20,4 +20,8 @@
 | [yells.mp3 · jasinski](https://freesound.org/people/jasinski/sounds/18365/) | `stands.mp3` 的球場人群和歡呼 |
 | [Crowd Cheering · SoundsExciting](https://freesound.org/people/SoundsExciting/sounds/365132/) | `stands.mp3` 的拍手與喝采 |
 
-觀眾錄音經分段、交疊、等化及音量調整。遊戲按投打、跑壘和得分狀況混合不同片段。三個手套片段經裁切、等化、加入反射和音量平衡，與原有擊球聲一起收在 `crack.wav`。遊戲在接球時疊上短促低頻，共用同一份音訊快取。樂曲、短打、擦棒、傳球破風聲和觸殺時的碰撞聲由程式合成。
+觀眾錄音經分段、交疊、等化及音量調整。遊戲按投打、跑壘和得分狀況混合不同片段。三個手套片段經裁切、等化、加入反射和音量平衡，與原有擊球聲一起收在 `crack.wav`。遊戲在接球時疊上短促低頻，共用同一份音訊快取。樂曲、短打、擦棒、傳球破風聲和觸殺時的碰撞聲由程式合成。即時遊戲和匯出影片共用輸出限制器，降低強勁擊球或全場歡呼瞬間的音量峰值。
+
+## 重現聲音測試
+
+啟動球場後，可用 `node scripts/check-plate-audio.mjs <球場網址>` 檢查判決與播報順序，或用 `node scripts/check-game-mix.mjs <球場網址>` 測試完整混音、英文裁判、中文主播及純音效。後者可加上 `WEBKIT_TEST=1` 切換到 WebKit。測試使用獨立比賽模擬，無須開啟麥克風。
