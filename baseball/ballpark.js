@@ -1,14 +1,15 @@
 import * as T from 'three';
-import {makeCrew} from './officials.js?v=sport25';
-import {jerseyFor} from './career.mjs?v=sport25';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport25';
-import {onClay} from './physics.mjs?v=sport25';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport25';
-import {createBroadcast} from './broadcast.js?v=sport25';
-import {createLights} from './lighting.js?v=sport25';
-import {buildStadium} from './stadium.js?v=sport25';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport25';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport25';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport26';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport26';
+import {jerseyFor} from './career.mjs?v=sport26';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport26';
+import {onClay} from './physics.mjs?v=sport26';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport26';
+import {createBroadcast} from './broadcast.js?v=sport26';
+import {createLights} from './lighting.js?v=sport26';
+import {buildStadium} from './stadium.js?v=sport26';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport26';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport26';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -27,7 +28,7 @@ const models=new Map(),dots=[];
 let umpires;
 let batMode=false;
 const angle=new T.Vector3();
-const release=vec(0,1.727,-RELEASE_DISTANCE),heldPoint=vec(),releaseLocal=vec();
+const release=vec(0,1.727,-RELEASE_DISTANCE),heldPoint=vec();
 const throwOffset=vec(),receivePoint=vec(),glovePoint=vec(),pickupPoint=vec();
 let covering=false;
 function ease(x){
@@ -88,11 +89,10 @@ export function beginSwing(aim){
   pendingSwing=aim;
   return true;
 }
-function pitchPosition(position,b,progress){
-  // Carry the model's wrist offset continuously from release to the plate.
-  const weight=(1-progress)**2;
-  position.set(b.x+release.x*weight,b.z+(release.y-1.727)*weight,
-    -b.y+(release.z+RELEASE_DISTANCE)*weight);
+function pitchPosition(position,b){
+  // Simulation and rig share the release pose. The ball and every trail
+  // sample follow exactly the same world-space path from the fingertips.
+  position.set(b.x,b.z,-b.y);
 }
 function fieldPosition(position,b,path,elapsed){
   position.set(b.x,b.z,-b.y);
@@ -157,12 +157,6 @@ function teamPerson(team,pos) {
   if(!models.has(key)){
     const n=Object.keys(defaultPositions).indexOf(pos)+1;
     const player=makePlayer(team,n);
-    // Sample the same solved wrist used in the windup. Seeking straight to
-    // a pitch has no preceding frame to supply a hand position.
-    if(pos==='P'){
-      player.update('pitch',0,.72,false,0,0,null,{reset:true});
-      releaseLocal.copy(player.releasePoint.position);
-    }
     player.root.visible=false;
     models.set(key,player);
     scene.add(player.root);
@@ -188,8 +182,10 @@ function updateCard(){
   faceCam.updateProjectionMatrix();
   cardRenderer.render(portrait,faceCam);
 }
+const pendingPortraits=new WeakMap();
 export function careerPortrait(target,team,pos,number,name,stance){
   if(!cardRenderer||!target)return;
+  pendingPortraits.delete(target);
   const current=portraitModel;
   const key=team+pos;
   if(!portraits.has(key))portraits.set(key,makePlayer(team,Object.keys(defaultPositions).indexOf(pos)+1));
@@ -218,6 +214,18 @@ export function careerPortrait(target,team,pos,number,name,stance){
   portrait.remove(player.root);
   player.uniformFor();
   updateCard();
+  // A career canvas is a still, unlike the continuously rendered field.
+  // When a reserve face sheet arrives, refresh only its latest request.
+  const material=player.face.material;
+  if(!material.map&&material.userData.ready){
+    const ticket={};
+    pendingPortraits.set(target,ticket);
+    return material.userData.ready.then(loaded=>{
+      if(pendingPortraits.get(target)!==ticket)return;
+      pendingPortraits.delete(target);
+      if(loaded)careerPortrait(target,team,pos,number,name,stance);
+    });
+  }
 }
 function resize(){
   width=window.innerWidth;height=window.innerHeight;
@@ -299,7 +307,7 @@ export function choose(team,pos){
   placeLobby();draw(performance.now(),true);
 }
 export function switchCamera(){view=(view+1)%2;lastMode='';return view;}
-export const reversed=()=>lastMode==='mound';
+export const reversed=()=>lastMode==='mound'||lastMode==='strikeout'&&!view&&game?.pitcher===localId;
 export function movement(x,y){
   return [x*directions.right[0]+y*directions.up[0],x*directions.right[1]+y*directions.up[1]];
 }
@@ -323,7 +331,7 @@ function track(g,me,dt,pull=0){
     runner?.id===me.id&&runner.progress<.63&&!runner.sliding&&!runner.diving;
   if(!reel&&(g.practice&&live||drive))mode='follow';
   if(reel){
-    batMode=(!inPlay(g)&&(!g.contactReport?.exitSpeed||g.phase!=='result'))||followThrough(g);
+    batMode=(!inPlay(g)&&(!g.contactReport?.exitSpeed||g.phase!=='result'))||reel.angle!=='delivery'&&followThrough(g);
     mode=batMode?reel.angle:reel.angle==='plate'?'overview':'follow';
   }
   const mobile=width<650;
@@ -334,7 +342,7 @@ function track(g,me,dt,pull=0){
   if(mode==='plate'){
     fov=39+25*portraitMix+2.4*pull;
     goal.set(0,1.61,3.78+.82*portraitMix+(!reel&&view&&g.pitcher!==me.id?.85:0));
-    center.set(-(.22+.38*portraitMix)*pull,.98-.08*pull,-1.18);
+    center.set(-(.22+.38*portraitMix)*pull*handSign(g.batHand),.98-.08*pull,-1.18);
   }else if(mode==='mound'){
     // A centre-field lens keeps both the delivery and the catch in shot.
     // Size the lens from the physical plate width so the reticle still
@@ -343,14 +351,23 @@ function track(g,me,dt,pull=0){
     const radius=portraitPhone?Math.min(height*.053,width*.098):Math.min(height*.061,width*.108);
     const shoulder=Math.min(2.48,width*(camera.aspect<1?.132:.082)/radius);
     const depth=44;
-    goal.set(-shoulder,2.21,-depth);
+    // Keep the pitcher clear of the active box even in opposite-handed matchups.
+    goal.set(-shoulder*handSign(g.batHand),2.21,-depth);
     center.set(0,portraitPhone ? .77 : mobile ? .97 : 1.03,0);
     fov=2*Math.atan(height*.15/(radius*goal.distanceTo(center)))*180/Math.PI;
+  }else if(mode==='delivery'){
+    // A true side view of the mound shows the entire stride and the
+    // trailing heel. Frame from phase time for deterministic scrubbing.
+    const move=reduced.matches?0:ease((pitchPhase(g)-.245)/.574);
+    const span=Math.max(2.43,2.94/camera.aspect);
+    center.set(.01,1.18,-17.99+.49*move);
+    goal.set(-5.09*handSign(g.throwHand),1.29,-16.56+.39*move);
+    fov=360/Math.PI*Math.atan(.5*span/goal.distanceTo(center));
   }else if(mode==='dugout'){
-    // First-base side, with an unobstructed view down the bat path.
+    // The open side of the hitter, looking down the bat path.
     const widen=Math.max(1,.89/camera.aspect);
-    goal.set(3.84*widen,1.22+.53*widen,-4.08*widen);
-    center.set(-.56,1.03,-.18);
+    goal.set(3.84*widen*handSign(g.batHand),1.22+.53*widen,-4.08*widen);
+    center.set(-.56*handSign(g.batHand),1.03,-.18);
     fov=28+2*portraitMix;
   }else if(mode==='follow'){
     const b=g.ball;
@@ -419,7 +436,8 @@ function track(g,me,dt,pull=0){
     goal.set(x,52,43-y);center.set(x,0,-y);
     fov=mobile?78:59;
   }
-  const alpha=lastMode===mode&&!reduced.matches?1-Math.exp(-dt*(mode==='field'?12:9)):1;
+  const switchBox=mode==='mound'&&camera.position.x*goal.x<0;
+  const alpha=!switchBox&&lastMode===mode&&mode!=='delivery'&&!reduced.matches?1-Math.exp(-dt*(mode==='field'?12:9)):1;
   lastMode=mode;
   camera.position.lerp(goal,alpha);look.lerp(center,alpha);
   camera.fov=fov;
@@ -434,6 +452,16 @@ function track(g,me,dt,pull=0){
     zone.style.cssText='left:'+cx+'px;top:'+cy+'px;width:'+size*2+'px;height:'+size*2.8+'px;transform:translate(-50%,-50%) scaleX('+(reversed()?-1:1)+')';
   }
 }
+// Keep the arm velocity through release. Give the trail foot time to
+// swing through even when a 170 km/h pitch is already in the mitt.
+function pitchPhase(g){
+  if(g.phase==='ready'){
+    const length=g.windup||.7;
+    return clamp(1+(g.elapsed-g.duration)/length,0,1)*PITCH_RELEASE;
+  }
+  const t=g.elapsed+(g.phase==='pitch'?0:g.pitch?.duration||0);
+  return Math.min(1,PITCH_RELEASE+t/(1+1.58*t));
+}
 // The official award commits immediately. The cutaway starts at the old
 // bags and shows the first few steps, without creating a second live play.
 const leaveBox=.58;
@@ -444,7 +472,7 @@ function awardRunner(g,id){
   const batter=id===g.batter;
   const base=batter?0:g.walkFrom.indexOf(id)+1;
   if(!batter&&!base||batter&&g.elapsed<leaveBox)return null;
-  const from=batter?{x:-.935,y:-BATTER_DEPTH}:bag(base);
+  const from=batter?{x:-.935*handSign(g.batHand),y:-BATTER_DEPTH}:bag(base);
   const forced=batter||g.bases[base-1]!==id;
   const to=bag(base+1);
   const age=Math.max(0,g.elapsed-(batter?leaveBox:.43));
@@ -457,7 +485,8 @@ function showWalk(g){
   const runner=awardRunner(g,g.batter);
   const follow=reduced.matches?0:ease((g.elapsed-.65)/1.35);
   const wide=clamp(1.05/camera.aspect,1,1.63);
-  const x=-.36+follow*((runner?.x??0)+.64);
+  const start=-.36*handSign(g.batHand);
+  const x=start+follow*((runner?.x??0)+.28-start);
   const z=.94-follow*((runner?.y??0)+.84);
   center.set(x,1.16,z);
   camera.position.set(5.15*wide+x*.66,2.06+wide*.32,-3.38*wide+z*.38);
@@ -467,7 +496,7 @@ function showWalk(g){
 }
 let droppedBat;
 const clubAxis=vec(),upward=vec(0,1,0);
-function dropBat(club,age){
+function dropBat(club,age,side){
   if(!droppedBat){
     droppedBat=club.clone();
     scene.add(droppedBat);
@@ -477,10 +506,22 @@ function dropBat(club,age){
   const angle=-.79-t*1.88-roll*.23;
   const bounce=.046*Math.sin(Math.PI*roll);
   droppedBat.visible=true;
-  droppedBat.position.set(-.72-1.87*t-.14*roll,Math.max(.042,1.005+.13*t-4.905*t*t)+bounce,
+  droppedBat.position.set((-.72-1.87*t-.14*roll)*side,Math.max(.042,1.005+.13*t-4.905*t*t)+bounce,
     BATTER_DEPTH+.51+.7*t+.04*roll);
-  clubAxis.set(Math.sin(angle),.12*(1-t/.46),Math.cos(angle)).normalize();
+  clubAxis.set(Math.sin(angle)*side,.12*(1-t/.46),Math.cos(angle)).normalize();
   droppedBat.quaternion.setFromUnitVectors(upward,clubAxis);
+}
+// From the first-base side the punching elbow clears the catcher's
+// helmet. Keep the full width of the gesture on narrow screens as well.
+function showStrikeout(g){
+  const portrait=ease((1.15-camera.aspect)/.62);
+  const push=reduced.matches?0:ease((g.elapsed-.32)/.81);
+  const span=Math.max(2.59-.084*push,2.07/camera.aspect);
+  look.set(-.68+.27*portrait,1.096+.155*portrait+.017*push,2.51+.35*portrait);
+  camera.position.set(look.x+4.05,1.43+.32*portrait,look.z-3.22);
+  camera.fov=360/Math.PI*Math.atan(.5*span/camera.position.distanceTo(look));
+  camera.lookAt(look);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  lastMode='strikeout';batMode=false;
 }
 function showCall(g,call) {
   const {base}=call;
@@ -524,7 +565,8 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
   const ox=obj.position.x,oy=-obj.position.z;
   const m=Math.hypot(x-ox,y-oy);
   const takingField=phase==='ready'&&player.phase!=='ready';
-  const reset=!player.phase||phase==='lobby'||player.phase==='lobby'||takingField||m>4;
+  const reset=!player.phase||phase==='lobby'||player.phase==='lobby'||takingField||m>4||player.left!==!!motion.left;
+  player.left=!!motion.left;
   player.phase=phase;
   const elev=fieldHeight(x,y);
   const blend=reset?1:1-Math.exp(-dt*27);
@@ -637,6 +679,8 @@ function renderScene(now,force,game){
       lastMode='homer';
     }
     const hit=inPlay(g);
+    // Cut on the same authoritative tick as the HUD's pitch marker.
+    const punch=strikeoutCloseup(game);
     const walk=g.walkFrom?{...g,elapsed:walkSceneAge(g)}:null;
     const brushback=g.pitch?.withdraw&&(g.phase==='pitch'||g.phase==='result')&&(!walk||walk.elapsed<0);
     const command=g.swingStart??(reel?reel.swingAt:null);
@@ -655,7 +699,8 @@ function renderScene(now,force,game){
     const ruling=fieldRuling(g);
     // Keep the point of contact in the batter's view until the ball is
     // about to leave it. Cut earlier on a hard slice or a portrait screen.
-    if(foul&&(!batMode||g.ballTime>.15||g.ball.x<-.69||g.ball.x>(camera.aspect<.94?.84:1.45))){
+    if(punch)showStrikeout(g);
+    else if(foul&&(!batMode||g.ballTime>.15||g.ball.x<-.69||g.ball.x>(camera.aspect<.94?.84:1.45))){
       frameFoul(camera,look,g,width,height);
       lastMode='foul';batMode=false;
     }else if(walk&&walk.elapsed>=0)showWalk(walk);
@@ -671,7 +716,7 @@ function renderScene(now,force,game){
       const retired=decision&&{x:decision.rx,y:decision.ry,progress:decision.progress,target:decision.base};
       const r=attack&&!(batter&&(followThrough(g)||brushback))&&
         (walk?awardRunner(walk,p.id):g.runners.find(rr=>rr.id===p.id)||retired);
-      if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul&&!walk))continue;
+      if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul&&!walk&&!punch))continue;
       if(g.practice&&g.practice.kind!=='pitch'&&!attack&&!['P','C'].includes(p.pos))continue;
       if(!attack&&p.pos==='C'&&((batMode&&!reversed()&&lastMode!=='dugout')||homer))continue;
       const model=teamPerson(g.clubs?.[p.team]??p.team,p.pos);
@@ -679,13 +724,17 @@ function renderScene(now,force,game){
       else model.uniformFor();
       model.root.scale.setScalar(1);
       const location=r||(!attack&&coverOffset(g,p))||((g.carryBase&&g.holder===p.id)?g.ball:p);
-      const x=batter&&!r?-.935:location.x,y=batter&&!r?-(g.bunting||g.bunted ? .035 : BATTER_DEPTH):location.y;
+      const x=batter&&!r?-.935*handSign(g.batHand):location.x,y=batter&&!r?-(g.bunting||g.bunted ? .035 : BATTER_DEPTH):location.y;
       // The centre-field broadcast camera looks over second base. Keep a
       // runner or covering infielder from blocking the lens during delivery.
       if(lastMode==='mound'&&y>26&&Math.abs(x)<5)continue;
       let yaw=p.id===g.holder?model.root.rotation.y:Math.atan2(g.ball.x-x,y-g.ball.y);
       let pose='ready', progress=0;
       const motion={windup:windup-recovery,quick:delivery<.6,mask:!attack&&p.pos==='C'};
+      if(p.id===g.pitcher){
+        motion.armSlot=g.armSlot;
+        motion.left=g.throwHand==='L';
+      }else if(batter&&!r)motion.left=g.batHand==='L';
       if(!r||model.phase==='lobby'||idle&&model.phase==='result')model.dive=0;
       if(!attack){
         const height=p.jump||0;
@@ -717,6 +766,10 @@ function renderScene(now,force,game){
         }
       }else if(batter){
         if(p.id===localId)motion.stance=g.stance;
+        if(punch){
+          motion.lowerBat=ease((g.elapsed-.161)/.512);
+          motion.retired=true;
+        }
         if(walk)motion.lowerBat=ease((walk.elapsed-.1)/.445);
         yaw=0;
         pose='batter';
@@ -728,10 +781,10 @@ function renderScene(now,force,game){
         if(dodge&&!g.swung){
           model.load=dodge.load;
           pose='swing';progress=model.load;
-        }else if(g.bunting||g.bunted){
+        }else if((g.bunting||g.bunted)&&!punch){
           pose='bunt';
           model.load=0;
-          if(g.bunting)model.batAim=g.buntAim;
+          if(g.bunting||g.buntAim)model.batAim=g.buntAim;
           if(g.bunted)progress=clamp(g.elapsed/.12,0,1);
         }else if(g.swung){
           const elapsed=swingAge;
@@ -762,14 +815,15 @@ function renderScene(now,force,game){
           else {model.load=.045*readyLoad;model.plateTime=null}
           if(model.load){pose='swing';progress=model.load;}
         }
-      }else if(p.id===g.pitcher&&(idle||g.phase==='pitch'||walk)){
+      }else if(p.id===g.pitcher&&(idle||g.phase==='pitch'||walk||result&&g.pitch&&g.pitchReview?.atPlate)){
         yaw=0;pose='pitch';
-        progress=walk?(g.pitch?1:0):idle?clamp((g.elapsed-g.duration+delivery)*.72/delivery,0,.72):Math.min(1,.72+g.elapsed*.98);
-      }else if(p.pos==='C'&&(!hit||followThrough(g))&&(!result||g.pitchReview?.atPlate||walk)){
+        progress=walk&&!g.pitch?0:pitchPhase(g);
+      }else if(p.pos==='C'&&(!hit||followThrough(g))&&(!result||g.pitchReview?.atPlate||walk||punch)){
         pose='catcher';yaw=Math.PI;
         // In a fresh seek the catcher is still braced at contact. Track
         // the departing ball with the eyes before rising from the squat.
-        if(walk)motion.rise=ease((walk.elapsed-.27)/.56);
+        if(punch)motion.rise=.57*ease((g.elapsed-1.02)/.73);
+        else if(walk)motion.rise=ease((walk.elapsed-.27)/.56);
         else if(hit||foul)motion.rise=ease(((g.ballTime??g.elapsed)-.046)/.24);
         if(g.pitch){
           const reach=ease((g.pitch.progress-.47)/.51)*(result?1-ease(g.elapsed/.52):1);
@@ -829,16 +883,13 @@ function renderScene(now,force,game){
       }
       if(result&&g.phase==='over'&&g.score[p.team]>g.score[1-p.team])pose='cheer';
       person(model,x,y,t,pose,progress,yaw,attack,dt,g.phase,motion);
-      if(batter&&walk&&walk.elapsed>=leaveBox)dropBat(model.club,walk.elapsed-leaveBox);
+      if(batter&&walk&&walk.elapsed>=leaveBox)dropBat(model.club,walk.elapsed-leaveBox,handSign(g.batHand));
       if(!reduced.matches&&(r?.sliding||r?.diving&&model.dive>.6||p.lunge?.progress>.71)&&
         g.time-(model.grainAt??-1)>.035){
         model.grainAt=g.time;
         particles.emit(x,y,.065,5,onClay(x,y),.81);
       }
-      if(p.id===g.pitcher){
-        if(idle)model.releasePoint.getWorldPosition(release);
-        else if(g.phase==='pitch')model.root.localToWorld(release.copy(releaseLocal));
-      }
+      if(idle&&p.id===g.pitcher)model.releasePoint.getWorldPosition(release);
       if(p.id===g.receiver&&Math.hypot(x-g.ballPath.to.x,y-g.ballPath.to.y)<1.52){
         covering=true;
         model.glove.getWorldPosition(receivePoint);
@@ -875,7 +926,7 @@ function renderScene(now,force,game){
         throwOffset.copy(heldPoint);
         throwOffset.x-=g.ball.x;throwOffset.y-=g.ball.z;throwOffset.z+=g.ball.y;
       }
-      if(!reel&&p.id===(attack&&g.runControl?.id||localId)&&!batMode&&!homer&&!foul){
+      if(!reel&&p.id===(attack&&g.runControl?.id||localId)&&!batMode&&!homer&&!foul&&!punch){
         meRing.visible=true;meRing.scale.setScalar(1.14);
         meRing.position.copy(model.root.position);meRing.position.y+=.135;
       }
@@ -887,15 +938,16 @@ function renderScene(now,force,game){
       drop.scale.setScalar(1+.1*Math.sin(t*9));edge.scale.copy(drop.scale);
     }
     if(idle&&g.winding){
+      ball.rotation.set(.83,.51*handSign(g.throwHand),-.27,'XYZ');
       ball.position.copy(release);ball.visible=true;
       ball.scale.setScalar(.68);
     }
     const rebounding=g.phase==='result'&&g.pitch?.bodyHit;
-    if(!result&&!idle||foul||g.ballPath?.homeRun||rebounding){
+    if(!punch&&(!result&&!idle||foul||g.ballPath?.homeRun||rebounding)){
       ball.visible=shadow.visible=true;
       const b=g.ball,path=g.ballPath;
       const travel=g.ballTime??g.elapsed;
-      if(g.phase==='pitch')pitchPosition(ball.position,b,g.pitch.progress);
+      if(g.phase==='pitch')pitchPosition(ball.position,b);
       else fieldPosition(ball.position,b,path,travel);
       if(g.holder)ball.position.copy(heldPoint);
       const dist=camera.position.distanceTo(ball.position);
@@ -903,6 +955,7 @@ function renderScene(now,force,game){
       if((g.phase==='pitch'||rebounding)&&lastMode==='mound'){
         scale=Math.max(.87,dist*Math.tan(camera.fov*Math.PI/360)*Math.max(10/height,.012)/.055);
       }
+      if(g.phase==='pitch')scale=.68+(scale-.68)*ease(g.elapsed/.052);
       if(path?.homeRun){
         const left=path.homeRun.seats-travel;
         shadow.visible=false;
@@ -928,6 +981,10 @@ function renderScene(now,force,game){
         if(path&&path.kind!=='throw'){
           const dx=b.x-path.from.x,dy=b.y-path.from.y;
           ball.rotation.set(-Math.hypot(dx,dy)/.09,-Math.atan2(dx,dy),0,'YXZ');
+        }else if(g.phase==='pitch'){
+          const spin=g.elapsed*(g.pitch.type==='split'?19:44);
+          const roll=g.pitch.type==='curve'?-1:1;
+          ball.rotation.set(.83+spin*roll,(.51+spin*.23)*handSign(g.throwHand),-.27+spin*.12,'XYZ');
         }else ball.rotation.set(t*17,t*6,t*10,'XYZ');
       }
       ball.scale.setScalar(scale);
@@ -942,7 +999,7 @@ function renderScene(now,force,game){
             const at=g.elapsed-.006*(i+1);
             m.visible=at>0;
             const tail=pitchFlight(g.pitch,at);
-            pitchPosition(m.position,tail.ball,tail.progress);
+            pitchPosition(m.position,tail.ball);
           }else if(path){
             // Sample a fixed stretch of time on this path only. Copying
             // previous screen positions leaves gaps and stale pitch trails.

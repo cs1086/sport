@@ -1,7 +1,8 @@
-import { INSIDE_LIMIT } from './drills.mjs?v=sport25'
-import { GAME_LEVEL } from './economy.mjs?v=sport25'
-import { Game, PITCHES, POS } from './game.mjs?v=sport25'
-import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport25'
+import { ARM_SLOTS, isHand } from './delivery.mjs?v=sport26'
+import { INSIDE_LIMIT } from './drills.mjs?v=sport26'
+import { GAME_LEVEL } from './economy.mjs?v=sport26'
+import { Game, PITCHES, POS } from './game.mjs?v=sport26'
+import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport26'
 
 // A save point always starts at a dead ball. No timer, uncommitted throw,
 // private input, or object reference from a live play is serialized.
@@ -11,6 +12,7 @@ export function saveGame(game,profile,options) {
     workload,stats,pitchHistory,pitchReview,lastPitch,log,scouting}=game
   return JSON.stringify({version:1,rankingSeason:game.rankingSeason,matchId,profile,options,inning,innings,batting,outs,score,strikes,balls,
     cursors,sequence,line,errors,workload,stats,pitchHistory,pitchReview,lastPitch,log,scouting,
+    sides:game.players.filter(p=>!p.bot).map(({id,batHand,throwHand,armSlot})=>({id,batHand,throwHand,armSlot})),
     started:[...game.startedBatting],runners:game.runners.map(({id,start,credit})=>({id,start,credit})),
     next:game.phase==='result',endAtBat:!!game.endAtBat})
 }
@@ -18,7 +20,7 @@ export function saveGame(game,profile,options) {
 const pair=(v,check)=>Array.isArray(v)&&v.length===2&&v.every(check)
 const uint=(v,n=10000)=>Number.isInteger(v)&&v>=0&&v<=n
 const isPitch=p=>p&&Object.hasOwn(PITCHES,p.type)&&pair(p.aim,Number.isFinite)&&
-  p.aim[0]>=INSIDE_LIMIT&&p.aim[0]<=1.5&&Math.abs(p.aim[1])<=1.5
+  Math.abs(p.aim[0])<=-INSIDE_LIMIT&&Math.abs(p.aim[1])<=1.5
 export function loadGame(raw) {
   const s=JSON.parse(raw)
   const {profile:p,options:o,innings,batting,inning}=s
@@ -43,6 +45,13 @@ export function loadGame(raw) {
     options.seasonKey=o.seasonKey
   }
   const game=new Game([profile],innings,Math.random,options)
+  const teamMate=game.byId.get(profile.id)
+  const choice=Array.isArray(s.sides)&&s.sides.find(row=>row?.id===profile.id)
+  if(choice){
+    if(isHand(choice.batHand))teamMate.batHand=choice.batHand
+    if(isHand(choice.throwHand))teamMate.throwHand=choice.throwHand
+    if(typeof choice.armSlot==='string'&&Object.hasOwn(ARM_SLOTS,choice.armSlot))teamMate.armSlot=choice.armSlot
+  }
   // Preserve old checkpoints for personal play but keep pre-reset innings
   // out of the new competition, including after a second save.
   if(s.rankingSeason!==game.rankingSeason)game.rankingSeason=null

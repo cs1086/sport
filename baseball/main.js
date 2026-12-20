@@ -1,18 +1,18 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport25';
-import * as field from './ballpark.js?v=sport25';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport25';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport25';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport25';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport25';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport25';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport25';
-import {leaderboard} from './rankings.js?v=sport25';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport25';
-import { receiveFrames, streamVersion } from './stream.js?v=sport25';
-import { installReplay } from './replay.js?v=sport25';
-import { createHighlights } from './highlights.js?v=sport25';
-import { gameSlots } from './season-game.mjs?v=sport25';
-import { localGameSocket } from './local-game.js?v=sport25';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport26';
+import * as field from './ballpark.js?v=sport26';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport26';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport26';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport26';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport26';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport26';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport26';
+import {leaderboard} from './rankings.js?v=sport26';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport26';
+import { receiveFrames, streamVersion } from './stream.js?v=sport26';
+import { installReplay } from './replay.js?v=sport26';
+import { createHighlights } from './highlights.js?v=sport26';
+import { gameSlots } from './season-game.mjs?v=sport26';
+import { localGameSocket } from './local-game.js?v=sport26';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -265,6 +265,7 @@ $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間，按邀請複製連結。朋友開啟後先確認房號，再按進入房間。等候開賽時，先發名單會顯示兩隊球員。金色是你的守位，點任一隊的 AI 即可換位。已由玩家選擇的守位會鎖定。每隊最多 9 人，每半局 3 出局換邊。</p>
 <h3>守備　W 跳接，S 撲球</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。站定時會朝球撲出，落地後需要時間起身。按 V 切換視角，點球員名牌查看本場數據。</p>
 <h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘</h3><p>持球後可跑去踩壘，或按對應鍵、點場上壘包標籤傳球。壘包按鈕下方的青綠線表示已有隊友補位。距離太遠時，按 E 傳給沒在守壘的二壘手或游擊手中繼。</p>
+<h3>左右投打　H　　投球姿勢　J</h3><p>投手開始動作前，點選左投、右投或左打、右打，也可以按 H 換邊。投手點姿勢或按 J 可切換上肩、四分之三、低肩側投和下勾。放球高度與位置跟著姿勢改變，左右投的橫向變化相反。這場比賽會分別記住你的投球手與打擊側。</p>
 <h3>打擊　F 強振，空白鍵揮棒</h3><p>藍色菱形會預告進壘位置。封測比賽自動瞄準，練習場可移動滑鼠、按方向鍵或觸碰九宮格瞄準。觀察球路，按空白鍵、點擊畫面或按揮棒出手。按 F 可將力道調為 100%，降低力道則能放大命中範圍。</p>
 <h3>短打　按住 C 配合方向鍵</h3><p>按住 C 或短打鈕，對準來球並保持到球碰棒。用方向鍵調整，往左點向三壘，往右點向一壘。手機用另一指瞄準。球到本壘前放開可收棒。兩好球後短打界外會三振。</p>
 <h3>跑壘　W 進壘，S 退壘</h3><p>擊球後自動起跑。按 W 多跑一個壘包，按住連續推進，按 S 退回前一壘。被迫進壘時必須先踩壘。接近壘包時按 R 滑壘或 G 撲壘。深遠飛球可在原壘等待，按 W 預約接殺後起跑，S 取消。</p>
@@ -273,8 +274,8 @@ $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>敬遠　I</h3><p>投手抬腿前按 I 或點「敬遠」，確認壘位後直接保送。滿壘會擠回一分。由電腦投球時，玩家捕手也可以申告。連線比賽不會暫停。</p>
 <h3>內角近身球</h3><p>瞄準打者一側的九宮格外可投近身球。打者會試著閃開，躲過是壞球，沒閃過就保送一壘。觸身時死球，盜壘取消，只有被迫進壘的跑者前進。如果已經揮棒或短打，這一球算好球。</p>
 <h3>牽制與阻殺</h3><p>壘上有人時，投手可按 F 切換快投，縮短抬腿，球速降低 5 km/h。抬腿前按 D 牽制一壘、W 二壘、A 三壘。跑者起跑後，捕手接球就能按壘包鍵阻殺。低球和變化球需要較長的換手時間。</p>
-<h3>看懂判決與回顧</h3><p>上一球的白色小球會留在實際進壘點，旁邊列出球速和球種。擊球進場後還能查看擊球初速、仰角與距離。盜壘時可查看離壘距離和捕手傳到壘包的時間。主審和三位壘審會在場上判決，張開雙臂表示安全上壘，握拳表示出局。</p>
-<h3>精采重播</h3><p>單人賽判決後按 R 或點比分牌選「精采重播」。左右鍵逐格檢查，也可拖曳、選機位或慢放。每場保留上一球與最多三段精采攻防。連線賽在賽後開放回看。</p>
+<h3>看懂判決與回顧</h3><p>上一球的白色小球會留在實際進壘點，旁邊列出球速和球種。擊球進場後還能查看擊球初速、仰角與距離。盜壘時可查看離壘距離和捕手傳到壘包的時間。主審和三位壘審會在場上判決，張開雙臂表示安全上壘，握拳表示出局。三振時主審會跨步拉弓。同時有人盜壘時，鏡頭會繼續追蹤跑者。</p>
+<h3>精采重播</h3><p>單人賽判決後按 R 或點比分牌選「精采重播」。左右鍵逐格檢查，也可拖曳、選機位或慢放。選「投手側面」可看清抬腿、跨步、放球和收尾。每場保留上一球與最多三段精采攻防。連線賽在賽後開放回看。</p>
 <h3>留下你的好球</h3><p>回到選位前按 ☆ 珍藏，日後可到「球員生涯」的「紀錄」重看。單人完賽自動珍藏首安、首轟、第一次打點、盜壘成功與奪三振。按「存影片」會依所選機位和速度下載整段，切換頁面或轉動手機會中止錄製。支援格式依瀏覽器而定。</p>
 <h3>聲音與聊天</h3><p>喇叭控制全部聲音，音符控制背景音樂。畫面與聲音設定裡可分別開關中文播報、英文裁判和球迷應援。按 Enter 傳送訊息。</p>
 ${pages?'<h3>連線方式</h3><p>單人賽切到背景會暫停。多人房用 PeerJS 配對，同一瀏覽器可開兩個分頁測試。跨裝置使用 WebRTC 直連，若連線逾時可改用其他網路。請只與信任的朋友分享房號。房主請保持分頁開啟，離開後房間會關閉。</p>':''}`);
@@ -490,7 +491,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport25');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport26');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -765,7 +766,7 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&toolsOpen()){
     e.preventDefault();expandTools(false);moreTools.focus({preventScroll:true});return;
   }
-  if(e.key==='Escape'&&snapshot&&!modal.open&&$('#say').hidden&&!e.defaultPrevented){
+  if(e.key==='Escape'&&snapshot&&!modal.open&&$('#say').hidden&&$('#slotMenu').hidden&&!e.defaultPrevented){
     e.preventDefault();$('#quit').click()
   }
 });

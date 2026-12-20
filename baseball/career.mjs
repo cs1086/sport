@@ -1,8 +1,8 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {newInventory,readInventory} from './capsule.mjs?v=sport25'
-import {claimsOf} from './campaigns.mjs?v=sport25'
-import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport25'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport25'
+import {newInventory,readInventory} from './capsule.mjs?v=sport26'
+import {claimsOf} from './campaigns.mjs?v=sport26'
+import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport26'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport26'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -47,13 +47,13 @@ export const SKILLS = {
 }
 export const CLUBS = [
   { name:'烈日橘隊', short:'烈日', mark:'S', town:'南方', color:'#e85625', style:'長打', boost:'power',
-    players:['阿澤','安安','青禾','阿翰','小熊','凱文','阿宇','東東','小鹿'] },
+    players:['克魯茲','沃克','班克斯','凱恩','里德','羅培茲','波特','瑞斯','金'] },
   { name:'港灣藍隊', short:'港灣', mark:'H', town:'北港', color:'#3576ef', style:'強投', boost:'velocity',
-    players:['小林','阿倫','阿拓','小海','阿旭','子維','小光','阿翔','小晴'] },
+    players:['海斯','布魯克斯','加爾薩','史東','戴維斯','弗林','佐藤','韋斯特','葛蘭特'] },
   { name:'青嶼飛隼', short:'青嶼', mark:'F', town:'東岸', color:'#008573', style:'快腿', boost:'speed',
-    players:['柏然','阿哲','石頭','雲飛','明杰','鈞皓','飛魚','阿凱','良介'] },
+    players:['邁爾斯','羅斯','布雷克','柯爾','拉莫斯','普萊斯','奎恩','李維拉','狄恩'] },
   { name:'山城雷霆', short:'山城', mark:'T', town:'山城', color:'#8440c7', style:'巧打', boost:'vision',
-    players:['仲勳','正宇','艾文','英傑','白浪','阿仁','健誠','秋實','阿文'] },
+    players:['維加','康提','金恩','艾利斯','霍特','弗洛雷斯','塔拉','凱利','福特'] },
 ]
 export const FACILITIES = {
   cage: ['室內打擊場','全隊打擊框','vision'],

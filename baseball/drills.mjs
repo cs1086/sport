@@ -1,4 +1,4 @@
-import { datestring } from './career.mjs?v=sport25'
+import { datestring } from './career.mjs?v=sport26'
 export const DRILLS=Object.freeze({daily:'今日十球',bat:'打擊練習',pitch:'控球挑戰'})
 export const DRILL_KEY='sunport.drills.1'
 export const INSIDE_LIMIT=-3
@@ -36,13 +36,13 @@ export function createDrill(options,player,types,random=Math.random){
 
 // Timing is measured by the host within the committed windup. No client
 // timestamp or user-provided accuracy/velocity bonus can be submitted.
-export function releaseAt(delivery,windup,minX=-1.5){
+export function releaseAt(delivery,windup,minX=-1.5,maxX=1.5){
   const released=Number.isFinite(delivery.press)
   const delta=released?delivery.press-windup*RELEASE_POINT:.3
   const perfect=released&&Math.abs(delta)<=RELEASE_WINDOW
   const drift=clamp((Math.abs(delta)-RELEASE_WINDOW)/.235,0,1)*Math.sign(delta)
   const amount=.61+.57*delivery.power
-  const aim=[clamp(delivery.aim[0]+.64*drift*amount,minX,1.5),
+  const aim=[clamp(delivery.aim[0]+.64*drift*amount,minX,maxX),
     clamp(delivery.aim[1]-.88*drift*amount,-1.5,1.5)]
   return {aim,boost:perfect?3:-Math.round(Math.abs(drift)*5),perfect,offset:released?Math.round(delta*1000):null}
 }

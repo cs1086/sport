@@ -1,10 +1,11 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport25'
-export { fieldHeight } from './physics.mjs?v=sport25'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport26'
+export { fieldHeight }
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport26'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport25'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport25'
-import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport25'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport26'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport26'
+import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport26'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -89,7 +90,9 @@ function throwTiming(fielder, range, held = 0, transfer = 0, plant = 0) {
 }
 // 18.44 m from rubber to plate, less the pitcher's extension. Approximate
 // drag by losing 10% of the release speed over the flight.
-export const RELEASE_DISTANCE = 18.44 - 1.84
+const mound=fieldHeight(...START.P)
+const distanceFrom=slot=>START.P[1]-releaseFor(slot).extension
+export const RELEASE_DISTANCE = distanceFrom('overhand')
 export const SWING_POINT = .9
 const SWING_WINDOW = .28
 const TAKE_LIMIT = 1.18
@@ -99,19 +102,32 @@ export function pitchFlight(pitch, elapsed) {
   const { bend, drop, late } = PITCHES[pitch.type]
   const arch = 4 * progress * (1 - progress)
   const spin = arch * (1 + late * (2 * progress - 1)) * (pitch.spin ?? (pitch.type==='fast'?0:1))
-  const x = pitch.aim[0] * travel + bend * spin
+  const direction=handSign(pitch.throwHand)
+  // Older highlight frames did not record a throwing slot. Their pitch
+  // starts at the historical centre and still reaches the same plate mark.
+  const source=pitch.armSlot?releaseFor(pitch.armSlot):null
+  const x = pitch.aim[0] * travel + direction * bend * spin
   const y = 1.85 * (1 - travel) + pitch.aim[1] * travel +
     (arch + (drop - 1) * spin) * GRAVITY * pitch.duration ** 2 / (8 * .42)
   const past = Math.min(1.65, Math.max(0, elapsed - pitch.duration) * pitch.speed / 3.6 * .9)
   return {
     progress, where: [x, y],
-    ball: {x: x * .3, y: RELEASE_DISTANCE * (1 - travel) - past, z: .95 + y * .42 - past * .09},
+    ball: {
+      x:x*.3+(source?source.x*direction*(1-travel):0),
+      y:(source?START.P[1]-source.extension:RELEASE_DISTANCE)*(1-travel)-past,
+      z:.95+y*.42+(source?source.height+mound-1.727:0)*(1-travel)-past*.09
+    },
   }
 }
 // Plate coordinates use half a strike zone as one unit (30 cm laterally).
-// A right-handed hitter stands on the negative side. The defensive aiming
-// range includes that box, but this never widens a batter's reach.
+// Inside is negative in batter coordinates. Only the battery may aim
+// beyond the ordinary outer edge, and only on the occupied side.
 export const BRUSH_LIMIT=-1.85
+export const insidePitch=(x,batHand)=>x*handSign(batHand)<=BRUSH_LIMIT
+export const limitAim=(x,batHand,outer=1.5)=>{
+  const sign=handSign(batHand)
+  return clamp(x*sign,INSIDE_LIMIT,outer)*sign
+}
 // Front edge of the protective pose in metres, sampled on the player mesh
 // at the shin, knee, thigh, belt, tucked elbow, upper arm and helmet.
 const bodyEdge=[[.31,.55],[.45,.53],[.55,.57],[.65,.67],[.75,.74],[.83,.69],
@@ -124,7 +140,7 @@ function touchesBatter(pitch,offered){
   // A committed swing cannot also take a full evasive step. A pitch that
   // touches the hitter on an offer is dead, but still counts as a strike.
   const edge=offered?.68:mix(a,b,(height-z0)/(z1-z0))+pitch.withdraw
-  return -.30*pitch.aim[0]+.037>=edge
+  return -.30*pitch.aim[0]*handSign(pitch.batHand)+.037>=edge
 }
 
 // A dead ball still has momentum. Share the deflection and its damped
@@ -141,7 +157,7 @@ export function deflectedPitch(pitch,elapsed){
     z=up>.12?up*dt-GRAVITY*dt*dt/2:0
   }
   const drift=-Math.expm1(-2.15*t)*(pitch.speed/130)
-  return {x:pitch.aim[0]*.3+drift*.78,y:-drift*.57,z:floor+Math.max(0,z)}
+  return {x:pitch.aim[0]*.3+drift*.78*handSign(pitch.batHand),y:-drift*.57,z:floor+Math.max(0,z)}
 }
 // Both the rules and the renderer sample the same path, in phase-local time.
 // Continue at the instantaneous rolling speed when crossing the fielding mark.
@@ -291,6 +307,7 @@ export class Game {
       return {
         ratings, team, pos, level, pitches:activeRanks, activity:new Set(), bot: !human, id: human?.id ?? ('cpu-' + team + '-' + pos),
         name: human?.name ?? CLUBS[this.clubs[team]].players[i], glove: false, jump: 0,
+        throwHand:'R',armSlot:'overhand',batHand:'R',
         control: controls(), ...at(START[pos]),
       }
     }))
@@ -372,7 +389,7 @@ export class Game {
     this.fieldOut = null
     this.swung = false
     this.swingStart = null
-    this.buntAim = null
+    this.buntAim = this.buntContact = null
     this.bunted = false
     this.holder = this.pitcher.id
     this.ball = at(START.P, 1.7)
@@ -392,6 +409,23 @@ export class Game {
   input(id, msg, sinceFrame = 0) {
     const p = this.byId.get(id)
     if (!p || p.bot || !msg || this.phase === 'over' || this.phase === 'result' || this.phase === 'foul') return
+    // A choice belongs to this player and this setup only. Reject stale
+    // network taps and never let a change retarget an in-flight pitch.
+    if(msg.act==='switch'){
+      if(this.phase!=='ready'||this.delivery||this.duration-this.elapsed<=this.windup+1e-9||
+        msg.turn!==this.readyNumber)return
+      if(p===this.pitcher){
+        if(isHand(msg.throwHand))p.throwHand=msg.throwHand
+        if(typeof msg.armSlot==='string'&&Object.hasOwn(ARM_SLOTS,msg.armSlot))p.armSlot=msg.armSlot
+      }else if(p===this.batter&&isHand(msg.batHand)){
+        p.batHand=msg.batHand
+        // Preserve the chosen target unless it is now outside the
+        // permitted range. The new box can be on either side of home.
+        if(this.pitchCall?.manual)this.pitchCall.aim[0]=limitAim(this.pitchCall.aim[0],p.batHand)
+        for(const {control} of [this.pitcher,this.catcher])control.aim[0]=limitAim(control.aim[0],p.batHand)
+      }
+      return
+    }
     if(msg.act==='intentionalWalk'){
       // Recheck on the authority. A delayed confirmation must never apply
       // to a new pitch, even with a one-player batting order.
@@ -403,7 +437,8 @@ export class Game {
     const battery=p===this.pitcher||p===this.catcher
     if(battery&&(msg.act==='call'||msg.act==='pitch')&&msg.pitchType!=null&&!this.availablePitches.includes(msg.pitchType))return
     if (Array.isArray(msg.aim) && msg.aim.length === 2 && msg.aim.every(Number.isFinite)) {
-      c.aim = msg.aim.map((n,i) => clamp(n, battery&&!this.practice&&i===0?INSIDE_LIMIT:-1.5, 1.5))
+      c.aim = msg.aim.map((n,i) => battery&&!this.practice&&i===0?
+        limitAim(n,this.batter.batHand):clamp(n,-1.5,1.5))
     }
     if (Number.isFinite(msg.power)) c.power = clamp(msg.power, 0, 1)
     if (battery&&this.availablePitches.includes(msg.pitchType)) c.pitchType = msg.pitchType
@@ -607,7 +642,9 @@ export class Game {
         if (this.elapsed >= this.duration) {
           const pending = this.delivery
           if(pending?.meter){
-            const {aim,...report}=releaseAt(pending,this.windup,this.practice?-1.5:INSIDE_LIMIT)
+            const leftBox=this.batter.batHand==='L'
+            const {aim,...report}=releaseAt(pending,this.windup,
+              this.practice||leftBox?-1.5:INSIDE_LIMIT,!this.practice&&leftBox?-INSIDE_LIMIT:1.5)
             this.releaseReport=report
             this.startPitch(pending.type,aim,pending.power,pending.quick)
           }else if (pending) this.startPitch(pending.type, pending.aim, pending.power, pending.quick)
@@ -795,8 +832,8 @@ export class Game {
     // Allow a 1.2% missed spot, never on a signed pitch, a slide step,
     // a three-ball count, or immediately following another brushback.
     if(!quick&&this.balls<3&&mixup>=.061&&mixup<.073&&
-       (this.lastPitch[this.pitcher.team]?.aim[0]??0)>BRUSH_LIMIT){
-      return this.startPitch(type,[-2.06-this.random()*.78,aim[1]*.78],power)
+       !insidePitch(this.lastPitch[this.pitcher.team]?.aim[0]??0,this.batter.batHand)){
+      return this.startPitch(type,[(-2.06-this.random()*.78)*handSign(this.batter.batHand),aim[1]*.78],power)
     }
     if(this.autoAim&&!this.batter.bot)return this.startPitch(type,aim.map(n=>n*.75),power*.7,quick)
     this.startPitch(type, aim, power, quick)
@@ -813,14 +850,15 @@ export class Game {
     this.workload[this.pitcher.team] += .55 + .78 * power ** 2 + (quick ? .09 : 0)
     this.stats[this.pitcher.id].pitches++
     this.sequence++
-    const duration = RELEASE_DISTANCE * 3.6 / (speed * .95)
+    const {throwHand,armSlot}=this.pitcher, {batHand}=this.batter
+    const duration = distanceFrom(armSlot) * 3.6 / (speed * .95)
     this.phaseFor('pitch', duration)
     this.startedBatting.add(this.batter.id)
     this.holder = null
     const rank=this.pitcher.pitches[type]||1
     const spin=pitchSpin(type,rank,this.condition)
-    this.pitch = { type, quick, rank, spin, aim: [...aim], where: [0, 1.85], power, speed, duration, progress: 0 }
-    if(!this.practice&&aim[0]<=BRUSH_LIMIT){
+    this.pitch = { type, quick, rank, spin, throwHand, armSlot, batHand, aim: [...aim], where: [0, 1.85], power, speed, duration, progress: 0 }
+    if(!this.practice&&insidePitch(aim[0],batHand)){
       // Resolve the batter's reaction once on the authority. Slower pitches
       // leave more time for a step. The actual collision waits for the plate.
       this.pitch.withdraw=clamp(.025+.32*this.random()+.44*(duration-.49),.018,.38)
@@ -867,7 +905,7 @@ export class Game {
     const deep = OUTFIELD.has(pos)
     const plan = this.aiSwing
     plan.power = mix(plan.power, deep ? .75 : .33, .55)
-    const angle = Math.atan2(x,y) - aim[0] * .24 + (1 - plan.power) * .27
+    const angle = (Math.atan2(x,y) - aim[0] * .24)*handSign(this.pitch.batHand) + (1 - plan.power) * .27
     plan.at = mix(plan.at, SWING_POINT + angle * SWING_WINDOW, .82)
     plan.aim[1] = mix(plan.aim[1], clamp(aim[1] + (deep ? -.09 : .215), -1, 1), .69)
   }
@@ -966,6 +1004,7 @@ export class Game {
     // Bunting makes contact at the plate. The bat can be pulled back until
     // that instant, and horizontal aim steers the roller down either line.
     const [x, y] = this.buntAim
+    this.buntContact=[x,y]
     const [px, py] = this.pitch.aim
     const quality = Math.round(100 * (1 - Math.hypot((x - px) / 1.1, (y - py) / .9)))
     this.buntAim = null
@@ -1989,6 +2028,7 @@ export class Game {
       impact: this.impact && this.time - this.impact.at < .2 ? { ...this.impact } : null,
       pickup: this.pickup && this.time - this.pickup.readyAt < .38 ? { ...this.pickup } : null,
       receiver: this.phase === 'throw' || this.phase === 'pickoff' ? this.play.receiver?.id ?? null : null,
+      turn:this.readyNumber,throwHand:this.pitcher.throwHand,armSlot:this.pitcher.armSlot,batHand:this.batter.batHand,
       windup: this.windup,
       winding: this.phase === 'ready' && this.duration - this.elapsed <= this.windup + 1e-9,
       inning: this.inning, innings: this.innings, batting: this.batting, score: [...this.score],
@@ -1998,7 +2038,7 @@ export class Game {
           ...(this.phase==='over'?{level,active:!bot&&activity.size>=Math.ceil(this.innings/3)}:{}) })),
       batter: this.batter.id, pitcher: this.pitcher.id, catcher: this.catcher.id,
       tagUp:!!this.play?.tagUp, flyHold:!!this.play?.air&&this.outs<2, stealPlay: !!this.play?.steal, fieldOut: this.fieldOut,
-      bunting: !!this.buntAim, buntAim: this.buntAim && [...this.buntAim], bunted: this.bunted,
+      bunting: !!this.buntAim, buntAim: this.buntAim?[...this.buntAim]:this.buntContact?[...this.buntContact]:null, bunted: this.bunted,
       runners: this.runners.map(({ id, x, y, progress, target, sliding, diving, lead, stealing }) =>
         ({ id, x, y, progress, target, sliding, diving, lead, stealing })),
       ball: { ...this.ball }, holder: this.holder,

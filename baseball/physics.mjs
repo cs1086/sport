@@ -52,18 +52,21 @@ export function onClay(x, y) {
     (x + y >= 36.83 && x * x + (y - 18.44) ** 2 <= 28.1 ** 2)
 }
 
+import {handSign} from './delivery.mjs?v=sport26'
+
 // Aim is in strike-zone units. The height of the ball above the barrel
-// raises the launch angle and adds backspin. Early contact pulls to left.
+// raises the launch angle and adds backspin. Early contact pulls toward the hitter's side.
 export function strikeBall(pitch, aim, power, timing, quality) {
   const [x, y] = pitch.aim
   const under = y - aim[1], across = x - aim[0]
   const attack = 2 + power * 26 - y * 3 - (pitch.type==='sinker'?5:pitch.type==='split'?3:0)
   const loft = clamp(attack + under * 60, -48, 72)
-  const spray = timing * 1.03 + x * .27 + across * .32 - .30 * (1 - power)
+  const sign=handSign(pitch.batHand)
+  const spray = (timing * 1.03 - .30 * (1 - power))*sign + x * .27 + across * .32
   const energy = .39 + .61 * clamp(quality, 0, 1) ** .53
   const speed = (24.5 + power * 22 + 19 * power * (1-power) + (pitch.speed - 140) * .043) * energy
   const spin = clamp((loft - 4) * 84 + under * 1750 + (pitch.type === 'curve' ? 300 : 0), -2600, 3900)
-  const side = clamp(1400 * timing + across * 1200, -1850, 1850)
+  const side = clamp(1400 * timing * sign + across * 1200, -1850, 1850)
   return { speed, loft, spray, spin, side }
 }
 
@@ -78,7 +81,8 @@ export function deadenBall(pitch, aim, quality) {
 // A square contact that hooks foul keeps its original launch unchanged.
 export function glanceBall(pitch, aim, power, timing, bunt = false) {
   const across = pitch.aim[0] - aim[0], under = pitch.aim[1] - aim[1]
-  const side = Math.sign(bunt ? aim[0] + across * .42 : timing + across * .68 + pitch.aim[0] * .2) || -1
+  const sign=handSign(pitch.batHand)
+  const side = Math.sign(bunt ? aim[0] + across * .42 : timing*sign + across * .68 + pitch.aim[0] * .2) || -sign
   if (bunt) {
     return { speed: 6.1 + Math.abs(across) * 1.2, loft: clamp(-9 + under * 24, -32, 24),
       spray: side * (1.02 + Math.min(.42, Math.abs(across) * .33)), spin: -270, side: 0 }

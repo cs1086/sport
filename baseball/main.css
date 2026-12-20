@@ -1163,3 +1163,70 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   #content #walkOutcome{margin-top:6px;font-size:15px}
   #content #walkClock{margin:2px 0 7px}
 }
+
+/* Ready controls sit in the same left column as the battery and runner
+   calls. Once the motion starts the field has the full frame again. */
+#switches{
+  position:absolute;left:var(--left);top:calc(var(--top) + 122px);
+  display:flex;align-items:stretch;gap:6px;z-index:1;color:var(--paper)
+}
+#hud:has(.strategy:not([hidden])) #switches{top:calc(var(--top) + 175px)}
+#hands,#armSlot,#slotMenu{
+  border:1px solid #b6d5f05c;background:linear-gradient(115deg,#0d243df7,#0a182cf2);
+  box-shadow:0 3px 12px #03112b36;border-radius:5px
+}
+#hands{display:flex;align-items:center;padding:2px;gap:2px}
+#switches button{font-size:14px;min-height:44px;font-weight:900;padding:0 10px;gap:6px}
+#hands kbd{margin:0 6px}
+#hands button{min-width:47px;border-radius:3px;background:transparent}
+#hands button[aria-pressed=true]{background:#ffc953;color:#0a1c30}
+#armSlot{min-width:126px;justify-content:space-between}
+#armSlot::after{
+  content:"";width:7px;height:7px;transform:translateY(-2px) rotate(45deg);margin-inline:3px;
+  border-right:2px solid var(--gold);border-bottom:2px solid var(--gold)
+}
+#armSlot[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+#slotMenu{
+  position:absolute;top:calc(100% + 5px);left:0;display:grid;grid-template-columns:1fr 1fr;
+  gap:4px;padding:5px;width:100%;min-width:218px;pointer-events:auto;background:#0c1a2efc
+}
+#slotMenu button{justify-content:flex-start;padding:0 7px;min-height:46px;font-size:13px;background:#b8d9fe0c;
+  border:1px solid transparent;border-radius:4px}
+#slotMenu svg{width:25px;height:25px;flex-shrink:0}
+#slotMenu.left svg{transform:scaleX(-1)}
+#slotMenu button[aria-pressed=true],#armSlot[aria-expanded=true]{color:var(--gold);border-color:var(--gold);background-color:#6b5c30}
+#switches button:focus-visible{outline:2px solid white;outline-offset:3px}
+@media(hover:hover){
+  #switches button:hover:not([aria-pressed=true]){background-color:#204367;color:#98faeb}
+}
+@media(max-width:970px),(max-height:580px),(pointer:coarse){
+  #switches kbd{display:none}
+  #switches{top:calc(var(--top) + 104px);gap:4px}
+  #switches button{font-size:13px;padding-inline:6px}
+  #hands button{min-width:44px}
+  #armSlot{min-width:86px}
+  #hud:has(.strategy:not([hidden])) #switches{top:calc(var(--top) + 156px)}
+}
+@media(max-width:940px) and (orientation:portrait){
+  #switches{top:calc(var(--top) + 147px)}
+  #hud:has(.strategy:not([hidden])) #switches{top:calc(var(--top) + 203px)}
+  #hands button{min-height:44px}
+}
+@media(max-width:460px) and (orientation:portrait){
+  #hud[data-mode=pitch]:has(.strategy:not([hidden])) #switches{top:calc(var(--top) + 153px)}
+  #hud[data-mode=bat]:has(#steal:not([hidden])) #switches{top:calc(var(--top) + 213px)}
+  #switches button{font-size:12px}
+  #armSlot{min-width:80px}
+  #armSlot::after{margin-inline:1px}
+}
+@media(max-width:359px) and (orientation:portrait){
+  #switches{gap:3px}
+  #armSlot{min-width:72px;padding-inline:5px;gap:4px}
+  #hud[data-mode=bat] #switches{top:calc(var(--top) + 141px)}
+}
+@media(max-height:580px) and (orientation:landscape){
+  #switches{top:calc(var(--top) + 141px)}
+  #hud:has(.strategy:not([hidden])) #switches{top:calc(var(--top) + 192px)}
+  #slotMenu{top:auto;bottom:calc(100% + 4px)}
+  #switches button{font-size:12px}
+}

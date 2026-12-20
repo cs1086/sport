@@ -114,7 +114,8 @@ export function createLights(scene,portrait,renderer,park){
     // Anchor shadows to a texel and avoid moving the whole stadium's projection every frame.
     const plate=mode==='plate'||mode==='mound'
     const wide=mode==='lobby'||mode==='overview'
-    const extent=plate?13:wide?86:35
+    const close=mode==='strikeout'||mode==='delivery'
+    const extent=close?6:plate?13:wide?86:35
     const x=wide||plate?0:Math.round(target.x/2)*2
     const z=wide?-37:plate?-9:Math.round(target.z/2)*2
     key.target.position.set(x,0,z)
@@ -122,7 +123,7 @@ export function createLights(scene,portrait,renderer,park){
     if(camera.right!==extent){
       Object.assign(camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.1,far:205})
       camera.updateProjectionMatrix()
-      key.shadow.normalBias=wide?.052:plate?.006:.022
+      key.shadow.normalBias=wide?.052:close?.003:plate?.006:.022
     }
   }
   return {setTime,setQuality,follow}

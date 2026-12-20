@@ -93,6 +93,7 @@ export function createBroadcast(renderer) {
     uniforms.nearFar.value.set(camera.near,camera.far)
     if(mode==='mound')uniforms.focusRange.value.set(48,72)
     else if(mode==='plate')uniforms.focusRange.value.set(62,206)
+    else if(mode==='strikeout'||mode==='delivery')uniforms.focusRange.value.set(6.4,19)
     else uniforms.focusRange.value.set(52,141)
     renderer.setRenderTarget(target)
     renderer.render(scene,camera)

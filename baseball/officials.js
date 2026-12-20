@@ -1,11 +1,25 @@
-import {makeUmpire} from './players.js?v=sport25'
+import {makeUmpire} from './players.js?v=sport26'
+
+// Strike three can also start a live steal. Only leave the wide shot
+// when the pitch ended the play here, including a two-strike foul bunt.
+export function strikeoutAtPlate(g) {
+  return g.phase==='result' && g.strikes===3 && !g.stealPlay &&
+    !!(g.pitchReview?.atPlate || g.bunted && g.ballPath?.kind==='foul')
+}
+export function strikeoutCloseup(g) {
+  return strikeoutAtPlate(g) && g.elapsed>=.29
+}
+
+function liveStrikeout(g){
+  return g.strikes===3&&g.stealPlay&&g.umpireCalls?.find(c=>c.base===4&&c.kind==='out'&&!c.runner)
+}
 
 // +y is centre field. Corner umpires set up outside the foul lines. With
 // traffic near second, U2 comes inside, clear of the runner's path.
 export function station(base, g) {
   const field = !!g.ballPath || g.phase==='held' || g.phase==='result' && !g.walkFrom && (!g.pitchReview?.atPlate || g.umpireCalls?.some(c=>c.runner))
   const steal = g.runners.some(r=>r.stealing)
-  if (base===4) return field ? {x:-2.52,y:-2.12} : {x:-.38,y:-2.92}
+  if (base===4) return field && !strikeoutAtPlate(g) && !liveStrikeout(g) ? {x:-2.52,y:-2.12} : {x:-.38,y:-2.92}
   if (base===2) {
     if (field || steal) return {x:3.1,y:42.1}
     return g.bases[0]||g.bases[1] ? {x:3.21,y:33.5} : {x:-4.87,y:47.6}
@@ -31,17 +45,19 @@ export function makeCrew(scene,bag) {
       const {root,base}=official
       if (!g) {root.visible=false; official.placed=false; continue}
       const plate=base===4
+      const live=plate&&liveStrikeout(g)
+      const punch=plate&&(strikeoutAtPlate(g)||live)
       const mark=station(base,g)
       const call=g.umpireCalls?.find(c=>c.base===base || base===alongLine&&c.kind==='foul')
       // If a play lingers while a runner rounds the bag, hold the signal
       // for the opening of the broadcast close-up without repeating it.
       const age=call ? g.time-call.at : 0
-      const near=g.throwBase===base || g.carryBase===base || call
+      const near=punch||g.throwBase===base || g.carryBase===base || call
       const target=near&&call?.kind!=='foul' ? bag(base) : g.ball
       const dx=mark.x-root.position.x,dy=mark.y+root.position.z
       const d=Math.hypot(dx,dy)
       // A new half inning has an edit back to the starting positions.
-      const cut=!official.placed||g.phase==='ready'&&official.phase!=='ready'
+      const cut=punch||!official.placed||g.phase==='ready'&&official.phase!=='ready'
       const step=cut?d:Math.min(d,dt*(near?5.3:3.8))
       if(cut)root.position.set(mark.x,0,-mark.y)
       else if(d>.0001){
@@ -66,7 +82,9 @@ export function makeCrew(scene,bag) {
       root.visible=!(plate && (mode==='plate'||mode==='homer')) &&
         Math.hypot(camera.position.x-px,camera.position.z+py,camera.position.y-1)>1.8
       const pause=mode==='call'&&call?.runner&&age-g.elapsed<.91?Math.min(.67,g.elapsed):0
-      if(root.visible)official.update(g.time,call?.kind,age-pause,official.set,official.gait,official.stride,turn*.24)
+      if(!root.visible)continue
+      if(punch)official.update(g.time,'strikeout',live?g.time-live.at:g.elapsed)
+      else official.update(g.time,call?.kind,age-pause,official.set,official.gait,official.stride,turn*.24)
     }
   }
   return {crew,draw}
