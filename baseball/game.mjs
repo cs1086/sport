@@ -1,10 +1,10 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport24'
-export { fieldHeight } from './physics.mjs?v=sport24'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport25'
+export { fieldHeight } from './physics.mjs?v=sport25'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport24'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport24'
-import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport24'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport25'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport25'
+import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport25'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -396,8 +396,6 @@ export class Game {
       // Recheck on the authority. A delayed confirmation must never apply
       // to a new pitch, even with a one-player batting order.
       if(msg.walkToken!==this.walkToken||!this.canIntentionallyWalk(p))return
-      this.walkFrom=emptyBases()
-      for(const r of this.runners)this.walkFrom[r.start-1]=r.id
       this.buntAim=this.pitchReview=this.pitchCall=null
       return this.walk('ibb')
     }
@@ -948,6 +946,9 @@ export class Game {
       this.runners = this.runners.map(r => runner(r.id, r.start, r.credit))
       return this.result(message, endAtBat, atBat)
     }
+    // An unforced runner can still steal third on ball four. Keep the
+    // camera on the live play and its ruling instead of cutting back home.
+    this.walkFrom=null
     this.runners.sort((a, b) => b.start - a.start)
     const { aim, type } = this.pitch
     // High fastballs make the exchange easier than digging out a low curve.
@@ -981,6 +982,10 @@ export class Game {
     const hitByPitch=kind==='hbp', intentional=kind==='ibb'
     if(hitByPitch)hitter.hbp++
     else{
+      // Resolve all forced advances now, but retain the original bags for
+      // the cutaway. A pitched walk keeps its pitch, review and replay.
+      this.walkFrom=emptyBases()
+      for(const r of this.runners)this.walkFrom[r.start-1]=r.id
       hitter.bb++
       arm.bbAllowed++
       if(intentional){hitter.ibb++;arm.ibbAllowed++}

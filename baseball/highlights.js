@@ -1,4 +1,4 @@
-import {sendFrames,receiveFrames,streamVersion} from './stream.js?v=sport24'
+import {sendFrames,receiveFrames,streamVersion} from './stream.js?v=sport25'
 
 export const highlightLimit=12
 const firstPlays={hit:'h',rbi:'rbi',homer:'hr',steal:'sb',punch:'so'}
@@ -6,15 +6,15 @@ const databaseName='sunport.highlights.1'
 const tables=['info','frames','drafts']
 const full='珍藏區已滿。可在生涯紀錄刪除舊片段，或直接下載影片。'
 
-// A player can open the replay on the very first frame of a home run.
-// The ball's path to the seats is already known at the wall. Let the
-// presentation clock finish that trajectory and the call without advancing
-// the simulation or inventing another runner, play or point.
+// The replay can open on the very first result frame. Finish the home run,
+// walk or umpire call on the presentation clock without changing the game.
 export function clipDuration(clip){
   const last=clip.frames.at(-1)
-  const path=last.phase==='result'&&last.ballPath?.homeRun
-  const tail=path?Math.max(2.32,path.seats-path.wall+1.68):
-    last.phase==='result'&&last.pitch?.withdraw?(last.pitch.bodyHit?1.58:.91):0
+  const result=last.phase==='result'
+  const path=result&&last.ballPath?.homeRun
+  const tail=!result?0:path?Math.max(2.32,path.seats-path.wall+1.68):
+    last.walkFrom?2.44:last.strikes===3?1.65:
+      last.pitch?.withdraw?(last.pitch.bodyHit?1.58:.91):0
   const after=Math.max(0,tail-last.elapsed)
   return last.time-clip.frames[0].time+after
 }
@@ -26,7 +26,7 @@ export function encodeClip(clip,actor,day,stars=[]){
   const key=clipId(clip),pack=sendFrames()
   const frames=clip.frames.map(frame=>{
     // Exclude all private controls and stats even for a locally saved play.
-    const {pitchCall,runControl,stats,log,traits,recent,practice,...s}=frame
+    const {pitchCall,walkToken,runControl,stats,log,traits,recent,practice,...s}=frame
     if(practice)s.practice={score:practice.score,kind:practice.kind}
     return pack(s)
   })

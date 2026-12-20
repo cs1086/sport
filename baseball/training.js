@@ -1,6 +1,6 @@
-import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport24'
-import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport24'
-import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport24'
+import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport25'
+import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport25'
+import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport25'
 
 export const money=n=>n.toLocaleString('en-US')
 const guide={
@@ -102,7 +102,7 @@ export function arsenal(c,ctx){
     </details>`
 }
 
-import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport24'
+import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport25'
 
 export const shopTabs=active=>`<div role="group" class="shop-tabs" aria-label="商城">
   <button data-tab="shop" aria-pressed="${active==='shop'}">球種商店</button>

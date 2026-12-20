@@ -1,14 +1,14 @@
 import * as T from 'three';
-import {makeCrew} from './officials.js?v=sport24';
-import {jerseyFor} from './career.mjs?v=sport24';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport24';
-import {onClay} from './physics.mjs?v=sport24';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport24';
-import {createBroadcast} from './broadcast.js?v=sport24';
-import {createLights} from './lighting.js?v=sport24';
-import {buildStadium} from './stadium.js?v=sport24';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport24';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport24';
+import {makeCrew} from './officials.js?v=sport25';
+import {jerseyFor} from './career.mjs?v=sport25';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport25';
+import {onClay} from './physics.mjs?v=sport25';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport25';
+import {createBroadcast} from './broadcast.js?v=sport25';
+import {createLights} from './lighting.js?v=sport25';
+import {buildStadium} from './stadium.js?v=sport25';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport25';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport25';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -437,6 +437,9 @@ function track(g,me,dt,pull=0){
 // The official award commits immediately. The cutaway starts at the old
 // bags and shows the first few steps, without creating a second live play.
 const leaveBox=.58;
+// Hold the live camera for the final pitch mark. Give a batter ducking
+// away from ball four time to recover before lowering the bat.
+export const walkSceneAge=g=>g.walkFrom ? g.elapsed-(g.pitch ? (g.pitch.withdraw?.74:.58) : 0) : null;
 function awardRunner(g,id){
   const batter=id===g.batter;
   const base=batter?0:g.walkFrom.indexOf(id)+1;
@@ -634,7 +637,8 @@ function renderScene(now,force,game){
       lastMode='homer';
     }
     const hit=inPlay(g);
-    const brushback=g.pitch?.withdraw&&(g.phase==='pitch'||g.phase==='result');
+    const walk=g.walkFrom?{...g,elapsed:walkSceneAge(g)}:null;
+    const brushback=g.pitch?.withdraw&&(g.phase==='pitch'||g.phase==='result')&&(!walk||walk.elapsed<0);
     const command=g.swingStart??(reel?reel.swingAt:null);
     const swingAge=!g.swung?null:Math.max(0,command!=null?g.time-command:(now-prevSwing)/1000);
     const dodge=brushback&&!g.bunted&&!g.bunting?
@@ -654,7 +658,7 @@ function renderScene(now,force,game){
     if(foul&&(!batMode||g.ballTime>.15||g.ball.x<-.69||g.ball.x>(camera.aspect<.94?.84:1.45))){
       frameFoul(camera,look,g,width,height);
       lastMode='foul';batMode=false;
-    }else if(g.walkFrom)showWalk(g);
+    }else if(walk&&walk.elapsed>=0)showWalk(walk);
     else if(ruling&&!homer)showCall(g,ruling);
     else if(!result||!lastMode||reel&&!homer||brushback&&batMode)track(g,me,dt,dodge?.pull);
     umpires?.draw(g,lastMode,dt,camera);
@@ -666,8 +670,8 @@ function renderScene(now,force,game){
       const settling=decision&&g.time-decision.at<(ruling?.75:.24);
       const retired=decision&&{x:decision.rx,y:decision.ry,progress:decision.progress,target:decision.base};
       const r=attack&&!(batter&&(followThrough(g)||brushback))&&
-        (g.walkFrom?awardRunner(g,p.id):g.runners.find(rr=>rr.id===p.id)||retired);
-      if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul&&!g.walkFrom))continue;
+        (walk?awardRunner(walk,p.id):g.runners.find(rr=>rr.id===p.id)||retired);
+      if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul&&!walk))continue;
       if(g.practice&&g.practice.kind!=='pitch'&&!attack&&!['P','C'].includes(p.pos))continue;
       if(!attack&&p.pos==='C'&&((batMode&&!reversed()&&lastMode!=='dugout')||homer))continue;
       const model=teamPerson(g.clubs?.[p.team]??p.team,p.pos);
@@ -713,7 +717,7 @@ function renderScene(now,force,game){
         }
       }else if(batter){
         if(p.id===localId)motion.stance=g.stance;
-        if(g.walkFrom)motion.lowerBat=ease((g.elapsed-.1)/.445);
+        if(walk)motion.lowerBat=ease((walk.elapsed-.1)/.445);
         yaw=0;
         pose='batter';
         if(dodge){
@@ -758,14 +762,14 @@ function renderScene(now,force,game){
           else {model.load=.045*readyLoad;model.plateTime=null}
           if(model.load){pose='swing';progress=model.load;}
         }
-      }else if(p.id===g.pitcher&&(idle||g.phase==='pitch'||g.walkFrom)){
+      }else if(p.id===g.pitcher&&(idle||g.phase==='pitch'||walk)){
         yaw=0;pose='pitch';
-        progress=g.walkFrom?0:idle?clamp((g.elapsed-g.duration+delivery)*.72/delivery,0,.72):Math.min(1,.72+g.elapsed*.98);
-      }else if(p.pos==='C'&&(!hit||followThrough(g))&&(!result||g.pitchReview?.atPlate||g.walkFrom)){
+        progress=walk?(g.pitch?1:0):idle?clamp((g.elapsed-g.duration+delivery)*.72/delivery,0,.72):Math.min(1,.72+g.elapsed*.98);
+      }else if(p.pos==='C'&&(!hit||followThrough(g))&&(!result||g.pitchReview?.atPlate||walk)){
         pose='catcher';yaw=Math.PI;
         // In a fresh seek the catcher is still braced at contact. Track
         // the departing ball with the eyes before rising from the squat.
-        if(g.walkFrom)motion.rise=ease((g.elapsed-.27)/.56);
+        if(walk)motion.rise=ease((walk.elapsed-.27)/.56);
         else if(hit||foul)motion.rise=ease(((g.ballTime??g.elapsed)-.046)/.24);
         if(g.pitch){
           const reach=ease((g.pitch.progress-.47)/.51)*(result?1-ease(g.elapsed/.52):1);
@@ -825,7 +829,7 @@ function renderScene(now,force,game){
       }
       if(result&&g.phase==='over'&&g.score[p.team]>g.score[1-p.team])pose='cheer';
       person(model,x,y,t,pose,progress,yaw,attack,dt,g.phase,motion);
-      if(batter&&g.walkFrom&&g.elapsed>=leaveBox)dropBat(model.club,g.elapsed-leaveBox);
+      if(batter&&walk&&walk.elapsed>=leaveBox)dropBat(model.club,walk.elapsed-leaveBox);
       if(!reduced.matches&&(r?.sliding||r?.diving&&model.dive>.6||p.lunge?.progress>.71)&&
         g.time-(model.grainAt??-1)>.035){
         model.grainAt=g.time;

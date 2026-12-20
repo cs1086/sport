@@ -1,18 +1,18 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport24';
-import * as field from './ballpark.js?v=sport24';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport24';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport24';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport24';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport24';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport24';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport24';
-import {leaderboard} from './rankings.js?v=sport24';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport24';
-import { receiveFrames, streamVersion } from './stream.js?v=sport24';
-import { installReplay } from './replay.js?v=sport24';
-import { createHighlights } from './highlights.js?v=sport24';
-import { gameSlots } from './season-game.mjs?v=sport24';
-import { localGameSocket } from './local-game.js?v=sport24';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport25';
+import * as field from './ballpark.js?v=sport25';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport25';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport25';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport25';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport25';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport25';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport25';
+import {leaderboard} from './rankings.js?v=sport25';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport25';
+import { receiveFrames, streamVersion } from './stream.js?v=sport25';
+import { installReplay } from './replay.js?v=sport25';
+import { createHighlights } from './highlights.js?v=sport25';
+import { gameSlots } from './season-game.mjs?v=sport25';
+import { localGameSocket } from './local-game.js?v=sport25';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -490,7 +490,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport24');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport25');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -740,7 +740,7 @@ function handle(m){
     walkClock(g);
     films.record(g);
     library.observe(g,id,career.current.badges,films.latest);
-    $('#instant').hidden=!(room?.solo&&g.phase==='result'&&!g.walkFrom&&films.available);
+    $('#instant').hidden=!(room?.solo&&g.phase==='result'&&(!g.walkFrom||g.pitch)&&films.available);
     field.frame(g,id);
     paint(g,id,race);
     $('#tempo').hidden=!(room?.solo&&g.league&&$('#hud').dataset.mode==='watch');
@@ -759,7 +759,7 @@ function connect(){
 }
 window.addEventListener('keydown',e=>{
   if(films.active)return;
-  if(e.code==='KeyR'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&room?.solo&&snapshot?.phase==='result'&&!snapshot.walkFrom&&!modal.open&&$('#say').hidden){
+  if(e.code==='KeyR'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&room?.solo&&snapshot?.phase==='result'&&(!snapshot.walkFrom||snapshot.pitch)&&!modal.open&&$('#say').hidden){
     e.preventDefault();films.open();return;
   }
   if(e.key==='Escape'&&toolsOpen()){

@@ -1,6 +1,6 @@
-import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport24';
-import {CLUBS} from './career.mjs?v=sport24';
-import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport24';
+import {beginSwing,switchCamera,movement,reversed,walkSceneAge} from './ballpark.js?v=sport25';
+import {CLUBS} from './career.mjs?v=sport25';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport25';
 export let precision=false;
 try{precision=localStorage.getItem('baseball.release')==='meter'}catch{}
 export function setPrecision(value){
@@ -10,8 +10,8 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&g?.solo&&(g.practice?.kind==='pitch'||precision);
 }
-import {BRUSH_LIMIT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport24';
-import {updateAudio,resetAudio} from './audio.js?v=sport24';
+import {BRUSH_LIMIT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport25';
+import {updateAudio,resetAudio} from './audio.js?v=sport25';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -417,7 +417,7 @@ function reviewPitch(selectable){
   const last=g.pitchReview;
   const involved=[g.batter,g.pitcher,g.catcher].includes(me);
   const shown=!!last&&involved&&g.phase!=='over';
-  const atPlate=shown&&(g.phase==='ready'||g.phase==='result'&&last.atPlate&&!fieldRuling(g));
+  const atPlate=shown&&(g.phase==='ready'||g.phase==='result'&&last.atPlate&&!fieldRuling(g)&&(!g.walkFrom||walkSceneAge(g)<0));
   visible('#zone',selectable||atPlate);
   visible('#reticle',selectable);
   visible('#lastSpot',atPlate);

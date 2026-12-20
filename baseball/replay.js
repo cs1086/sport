@@ -1,5 +1,5 @@
-import {canRecord,movie,still} from './movie.js?v=sport24'
-import {clipId,clipDuration as duration} from './highlights.js?v=sport24'
+import {canRecord,movie,still} from './movie.js?v=sport25'
+import {clipId,clipDuration as duration} from './highlights.js?v=sport25'
 
 // Preserve a short lead-in plus the actual play. The game owns all rulings.
 // Neither playback nor scrubbing can submit input, fire audio or award XP.
@@ -19,7 +19,7 @@ export function replayArchive(){
     // lines, chat, private battery call or scorebook in every sample.
     // No ball was thrown. Drop the lead-in so the next replay cannot
     // splice the previous hitter into the next plate appearance.
-    if(s.walkFrom){live=null;lead=[];return}
+    if(s.walkFrom&&!s.pitch){live=null;lead=[];return}
     const {stats,log,traits,pitchCall,walkToken,recent,...g}=s
     if(g.phase==='ready'&&!g.winding){
       live=null
@@ -103,7 +103,7 @@ function sampleFrame(clip,seconds){
   }
   const a=f[low],b=f[high]
   if(time>=b.time-1e-7){
-    if(b.phase!=='result'||!b.ballPath?.homeRun&&!b.pitch?.withdraw)return b
+    if(b.phase!=='result')return b
     const ahead=Math.min(time,f[0].time+duration(clip))-b.time
     return ahead>1e-7?{...b,time:b.time+ahead,elapsed:b.elapsed+ahead}:b
   }

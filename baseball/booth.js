@@ -1,10 +1,10 @@
-import { calls, plateCalls } from './calls.js?v=sport24'
+import { calls, plateCalls } from './calls.js?v=sport25'
 
 // One short field call per ruling. A steal may continue after that ruling.
 // Do not call a foul at contact, or repeat a call when the steal ends.
 export function plateCall(before, state) {
   if (!before || before.phase === state.phase) return null
-  if (state.phase === 'result' && state.walkFrom) return 'takeBase'
+  if (state.phase === 'result' && state.walkFrom && !state.pitch) return 'takeBase'
   const foul = before.phase === 'foul' && state.phase === 'result'
   const taken = before.phase === 'pitch' && (state.phase === 'result' || state.phase === 'held' && state.stealPlay)
   if (!foul && !taken) return null
@@ -66,7 +66,7 @@ export function commentary(before, state, variant = false) {
     return message === '高飛球' ? 'fly' : 'contact'
   }
   if (phase !== 'result') return null
-  if (state.walkFrom) {
+  if (state.walkFrom && !state.pitch) {
     if (score[batting] > before.score[batting]) {
       const walkoff = batting === 1 && state.inning >= state.innings && before.score[0] === before.score[1]
       return walkoff ? 'walkoffIbb' : 'loadedIbb'
@@ -116,10 +116,10 @@ export function commentary(before, state, variant = false) {
 }
 
 const tracks = {
-  booth: './sound/booth.mp3?v=sport24',
-  plate: './sound/plate.mp3?v=sport24',
-  stands: './sound/stands.mp3?v=sport24',
-  bat: './sound/crack.wav?v=sport24',
+  booth: './sound/booth.mp3?v=sport25',
+  plate: './sound/plate.mp3?v=sport25',
+  stands: './sound/stands.mp3?v=sport25',
+  bat: './sound/crack.wav?v=sport25',
 }
 
 export function createBooth(context, output, musicBus) {
