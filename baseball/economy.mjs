@@ -6,6 +6,8 @@ export const MAX_BOUGHT=8*SKILL_CAP-(LEVEL_CAP-1)
 export const BETA=true, BETA_SEASON='beta1'
 export const GAME_LEVEL=BETA?'rookie':'standard'
 export const RANK_SEASON='standard1'
+export const ACTIVE_SEASON=BETA?BETA_SEASON:RANK_SEASON
+export const activeRanks=c=>BETA?c.betaRanked:c.ranked
 export const emptyRanks=(season=RANK_SEASON)=>({season,games:0,ab:0,h:0,hr:0,rbi:0,coins:0})
 // Keep a separate wallet total for standings. A reset must never erase
 // the player's money, or republish a pre-reset balance on the next purchase.
@@ -61,7 +63,7 @@ export function buyPoint(c,expected=c.boughtPoints){
   return true
 }
 export function bonusFor(st){
-  return 12*st.h+5*st.doubles+10*st.triples+20*st.hr+10*st.rbi+6*st.r+4*st.bb+
+  return 12*st.h+5*st.doubles+10*st.triples+20*st.hr+10*st.rbi+6*st.r+4*(st.bb+(st.hbp||0))+
     12*st.sb+4*st.assists+3*st.putouts+7*st.so+2*st.outs+8*st.sf
 }
 

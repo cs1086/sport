@@ -647,6 +647,36 @@ export function battingLoad(progress) {
   return .19*smooth(progress,.04,.56)+.12*smooth(progress,.56,.89)
 }
 
+// Sample relative to the plate, including negative time during the pitch.
+// A late swing starts from the evasive pose reached at the actual input,
+// even when the first frame shown is a seek into the follow-through.
+export function evasivePose(pitch,age,swingAge=null) {
+  const incoming=min(1,max(0,1+(age-(swingAge??0))/pitch.duration))
+  const react=smooth(incoming,.41,.99)
+  const recover=swingAge!=null?1-smooth(swingAge,0,.18):
+    1-smooth(age,pitch.bodyHit?.45:.14,pitch.bodyHit?1.31:.70)
+  const recoil=pitch.bodyHit?smooth(age,0,.09)*(1-smooth(age,.09,.48)):0
+  const avoid=react*recover
+  const load=.045*(1-smooth(incoming,0,.56))+battingLoad(min(.56,incoming))
+  const pull=smooth(incoming,.37,.96)*(swingAge!=null?recover:1-smooth(age,.42,.93))
+  return {pull,avoid,withdraw:pitch.withdraw*avoid+.068*recoil,
+    trackY:min(1,max(-1,pitch.aim[1]))*react*recover,load:swingAge!=null?load:load*recover}
+}
+
+// Finish an upright steal with the lead foot planted on the bag. Use
+// distance before arrival and the umpire's clock afterwards, independent
+// of frame rate and whether this is live action or a replay seek.
+export function stealPlant(from,runner,decision,time) {
+  if(!from||!runner||runner.sliding||runner.diving||decision?.sliding||decision?.diving)return 0
+  const base=from+1
+  if(decision?.base===base){
+    const age=time-(decision.receivedAt??decision.at)
+    return 1-smooth(age,.54,1.19)
+  }
+  if(!runner.stealing||runner.target!==base||runner.direction<0)return 0
+  return smooth(runner.progress,base-.10,base)
+}
+
 // Two Hermite arcs share their velocity at impact. Timing is in seconds.
 // A very early swing still has to travel from the current load position.
 const impactRate=2.58
@@ -726,7 +756,7 @@ export function makePlayer(team,number) {
   const left=makeSide(root,1,style,skin)
   const sides=[right,left]
   const twist=new THREE.Quaternion()
-  const origin=new V(),pole=new V(),barrel=new V()
+  const origin=new V(),pole=new V(),barrel=new V(),elbowTuck=new V()
   // The camera can use this endpoint to keep the ball in hand until release.
   const releasePoint=new THREE.Object3D()
   root.add(releasePoint)
@@ -768,6 +798,8 @@ export function makePlayer(team,number) {
     const dive=diving?smooth(p,0,1):0
     const jump=jumping?p:0, reachUp=smooth(jump,0,.48)
     const swing=pose==='swing'?p:0
+    const avoid=batting&&!bunting?motion?.avoid||0:0
+    const withdraw=avoid?motion.withdraw||0:0
     const style=motion?.stance
     const compact=style==='compact',flared=style==='open',kick=style==='kick'
     const release=pitching?.72:THROW_RELEASE
@@ -851,6 +883,22 @@ export function makePlayer(team,number) {
       const rise=-.052+.14*high-.046*low, run=.518+.135*across
       const elevation=level+Math.atan2(rise,run)-Math.atan2(-.052,.518)
       barrel.set(sin(a)*cos(elevation),sin(elevation),cos(a)*cos(elevation))
+      if(avoid){
+        // Get the hands, knob and chin out of the lane as one motion.
+        // The lead shoulder turns toward the pitch while the hips pull back.
+        x-=withdraw
+        y-=.086*avoid
+        z+=.066*avoid
+        lean+=.18*avoid
+        yaw-=.99*avoid
+        hipYaw-=.52*avoid
+        roll+=.11*avoid
+        look-=1.31*avoid
+        nod+=.39*avoid
+        club.position.lerp(origin.set(.045,y+.49,z+.41),avoid)
+        club.position.x-=withdraw
+        barrel.lerp(origin.set(-.58,.787,.21),avoid).normalize()
+      }
       club.quaternion.setFromUnitVectors(up,barrel)
       l.copy(club.position).addScaledVector(barrel,-.046)
       r.copy(club.position).addScaledVector(barrel,.046)
@@ -995,6 +1043,21 @@ export function makePlayer(team,number) {
         glove.rotation.z+=(-1.11-glove.rotation.z)*gait
       }
     }
+    // Keep a cleat down as the hips absorb the last step. The free leg
+    // trails behind and both arms counterbalance the braking torso.
+    const plant=pose==='idle'&&offense?motion?.plant||0:0
+    if(plant){
+      y+=(.635-y)*plant
+      z+=(-.187-z)*plant
+      lean+=(.58-lean)*plant
+      yaw+=(.22-yaw)*plant
+      hipYaw+=(.155-hipYaw)*plant
+      roll+=(.107-roll)*plant
+      nod-=.31*plant
+      look-=.38*plant
+      l.lerp(origin.set(.505,.893,.399),plant)
+      r.lerp(origin.set(-.47,.777,-.208),plant)
+    }
     hips.position.set(x,y,z)
     hips.rotation.set(lean*(.31+.69*dive),hipYaw,roll*.26,'YXZ')
     body.position.copy(hips.position)
@@ -1043,6 +1106,7 @@ export function makePlayer(team,number) {
         const cock=bunting?0:1-smooth(swing,.18,.362)+smooth(swing,.86,1)
         if(s>0)pole.set(.84-.31*finish,-.79+1.07*lead-.5*finish,1.25)
         else pole.set(-.84+.64*finish,-.64+1.23*finish+.58*cock,.43+.42*finish)
+        if(avoid)pole.lerp(elbowTuck.set(.72*s,-1,.23),avoid)
         pole.applyQuaternion(body.quaternion)
       }
       if((pitching||throwing)&&s<0)pole.set(-.94,-.68+wind*.96-.61*finish,-.14+.73*drive)
@@ -1081,6 +1145,14 @@ export function makePlayer(team,number) {
           foot.position.set(-.055+.127*sin(1.412)-reach*sin(footYaw),.083,
             .358+.127*cos(1.412)-reach*cos(footYaw))
         }
+        if(avoid){
+          // Plant the back foot first, then pick up the exposed front leg.
+          const stepBack=s>0?smooth(avoid,.08,.96):smooth(avoid,0,.73)
+          foot.position.x-=withdraw*(s>0?1.1:.94)*stepBack
+          foot.position.y+=(s>0?.115:.045)*sin(PI*stepBack)
+          foot.position.z+=(s>0?.132:.044)*stepBack
+          footYaw-=stepBack*(s>0?.91:.37)
+        }
       } else if(diving) {
         foot.position.set(s*(.126+.058*dive),.084+(.063+s*.032)*dive,z-.819*sin(lean))
         toe=1.21*dive
@@ -1112,6 +1184,12 @@ export function makePlayer(team,number) {
         foot.position.lerp(origin.set(s*.117,.084+.19*raised+.092*pushOff**2,reach),gait)
         footYaw+=(s*.18-footYaw)*gait
         toe+=(.542*raised-.41*s*step-toe)*gait
+      }
+      if(plant){
+        const front=s>0
+        foot.position.lerp(origin.set(s*.144,.083,front?.058:-.526),plant)
+        toe+=((front?0:.37)-toe)*plant
+        footYaw+=((front?.14:-.34)-footYaw)*plant
       }
       foot.position.y+=sin(abs(toe))*(toe>0?.152:.039)
       foot.rotation.set(toe,footYaw,0,'YXZ')
@@ -1233,6 +1311,10 @@ export function makeUmpire(base){
           // Sweep both hands out from the chest and finish at shoulder level.
           const wide=smooth(age,.112,.279)
           palm.lerp(target.set(s*(.092+.725*wide),y+.47,.452-.338*wide),call)
+        }else if(kind==='hbp'){
+          // Call time with both arms, then award first.
+          const give=smooth(age,.42,.68)
+          palm.lerp(target.set(s*(.43+(s>0?.32:-.20)*give),y+1.008-(s>0?.54:.87)*give,.16),call)
         }else if(kind==='foul'){
           palm.lerp(target.set(s*.496,y+1.025,.146),call)
         }else if(kind!=='ball'){

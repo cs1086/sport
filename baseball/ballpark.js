@@ -1,14 +1,14 @@
 import * as T from 'three';
-import {makeCrew} from './officials.js?v=sport20';
-import {jerseyFor} from './career.mjs?v=sport20';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport20';
-import {onClay} from './physics.mjs?v=sport20';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport20';
-import {createBroadcast} from './broadcast.js?v=sport20';
-import {createLights} from './lighting.js?v=sport20';
-import {buildStadium} from './stadium.js?v=sport20';
-import {BATTER_DEPTH,battingLoad,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport20';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport20';
+import {makeCrew} from './officials.js?v=sport21';
+import {jerseyFor} from './career.mjs?v=sport21';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport21';
+import {onClay} from './physics.mjs?v=sport21';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport21';
+import {createBroadcast} from './broadcast.js?v=sport21';
+import {createLights} from './lighting.js?v=sport21';
+import {buildStadium} from './stadium.js?v=sport21';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport21';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport21';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -49,6 +49,8 @@ function presentBall(now,game){
     cue.style.setProperty('--pulse',String(clamp(1+delta*3.9,.27,3.3)));
     cue.classList.toggle('inside',Math.abs(delta)<=RELEASE_WINDOW);
   }
+  if(game.phase==='result'&&game.pitch?.bodyHit)
+    return {...game,elapsed,time,ball:deflectedPitch(game.pitch,elapsed)};
   if(!path&&!game.carryBase&&game.phase!=='pitch')return {...game,elapsed,time};
   if(path){
     // The ruling starts a fresh HUD clock, not a second flight from home.
@@ -68,7 +70,7 @@ function presentBall(now,game){
     return {...game,elapsed,time,ball:{...b,x:b.x+dx*u,y:b.y+dy*u}};
   }
   const pending=reel?null:pendingSwing;
-  const contact=game.swung||pending||game.bunting;
+  const contact=game.swung||pending||game.bunting||game.pitch.withdraw;
   const {where,progress,ball}=pitchFlight(game.pitch,contact?Math.min(elapsed,game.duration):elapsed);
   // Only the physical ball travels. The hollow mark shows where to aim.
   const [x,y]=game.pitch.aim;
@@ -221,7 +223,12 @@ function resize(){
   width=window.innerWidth;height=window.innerHeight;
   applyRatio();renderer.setSize(width,height,false);
   camera.aspect=width/height;
-  if(!game){updateCard();placeLobby();draw(performance.now(),true);}
+  camera.updateProjectionMatrix();
+  // Results hold their camera. Reframe on rotation even if a ruling or
+  // replay is paused, otherwise the old lens stretches into the new canvas.
+  if(!game&&!reel){updateCard();placeLobby()}
+  else lastMode='';
+  draw(reel?reel.g.time*1000:performance.now(),true);
 }
 function project(x,z,y) {
   angle.set(x,z,-y).project(camera);
@@ -302,7 +309,7 @@ function followThrough(g){
 function inPlay(g){
   return ['play','throw','pickoff','held'].includes(g.phase);
 }
-function track(g,me,dt){
+function track(g,me,dt,pull=0){
   const live=inPlay(g)&&!(g.batter===localId&&followThrough(g));
   const offense=g.batting===me.team;
   const mine=g.batter===me.id;
@@ -325,9 +332,9 @@ function track(g,me,dt){
   const portraitMix=mobile?1:ease((1.15-camera.aspect)/.69);
   let fov=mobile?66:50;
   if(mode==='plate'){
-    fov=39+25*portraitMix;
+    fov=39+25*portraitMix+2.4*pull;
     goal.set(0,1.61,3.78+.82*portraitMix+(!reel&&view&&g.pitcher!==me.id?.85:0));
-    center.set(0,.98,-1.18);
+    center.set(-(.22+.38*portraitMix)*pull,.98-.08*pull,-1.18);
   }else if(mode==='mound'){
     // A centre-field lens keeps both the delivery and the catch in shot.
     // Size the lens from the physical plate width so the reticle still
@@ -581,6 +588,11 @@ function renderScene(now,force,game){
       lastMode='homer';
     }
     const hit=inPlay(g);
+    const brushback=g.pitch?.withdraw&&(g.phase==='pitch'||g.phase==='result');
+    const command=g.swingStart??(reel?reel.swingAt:null);
+    const swingAge=!g.swung?null:Math.max(0,command!=null?g.time-command:(now-prevSwing)/1000);
+    const dodge=brushback&&!g.bunted&&!g.bunting?
+      evasivePose(g.pitch,result?g.elapsed:g.elapsed-g.pitch.duration,swingAge):null;
     const foul=g.ballPath?.kind==='foul';
     const idle=g.phase==='ready';
     const windup=g.ballPath?.windup||0;
@@ -597,7 +609,7 @@ function renderScene(now,force,game){
       frameFoul(camera,look,g,width,height);
       lastMode='foul';batMode=false;
     }else if(ruling&&!homer)showCall(g,ruling);
-    else if(!result||!lastMode||reel&&!homer)track(g,me,dt);
+    else if(!result||!lastMode||reel&&!homer||brushback&&batMode)track(g,me,dt,dodge?.pull);
     umpires?.draw(g,lastMode,dt,camera);
     park.userData.setScore?.(g.score[1],g.score[0],g.inning,g);
     for(const p of g.players){
@@ -606,7 +618,7 @@ function renderScene(now,force,game){
       const decision=g.umpireCalls?.find(c=>c.runner===p.id&&(c===ruling||g.time-c.at<.64));
       const settling=decision&&g.time-decision.at<(ruling?.75:.24);
       const retired=decision&&{x:decision.rx,y:decision.ry,progress:decision.progress,target:decision.base};
-      const r=attack&&!(batter&&followThrough(g))&&(g.runners.find(rr=>rr.id===p.id)||retired);
+      const r=attack&&!(batter&&(followThrough(g)||brushback))&&(g.runners.find(rr=>rr.id===p.id)||retired);
       if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul))continue;
       if(g.practice&&g.practice.kind!=='pitch'&&!attack&&!['P','C'].includes(p.pos))continue;
       if(!attack&&p.pos==='C'&&((batMode&&!reversed()&&lastMode!=='dugout')||homer))continue;
@@ -630,6 +642,12 @@ function renderScene(now,force,game){
       }
       if(r){
         pose=r.sliding||settling&&decision.sliding?'slide':'idle';
+        const start=g.stealReport?.from;
+        motion.plant=stealPlant(start,r,decision,g.time);
+        if(motion.plant){
+          const from=bag(start),end=bag(start+1);
+          yaw=Math.atan2(end.x-from.x,from.y-end.y);
+        }
         if(settling&&model.slideYaw!=null&&decision.sliding)yaw=model.slideYaw;
         if(r.diving||r.sliding){
           const end=bag(Math.min(Math.ceil(r.progress),r.target));
@@ -649,18 +667,28 @@ function renderScene(now,force,game){
         if(p.id===localId)motion.stance=g.stance;
         yaw=0;
         pose='batter';
-        if(g.bunting||g.bunted){
+        if(dodge){
+          motion.avoid=dodge.avoid;
+          motion.withdraw=dodge.withdraw;
+          motion.trackY=dodge.trackY;
+        }
+        if(dodge&&!g.swung){
+          model.load=dodge.load;
+          pose='swing';progress=model.load;
+        }else if(g.bunting||g.bunted){
           pose='bunt';
           model.load=0;
           if(g.bunting)model.batAim=g.buntAim;
           if(g.bunted)progress=clamp(g.elapsed/.12,0,1);
         }else if(g.swung){
-          const command=g.swingStart??(reel?reel.swingAt:null);
-          const elapsed=command!=null?Math.max(0,g.time-command):Math.max(0,now-prevSwing)/1000;
+          const elapsed=swingAge;
           const touched=foul||followThrough(g);
           model.batAim=(touched||g.batContact)&&g.pitch?g.pitch.aim:g.swingAim;
           const normal=(1-SWING_POINT)*g.pitch.duration;
-          if(g.phase==='pitch'){
+          if(dodge){
+            model.load=dodge.load;
+            model.plateTime=normal;
+          }else if(g.phase==='pitch'){
             const lead=elapsed+g.pitch.duration-g.elapsed;
             // Derive the starting load from the command, even on a cold seek.
             // A direct seek and continuous playback must have the same pose.
@@ -807,7 +835,8 @@ function renderScene(now,force,game){
       ball.position.copy(release);ball.visible=true;
       ball.scale.setScalar(.68);
     }
-    if(!result&&!idle||foul||g.ballPath?.homeRun){
+    const rebounding=g.phase==='result'&&g.pitch?.bodyHit;
+    if(!result&&!idle||foul||g.ballPath?.homeRun||rebounding){
       ball.visible=shadow.visible=true;
       const b=g.ball,path=g.ballPath;
       const travel=g.ballTime??g.elapsed;
@@ -816,7 +845,7 @@ function renderScene(now,force,game){
       if(g.holder)ball.position.copy(heldPoint);
       const dist=camera.position.distanceTo(ball.position);
       let scale=(g.holder||preparing) ? .68 : g.phase==='pitch' ? .77+dist*.032 : Math.max(.82,dist*.092);
-      if(g.phase==='pitch'&&lastMode==='mound'){
+      if((g.phase==='pitch'||rebounding)&&lastMode==='mound'){
         scale=Math.max(.87,dist*Math.tan(camera.fov*Math.PI/360)*Math.max(10/height,.012)/.055);
       }
       if(path?.homeRun){
@@ -839,7 +868,7 @@ function renderScene(now,force,game){
       const ground=path?fieldHeight(b.x,b.y):.006;
       // The distant ball is enlarged for readability. Keep its lower edge
       // above the turf and mound, and stop its spin when the roll ends.
-      if(path)ball.position.y=Math.max(ball.position.y,ground+ball.geometry.parameters.radius*scale);
+      if(path||rebounding)ball.position.y=Math.max(ball.position.y,ground+ball.geometry.parameters.radius*scale);
       if(!path?.launch&&!g.holder&&!preparing){
         if(path&&path.kind!=='throw'){
           const dx=b.x-path.from.x,dy=b.y-path.from.y;

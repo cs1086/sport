@@ -1,5 +1,5 @@
-import {RANK_SEASON,emptyRanks} from './economy.mjs?v=sport20'
-import {cleanName,progress,battingAverage} from './career.mjs?v=sport20'
+import {ACTIVE_SEASON,activeRanks,emptyRanks} from './economy.mjs?v=sport21'
+import {cleanName,progress,battingAverage} from './career.mjs?v=sport21'
 
 export const CATEGORIES={
   avg:['打擊率','AVG'],hr:['全壘打','HR'],rbi:['打點','RBI'],
@@ -28,7 +28,8 @@ export function restoreOffset(previous,incoming){
 // The only projection allowed to leave a career. Never spread a profile or
 // its totals, backup, partner receipts, match IDs or pitch purchases.
 export function publicScore(c,offset){
-  const season=c.ranked?.season===RANK_SEASON?c.ranked:emptyRanks()
+  const record=activeRanks(c)
+  const season=record?.season===ACTIVE_SEASON?record:emptyRanks(ACTIVE_SEASON)
   const retained=offset&&counts.every(k=>Number.isSafeInteger(offset[k]))
   const [games,ab,h,hr,rbi]=counts.map(k=>season[k]+(retained?offset[k]:0))
   const coins=season.coins

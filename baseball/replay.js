@@ -1,5 +1,5 @@
-import {canRecord,movie,still} from './movie.js?v=sport20'
-import {clipId,clipDuration as duration} from './highlights.js?v=sport20'
+import {canRecord,movie,still} from './movie.js?v=sport21'
+import {clipId,clipDuration as duration} from './highlights.js?v=sport21'
 
 // Preserve a short lead-in plus the actual play. The game owns all rulings.
 // Neither playback nor scrubbing can submit input, fire audio or award XP.
@@ -100,7 +100,7 @@ function sampleFrame(clip,seconds){
   }
   const a=f[low],b=f[high]
   if(time>=b.time-1e-7){
-    if(b.phase!=='result'||!b.ballPath?.homeRun)return b
+    if(b.phase!=='result'||!b.ballPath?.homeRun&&!b.pitch?.withdraw)return b
     const ahead=Math.min(time,f[0].time+duration(clip))-b.time
     return ahead>1e-7?{...b,time:b.time+ahead,elapsed:b.elapsed+ahead}:b
   }
@@ -113,7 +113,7 @@ function sampleFrame(clip,seconds){
     // that trajectory immediately, including the zero-age contact position.
     const age=time-(b.time-b.elapsed)
     if(age>=-1e-8&&((a.phase==='ready'&&b.phase==='pitch')||
-        (a.phase==='pitch'&&(b.phase==='play'||b.phase==='foul'))))
+        (a.phase==='pitch'&&(b.phase==='play'||b.phase==='foul'||b.phase==='result'&&b.pitch?.withdraw))))
       return {...b,time,elapsed:Math.max(0,age)}
     return g
   }

@@ -4,6 +4,8 @@
 
 球賽中文台詞收錄在 `public/calls.js`。短句使用 [Qwen3-TTS CustomVoice](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit) 的預設合成聲線在本機生成。經切分、濾波和音量調整後，整合為 `booth.mp3`。球迷喊「加油」使用多種合成聲線，經分層、調音及左右聲道配置。網站只載入成品，不需要語音服務。
 
+主審的英文口令「Ball」「Strike」「Foul ball」由同一組預設聲線配音，與觸身球和閃躲的中文旁白一併收錄在 `plate.mp3`。主審比主播低約 7 分貝，先喊判決，再由主播補充球數或比賽狀況。在「畫面與聲音設定」裡可以分別開關中文播報、英文主審和球迷應援。
+
 ## 球場與球棒
 
 以下錄音均以 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 提供。成品擷取自 Freesound 的高品質預覽。

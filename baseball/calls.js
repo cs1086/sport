@@ -63,3 +63,12 @@ export const calls = {
   first: [107.251, 0.904, '傳一壘！'],
   close: [108.315, 2.263, '非常接近！'],
 }
+
+// plate.mp3 — English umpire calls and the two Chinese brushback reactions.
+export const plateCalls = {
+  ball: [0.120, 0.716, 'Ball!'],
+  strike: [1.006, 0.787, 'Strike!'],
+  foul: [1.963, 0.894, 'Foul ball!'],
+  hitByPitch: [3.027, 1.978, '觸身球！保送上壘。'],
+  dodge: [5.175, 1.318, '驚險閃過！'],
+}

@@ -1,11 +1,13 @@
-import {CLUBS,SAVE_KEY} from './career.mjs?v=sport20'
-import {CATEGORIES,rankField,boardLink,publicScore,restoreOffset,validScore,placeScores,printValue,minAtBats,isRate} from './leaderboard.mjs?v=sport20'
-import {safe,crest} from './career-ui.js?v=sport20'
+import {CLUBS,SAVE_KEY} from './career.mjs?v=sport21'
+import {CATEGORIES,rankField,boardLink,publicScore,restoreOffset,validScore,placeScores,printValue,minAtBats,isRate} from './leaderboard.mjs?v=sport21'
+import {safe,crest} from './career-ui.js?v=sport21'
 
-const PREF='sunport.rank.standard1'
+import {BETA,ACTIVE_SEASON} from './economy.mjs?v=sport21'
+
+const PREF='sunport.rank.'+ACTIVE_SEASON
 const OFFSET=PREF+'.offset'
 const cacheLife=120000
-const cloudFile='./ranking-cloud.js?v=sport20'
+const cloudFile='./ranking-cloud.js?v=sport21'
 let tries=0
 const online=async()=>{
   // Browsers may cache a failed module load after the first offline game.
@@ -30,6 +32,7 @@ const rateDetail=(s,key)=>isRate(key)?money(s.h)+' 安 / '+money(s.ab)+' 打數'
 const timeOf=ts=>new Date(ts).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false})
 function errorText(err){
   if(err?.message==='ranking-login')return '找不到原本的上榜憑證，請使用同一個瀏覽器繼續比賽。'
+  if(BETA&&err?.code==='permission-denied'&&err.message!=='ranking-older')return '封測成績已保存在本機，封測榜恢復連線後會自動同步。'
   if(err?.code==='permission-denied')return '無法更新。較舊的存檔不能覆蓋已上榜的累計成績。'
   if(err?.message==='ranking-storage')return '無法保留上榜憑證，請確認瀏覽器可使用本機儲存空間。'
   return '進度已保留在本機，連線恢復後會自動補傳。'
@@ -49,7 +52,7 @@ function list(rows,key){
 export function leaderboard({store,storage}){
   const cache=new Map()
   let root=null,category=rankField(readKey()),qualified=category==='avg'&&new URLSearchParams(location.search).get('min')==='10'
-  let feedback='',retries=0
+  let feedback='',retries=0,archiveUntil=0
   let writing=false,reading=false,failure='',readSequence=0,scheduled
   const field=()=>rankField(category,qualified)
   const visible=()=>root?.isConnected&&root.closest('dialog')?.open
@@ -89,7 +92,7 @@ export function leaderboard({store,storage}){
     return '<section id="rankings" aria-label="全服排行榜"></section>'
   }
   function posted(board,pref,current){
-    if(!pref.uid||failure||pref.last!==JSON.stringify(current))return null
+    if(board?.archive||!pref.uid||failure||pref.last!==JSON.stringify(current))return null
     return board?.rows.find(r=>r.mine)||board?.own
   }
   function status(){
@@ -107,12 +110,14 @@ export function leaderboard({store,storage}){
     const pref=settings(),current=currentScore(),f=field()
     const board=cache.get(f),own=board?.rows.find(r=>r.mine)||board?.own
     const personal=posted(board,pref,current)
+    const archive=board?.archive
+    const notice=archive?'目前顯示標準賽季紀錄。封測成績保存在本機，封測榜開放後會自動上榜。':''
     const needed=Math.max(0,minAtBats(f)-current.ab)
     const state=needed?'還差 '+needed+' 打數':!eligible(current,pref)?'尚無成績':
       writing?'同步中':pending(current,pref)?'待同步':own?'第 '+money(own.rank)+' 名':reading?'查詢中':'待更新'
     const detail=money(current.h)+' 安 / '+money(current.ab)+' 打數'
     root.innerHTML=`<header class="rank-head">
-      <div><small>LEAGUE LEADERS</small><h2>全服排行榜</h2></div>
+      <div><small>${archive?'標準賽季 · 歷史榜':BETA?'封測賽季 · BETA':'LEAGUE LEADERS'}</small><h2>全服排行榜</h2></div>
       <div>${board?'<span>'+timeOf(board.time)+' 更新</span>':''}
         <div class="rank-tools"><button data-rank-do="card" aria-label="${personal?'名次':'邀請'}圖卡" id="rankPoster" ${reading||writing?'disabled':''}>
           <span>${personal?'名次':'邀請'}</span>圖卡</button>
@@ -122,10 +127,10 @@ export function leaderboard({store,storage}){
     <div class="rank-tabs" role="group" aria-label="排名項目">${Object.entries(CATEGORIES).map(([k,[title,abbr]])=>
       `<button data-rank-do="${k}" aria-pressed="${category===k}"><small>${abbr}</small>${title}</button>`).join('')}</div>
     <section class="my-rank">
-      <div>${crest(current.club)}<span><small>我的排名</small><strong data-my-place>${state}</strong></span></div>
+      <div>${crest(current.club)}<span><small>${archive?'我的封測成績':'我的排名'}</small><strong data-my-place>${state}</strong></span></div>
       <div><span><b>${printValue(current,category)}</b><small>${isRate(f)?detail:CATEGORIES[category][0]}</small></span></div>
     </section>
-    <div id="rankStatus" role="status" data-error="${!!failure}">${failure||feedback||(writing?'正在同步全服成績…':eligible(current,pref)?'成績自動同步至全服。':'完賽或取得球幣後會自動上榜。')}</div>
+    <div id="rankStatus" role="status" data-error="${!!failure}">${failure||notice||feedback||(writing?'正在同步全服成績…':eligible(current,pref)?'成績自動同步至全服。':'完賽或取得球幣後會自動上榜。')}</div>
     <div class="rank-rule"><span>${hint(category)}</span>
       ${isRate(f)?`<button data-rank-do="filter" aria-pressed="${qualified}">${qualified?'✓ ':''}滿 10 打數</button>`:''}
     </div>
@@ -134,7 +139,7 @@ export function leaderboard({store,storage}){
         `<div class="rank-empty"><b>${reading?'正在讀取排行…':failure?'暫時無法取得排行':'還沒有人上榜'}</b>
          <span>${reading?'':failure?'請檢查網路，稍後再更新。':isRate(f)?'累積 '+minAtBats(f)+' 個打數後自動列入排行。':'打完一場比賽，爭取第一名。'}</span></div>`}
     </div>
-    <p class="rank-foot">本期只計改版後開打的標準賽事與新獲得的球幣。列出全服前 20 位與你的名次。同分並列。${isRate(f)?'打擊率顯示三位小數，排名比較到小數第六位。':''}球員暱稱、球團、等級、完賽場次、打數、安打、全壘打、打點與本期球幣餘額會自動公開。練習與挑戰不計入完賽。</p>`
+    <p class="rank-foot">${archive?'下表列出標準賽季前 20 位，封測成績獨立計算。':(BETA?'封測榜只計封測期間開打的賽事與新獲得的球幣，與標準榜分開。':'本期只計改版後開打的標準賽事與新獲得的球幣。')+'列出全服前 20 位與你的名次。'}同分並列。${isRate(f)?'打擊率顯示三位小數，排名比較到小數第六位。':''}球員暱稱、球團、等級、完賽場次、打數、安打、全壘打、打點與本期球幣餘額會自動公開。練習與挑戰不計入完賽。</p>`
     if(oldFocus)root.querySelector('[data-rank-do="'+oldFocus+'"]')?.focus({preventScroll:true})
   }
   async function invite(button){
@@ -156,7 +161,7 @@ export function leaderboard({store,storage}){
       message='我在貓哥野球'+label+'拿到第 '+data.place+' 名，換你上場！'
     }
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport20')
+      const {openCard}=await import('./challenge-card.js?v=sport21')
       await openCard(data,url,message+' '+url,button)
     }catch{
       feedback='無法製作圖卡，請稍後重試。'
@@ -171,13 +176,32 @@ export function leaderboard({store,storage}){
     try{
       const api=await online()
       if(id!==readSequence)return
-      const reply=await within(api.leadersFor(f,settings().uid),14000)
+      let reply,archive=false
+      // During the rules rollout keep the previous standings readable, with
+      // no identity, placement or write path for the archived season.
+      if(force||Date.now()>=archiveUntil){
+        try{
+          reply=await within(api.leadersFor(f,settings().uid),14000)
+          if(id!==readSequence)return
+          if(archiveUntil)cache.clear()
+          archiveUntil=0
+        }catch(e){
+          if(id!==readSequence)return
+          if(!BETA||e?.code!=='permission-denied'||!api.standardArchive)throw e
+          archiveUntil=Date.now()+cacheLife
+        }
+      }
+      if(!reply){
+        reply=await within(api.standardArchive(f),14000)
+        archive=true
+      }
       if(id!==readSequence)return
       const rows=placeScores(reply.rows,f)
-      const own=validScore(reply.own)&&Number.isSafeInteger(reply.own.rank)&&reply.own.rank>0?reply.own:null
-      cache.set(f,{time:Date.now(),rows,own})
-    }catch{
-      if(id===readSequence)failure=before?'網路暫時無法更新，顯示上次查詢的紀錄。':'無法連上全服排行榜。'
+      if(archive)for(const row of rows)row.mine=false
+      const own=!archive&&validScore(reply.own)&&Number.isSafeInteger(reply.own.rank)&&reply.own.rank>0?reply.own:null
+      cache.set(f,{time:Date.now(),rows,own,archive})
+    }catch(e){
+      if(id===readSequence)failure=BETA&&e?.code==='permission-denied'?'封測榜暫時無法連線，遊戲與生涯進度不受影響。':before?'網路暫時無法更新，顯示上次查詢的紀錄。':'無法連上全服排行榜。'
     }finally{
       if(id===readSequence){reading=false;render()}
     }
@@ -227,12 +251,14 @@ export function leaderboard({store,storage}){
       retries=0
       if(sent){
         feedback='已自動更新全服排行。'
+        archiveUntil=0
         cache.clear()
         if(visible())void load(true)
       }
     }catch(e){
       feedback=errorText(e)
-      retry=e?.code==='permission-denied'||['ranking-login','ranking-storage'].includes(e?.message)?
+      retry=BETA&&e?.code==='permission-denied'&&e.message!=='ranking-older'?300000:
+        e?.code==='permission-denied'||['ranking-login','ranking-storage'].includes(e?.message)?
         -1:Math.min(300000,3000*2**Math.min(7,retries++))
     }finally{
       writing=false

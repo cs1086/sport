@@ -1,18 +1,18 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport20';
-import * as field from './ballpark.js?v=sport20';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport20';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport20';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport20';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport20';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport20';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport20';
-import {leaderboard} from './rankings.js?v=sport20';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport20';
-import { receiveFrames, streamVersion } from './stream.js?v=sport20';
-import { installReplay } from './replay.js?v=sport20';
-import { createHighlights } from './highlights.js?v=sport20';
-import { gameSlots } from './season-game.mjs?v=sport20';
-import { localGameSocket } from './local-game.js?v=sport20';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport21';
+import * as field from './ballpark.js?v=sport21';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport21';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport21';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport21';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport21';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport21';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport21';
+import {leaderboard} from './rankings.js?v=sport21';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport21';
+import { receiveFrames, streamVersion } from './stream.js?v=sport21';
+import { installReplay } from './replay.js?v=sport21';
+import { createHighlights } from './highlights.js?v=sport21';
+import { gameSlots } from './season-game.mjs?v=sport21';
+import { localGameSocket } from './local-game.js?v=sport21';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -42,7 +42,7 @@ const modal=$('#modal'),nickname=$('#nickname input');
 const pages=document.documentElement.hasAttribute('data-pages');
 let offline,peer,busy=false;
 let ws,id,room,team=1,pos='SS',innings=3,ready=false,sound=true,music=true,snapshot=null,timer;
-const stadium={voice:true,crowd:true};
+const stadium={voice:true,umpire:true,crowd:true};
 let storage,initialName;
 try{storage=window.localStorage;initialName=storage.getItem('sunportName')}catch{}
 const career=careerStore(storage,initialName);
@@ -148,7 +148,7 @@ $('#visuals').onclick=()=>{
     '<p>高畫質提供即時陰影。流暢模式降低解析度並保留球路和落點提示。</p>'+
     '<h3>單人投球方式</h3>'+choices('delivery',{direct:'直接投球',meter:'精準投球'})+
     '<p>精準投球需按兩次。白圈縮進綠圈時按出手，完美出手最多加快 3 km/h，受當前球速上限限制。偏早或偏晚都可能失投。連線賽統一為直接投球。</p>'+
-    '<h3>球場聲音</h3>'+choices('stadium',{voice:'中文播報',crowd:'球迷應援'})+
+    '<h3>球場聲音</h3>'+choices('stadium',{voice:'中文播報',umpire:'英文主審',crowd:'球迷應援'})+
     '<p>點按可分別開關。'+(sound?'':'目前已靜音，按喇叭開啟聲音。')+'設定會儲存在此瀏覽器。'+(snapshot?statusNote():'')+'</p>');
   refreshControls();
   for(const el of all('[data-time],[data-quality]'))el.onclick=()=>changeView(el.dataset.time||field.timeOfDay,el.dataset.quality||field.quality);
@@ -156,8 +156,11 @@ $('#visuals').onclick=()=>{
   for(const el of all('[data-stadium]'))el.onclick=()=>{
     const key=el.dataset.stadium;
     stadium[key]=!stadium[key];
-    try{localStorage.setItem('baseball.'+key,stadium[key]?'on':'off')}catch{}
-    setStadium(stadium.voice,stadium.crowd);
+    try{
+      localStorage.setItem('baseball.'+key,stadium[key]?'on':'off');
+      if(key==='voice')localStorage.setItem('baseball.umpire',stadium.umpire?'on':'off');
+    }catch{}
+    setStadium(stadium.voice,stadium.crowd,stadium.umpire);
     refreshControls();
   };
 };
@@ -165,7 +168,7 @@ refreshControls();
 
 const statNumber=n=>Number.isFinite(n)?n:0;
 const metrics=items=>'<div class="metrics">'+items.map(([n,label])=>'<div><b>'+statNumber(n)+'</b>'+label+'</div>').join('')+'</div>';
-const matchStats=st=>metrics([[st.ab,'打數'],[st.h,'安打'],[st.rbi,'打點'],[st.r,'得分'],[st.sb,'盜壘成功'],[st.cs,'盜壘失敗'],[st.k,'被三振'],[st.pitches,'投球數'],[st.so,'奪三振'],[st.outs,'投球出局數'],[st.putouts,'刺殺'],[st.assists,'助殺']]);
+const matchStats=st=>metrics([[st.ab,'打數'],[st.h,'安打'],[st.rbi,'打點'],[st.r,'得分'],[st.bb,'四壞球'],[st.hbp,'觸身球'],[st.sb,'盜壘成功'],[st.cs,'盜壘失敗'],[st.k,'被三振'],[st.pitches,'投球數'],[st.so,'奪三振'],[st.outs,'投球出局數'],[st.putouts,'刺殺'],[st.assists,'助殺']]);
 $('#identity').onclick=()=>{
   if(!snapshot)return;
   const st=snapshot.stats[id];
@@ -203,31 +206,33 @@ $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>第一次玩</h3><p>封測採最簡單的入門規則，打擊自動瞄準，自己選時機揮棒。選擇球隊和守位，按「封測開打」。想先打擊就選烈日橘隊。也能到練習場選「開始打擊」練慢速正中直球。今天想和朋友比遠，試試今日十球。打完能複製挑戰連結。控球挑戰要先投球，等白圈縮進綠圈再按出手。</p>
 <h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，八項能力均為 0。直球最高 130 km/h，沒有尾勁。等級和球威各可增加 20 km/h，達到 99 級、個人球威 20 點才有機會投出 170 km/h。升級直球或變化幅度會增加尾勁。每升一級得 1 點，最高 99 級。球威、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
 <h3>球場轉蛋與經驗水</h3><p>從「球員生涯 → 商城 → 球場轉蛋」查看完整機率。每抽花費 1,000 球幣，獎品自動入帳。500 球幣可直接買一瓶小經驗水，每瓶增加目前等級升級門檻的 1%。</p>
-<h3>全服排行榜</h3><p>在賽後或「球員生涯 → 排行」查看打擊率、全壘打、打點、安打、球幣和完賽場次。完賽或取得球幣後，暱稱、球團、等級、本期打擊成績、完賽場次及本期球幣餘額會自動上榜。改版前已開始的比賽只記入個人生涯。請用遊戲暱稱。斷線時先留在本機，恢復連線後自動補傳。按「圖卡」可邀朋友比同一項。</p>
+<h3>全服排行榜</h3><p>在賽後或「球員生涯 → 排行」查看打擊率、全壘打、打點、安打、球幣和完賽場次。封測成績與標準榜分開。完賽或取得球幣後，暱稱、球團、等級、本期打擊成績、完賽場次及本期球幣餘額會自動上榜。改版前已開始的比賽只記入個人生涯。請用遊戲暱稱。斷線時先留在本機，恢復連線後自動補傳。按「圖卡」可邀朋友比同一項。</p>
 <h3>球種商城與連動</h3><p>封測期間六種球路都能用，尚未購買的暫借 1 級。到「球員生涯 → 商城」學習曲球、滑球各需 ${BREAKING_PRICE} 球幣，其他新球種各 ${PITCH_PRICE} 球幣。每種最高練至 10 級，每級增加初始位移的 5%。升級頁也可花 ${POINT_PRICE} 球幣購買 1 點技能點。每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
 <h3>局數與續打</h3><p>可選 1、3、6、9 局。九局平手從第十局開始放跑者在二壘，最多打到十二局。點比分牌打開逐局得分和打席圖。單人比賽打開選單會暫停，每一球之後自動暫存。比賽結束才計算經驗。</p>
 <h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間，按邀請複製連結。朋友開啟後先確認房號，再按進入房間。等候開賽時，先發名單會顯示兩隊球員。金色是你的守位，點任一隊的 AI 即可換位。已由玩家選擇的守位會鎖定。每隊最多 9 人，每半局 3 出局換邊。</p>
 <h3>守備　W 跳接，S 撲球</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。站定時會朝球撲出，落地後需要時間起身。按 V 切換視角，點球員名牌查看本場數據。</p>
 <h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘</h3><p>持球後可跑去踩壘，或按對應鍵、點場上壘包標籤傳球。壘包按鈕下方的青綠線表示已有隊友補位。距離太遠時，按 E 傳給沒在守壘的二壘手或游擊手中繼。</p>
-<h3>打擊　F 強振，空白鍵揮棒</h3><p>藍色菱形會預告進壘位置。移動滑鼠、按方向鍵或觸碰九宮格，讓黃圈套住菱形。觀察球路，按空白鍵、點擊畫面或按揮棒出手。按 F 可將力道調為 100%，降低力道則能放大命中範圍。</p>
+<h3>打擊　F 強振，空白鍵揮棒</h3><p>藍色菱形會預告進壘位置。封測比賽自動瞄準，練習場可移動滑鼠、按方向鍵或觸碰九宮格瞄準。觀察球路，按空白鍵、點擊畫面或按揮棒出手。按 F 可將力道調為 100%，降低力道則能放大命中範圍。</p>
 <h3>短打　按住 C 配合方向鍵</h3><p>按住 C 或短打鈕，對準來球並保持到球碰棒。用方向鍵調整，往左點向三壘，往右點向一壘。手機用另一指瞄準。球到本壘前放開可收棒。兩好球後短打界外會三振。</p>
 <h3>跑壘　W 進壘，S 退壘</h3><p>擊球後自動起跑。按 W 多跑一個壘包，按住連續推進，按 S 退回前一壘。被迫進壘時必須先踩壘。接近壘包時按 R 滑壘或 G 撲壘。深遠飛球可在原壘等待，按 W 預約接殺後起跑，S 取消。</p>
 <h3>盜壘　W 起跑，S 取消或回壘</h3><p>下一壘空著時，投球前按 W 會在投手抬腿時起跑，等投手出手再按也能跑。提早離壘要小心牽制，按 G 可撲回壘包。輪到你再打時，可用 W、S 或盜壘鈕指揮代跑，方向鍵照常瞄準。</p>
 <h3>捕手配球與投球</h3><p>封測免費開放全部六種球路。按 1 直球、2 曲球、3 變速球、4 滑球、5 伸卡球或 6 指叉球，調整力道，用方向鍵或點九宮格瞄準。捕手按空白鍵送暗號。投手按 Q 採用建議或自行選球，再按空白鍵投球。注意投球數與體力，全力投球會提早疲勞。按 V 可在投手與本壘視角切換。AI 投手會依暗號投球。</p>
+<h3>內角近身球</h3><p>瞄準打者一側的九宮格外可投近身球。打者會試著閃開，躲過是壞球，沒閃過就保送一壘。觸身時死球，盜壘取消，只有被迫進壘的跑者前進。如果已經揮棒或短打，這一球算好球。</p>
 <h3>牽制與阻殺</h3><p>壘上有人時，投手可按 F 切換快投，縮短抬腿，球速降低 5 km/h。抬腿前按 D 牽制一壘、W 二壘、A 三壘。跑者起跑後，捕手接球就能按壘包鍵阻殺。低球和變化球需要較長的換手時間。</p>
 <h3>看懂判決與回顧</h3><p>上一球的白色小球會留在實際進壘點，旁邊列出球速和球種。擊球進場後還能查看擊球初速、仰角與距離。盜壘時可查看離壘距離和捕手傳到壘包的時間。主審和三位壘審會在場上判決，張開雙臂表示安全上壘，握拳表示出局。</p>
 <h3>精采重播</h3><p>單人賽判決後按 R 或點比分牌選「精采重播」。左右鍵逐格檢查，也可拖曳、選機位或慢放。每場保留上一球與最多三段精采攻防。連線賽在賽後開放回看。</p>
 <h3>留下你的好球</h3><p>回到選位前按 ☆ 珍藏，日後可到「球員生涯」的「紀錄」重看。單人完賽自動珍藏首安、首轟、第一次打點、盜壘成功與奪三振。按「存影片」會依所選機位和速度下載整段，切換頁面或轉動手機會中止錄製。支援格式依瀏覽器而定。</p>
-<h3>聲音與聊天</h3><p>喇叭控制全部聲音，音符控制背景音樂。畫面與聲音設定裡可分別開關中文播報、球迷應援。按 Enter 傳送訊息。</p>
+<h3>聲音與聊天</h3><p>喇叭控制全部聲音，音符控制背景音樂。畫面與聲音設定裡可分別開關中文播報、英文主審和球迷應援。按 Enter 傳送訊息。</p>
 ${pages?'<h3>連線方式</h3><p>單人賽切到背景會暫停。多人房用 PeerJS 配對，同一瀏覽器可開兩個分頁測試。跨裝置使用 WebRTC 直連，若連線逾時可改用其他網路。請只與信任的朋友分享房號。房主請保持分頁開啟，離開後房間會關閉。</p>':''}`);
 try {
   sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off';
   music=(localStorage.getItem('sport.music')??localStorage.getItem('baseball.music'))!=='off';
   for(const key of Object.keys(stadium))stadium[key]=localStorage.getItem('baseball.'+key)!=='off';
+  if(localStorage.getItem('baseball.umpire')===null)stadium.umpire=stadium.voice;
 }catch{}
 function mixer(){
   setSound(sound);setMusic(music);
-  setStadium(stadium.voice,stadium.crowd);
+  setStadium(stadium.voice,stadium.crowd,stadium.umpire);
   $('#audio').innerHTML=icon(sound?'sound':'off');
   $('#audio').setAttribute('aria-pressed',sound);
   $('#music').setAttribute('aria-pressed',music);
@@ -431,7 +436,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport20');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport21');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;

@@ -1,9 +1,9 @@
-import { createBooth } from './booth.js?v=sport20'
+import { createBooth } from './booth.js?v=sport21'
 
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
 let context, output, limiter, noise, score, loading, previous, booth, musicBus
-let sound = true, music = true, commentary = true, fans = true
+let sound = true, music = true, commentary = true, fans = true, plateVoice = true
 const audible = () => context && sound && !document.hidden
 const playing = () => previous && previous.phase !== 'over'
 
@@ -41,7 +41,8 @@ export function setMusic(enabled) {
   music = enabled
   mix()
 }
-export function setStadium(voice, crowd) {
+export function setStadium(voice, crowd, umpire = voice) {
+  plateVoice = umpire
   commentary = voice
   fans = crowd
   mix()
@@ -56,9 +57,9 @@ function mix() {
   const now = context.currentTime
   output.gain.setTargetAtTime(audible() ? 1 : 0, now, .006)
   if (!booth && audible()) booth = createBooth(context, output, musicBus)
-  booth?.sync(audible(), previous, commentary, fans)
+  booth?.sync(audible(), previous, commentary, fans, plateVoice)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport20').then(({matchScore})=>{
+    loading=import('./score.js?v=sport21').then(({matchScore})=>{
       score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})
@@ -186,6 +187,12 @@ export function playSound(kind, delay=0, quality=.65) {
       }
       break
     }
+    case 'body':
+      // A padded thump with little high end, distinct from the catcher's mitt.
+      tone(t,157*pitch,61,.18,.31)
+      air(t,1030,480,.115,.29)
+      air(t+.04,710,320,.14,.12)
+      break
     case 'mitt':
     case 'catch': {
       const power = kind==='mitt'?1:.68
@@ -248,7 +255,8 @@ export function playTransition(before, state, play) {
     }
     if (state.phase==='held' && state.stealPlay) return play('mitt')
     if (state.phase==='result') {
-      if (state.message.includes('界外')) play(bunt?'bunt':'foul')
+      if (state.pitch?.bodyHit) play('body')
+      else if (state.message.includes('界外')) play(bunt?'bunt':'foul')
       else play('mitt')
     }
   }
@@ -267,8 +275,8 @@ export function captureGameAudio() {
     limiter.connect(clip)
     // Stop the live call before re-scoring the recording. The paused
     // game keeps its own prior frame so a replay cannot trigger it again.
-    booth?.sync(false,previous,commentary,fans)
-    booth?.sync(true,previous,commentary,fans)
+    booth?.sync(false,previous,commentary,fans,plateVoice)
+    booth?.sync(true,previous,commentary,fans,plateVoice)
     return {
       stream:clip.stream,
       advance(before,g){
@@ -277,11 +285,12 @@ export function captureGameAudio() {
         // of a short ruling still gets the glove, bat and umpire effects.
         if(before.phase!==g.phase&&(g.phase==='play'&&g.ballPath?.range>85||
           g.phase==='result'&&g.ballPath?.homeRun))booth?.update(before,g)
+        else if (before.phase !== g.phase) booth?.update(before,g,true)
       },
       close(){
         limiter.disconnect(clip)
         for(const track of clip.stream.getTracks())track.stop()
-        booth?.sync(false,previous,commentary,fans)
+        booth?.sync(false,previous,commentary,fans,plateVoice)
         mix()
       }
     }

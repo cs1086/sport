@@ -1,10 +1,10 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport20'
-export { fieldHeight } from './physics.mjs?v=sport20'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport21'
+export { fieldHeight } from './physics.mjs?v=sport21'
 
-import {BETA, BETA_SEASON, GAME_LEVEL, RANK_SEASON, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport20'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport20'
-import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport20'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport21'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport21'
+import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport21'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -51,7 +51,13 @@ const DIVE_TIME = .86
 // Shared display / simulation parameters. Both teams use the same rules.
 const traits = Object.freeze({run:7.7,field:9.4,reach:3.5})
 export const FIELD_SPEED = 8.4
+// Abandoned plays still time out at 19 seconds. A putout late in a
+// multi-runner play leaves the next runner time to go one base and back.
+// Changing direction or exchanging throws cannot refresh this window.
+const liveAfterOut = 2 * BASE_LENGTH / traits.run
+const playExpired = play => play.time >= 19 && play.time - (play.lastOutAt ?? 0) >= liveAfterOut
 const BAG_REACH = .32
+const INFIELD_THROW_SPEED = 39
 const BASE_FOR = { '1B': 1, '2B': 2, '3B': 3, C: 4 }
 const OUTFIELD = new Set(['LF', 'CF', 'RF'])
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
@@ -70,7 +76,7 @@ function throwTiming(fielder, range, held = 0, transfer = 0, plant = 0) {
   }
   if (!OUTFIELD.has(fielder.pos)) {
     // Reserve a tenth of a second for the wrist and forearm, even on a flip.
-    return { duration: .1 + Math.max(.055, range / (39 * arm)), windup: .1, drag: Math.min(.065, range * .0018) }
+    return { duration: .1 + Math.max(.055, range / (INFIELD_THROW_SPEED * arm)), windup: .1, drag: Math.min(.065, range * .0018) }
   }
   const windup = Math.max(.18, .72 + plant - held)
   const flight = Math.max(.1, range / (28 * arm))
@@ -97,6 +103,41 @@ export function pitchFlight(pitch, elapsed) {
     progress, where: [x, y],
     ball: {x: x * .3, y: RELEASE_DISTANCE * (1 - travel) - past, z: .95 + y * .42 - past * .09},
   }
+}
+// Plate coordinates use half a strike zone as one unit (30 cm laterally).
+// A right-handed hitter stands on the negative side. The defensive aiming
+// range includes that box, but this never widens a batter's reach.
+export const BRUSH_LIMIT=-1.85
+// Front edge of the protective pose in metres, sampled on the player mesh
+// at the shin, knee, thigh, belt, tucked elbow, upper arm and helmet.
+const bodyEdge=[[.31,.55],[.45,.53],[.55,.57],[.65,.67],[.75,.74],[.83,.69],
+  [.95,.61],[1.10,.585],[1.25,.60],[1.38,.63],[1.50,.69],[1.59,.76]]
+function touchesBatter(pitch,offered){
+  const height=.95+.42*pitch.aim[1]
+  const i=bodyEdge.findIndex(([z])=>z>=height)
+  if(i<=0)return false
+  const [z0,a]=bodyEdge[i-1],[z1,b]=bodyEdge[i]
+  // A committed swing cannot also take a full evasive step. A pitch that
+  // touches the hitter on an offer is dead, but still counts as a strike.
+  const edge=offered?.68:mix(a,b,(height-z0)/(z1-z0))+pitch.withdraw
+  return -.30*pitch.aim[0]+.037>=edge
+}
+
+// A dead ball still has momentum. Share the deflection and its damped
+// bounces between the simulation, the live renderer and direct replay seeks.
+export function deflectedPitch(pitch,elapsed){
+  const t=Math.max(0,elapsed),floor=.044
+  const height=.95+.42*pitch.aim[1]-floor
+  const down=.85,impact=Math.sqrt(down*down+2*GRAVITY*height)
+  const fall=(impact-down)/GRAVITY
+  let z=height-down*t-GRAVITY*t*t/2
+  if(t>=fall){
+    let dt=t-fall,up=impact*.34
+    while(up>.12&&dt>=2*up/GRAVITY){dt-=2*up/GRAVITY;up*=.34}
+    z=up>.12?up*dt-GRAVITY*dt*dt/2:0
+  }
+  const drift=-Math.expm1(-2.15*t)*(pitch.speed/130)
+  return {x:pitch.aim[0]*.3+drift*.78,y:-drift*.57,z:floor+Math.max(0,z)}
 }
 // Both the rules and the renderer sample the same path, in phase-local time.
 // Continue at the instantaneous rolling speed when crossing the fielding mark.
@@ -193,7 +234,7 @@ export class Game {
     this.pitchHistory = []
     this.scouting = [[],[]]
     this.difficulty = GAME_LEVEL
-    this.rankingSeason=BETA?BETA_SEASON:RANK_SEASON
+    this.rankingSeason=ACTIVE_SEASON
     const clubs = options.clubs
     this.league = players.length === 1 && Array.isArray(clubs) && clubs.length===2 &&
       clubs[0]!==clubs[1] && clubs.every(n=>Number.isInteger(n) && CLUBS[n])
@@ -212,6 +253,10 @@ export class Game {
     })
     const pitches=!BETA&&options.practice?.kind==='pitch'&&build?pitchTypes.filter(k=>build.pitches[k]):pitchTypes
     this.practice = this.solo&&!this.league ? createDrill(options.practice,players[0],pitches,random) : null
+    if(this.practice){
+      this.difficulty='standard'
+      this.rankingSeason=null
+    }
     this.autoAim=BETA&&!this.practice
     this.batting = 0
     this.score = [0, 0]
@@ -337,7 +382,7 @@ export class Game {
     const battery=p===this.pitcher||p===this.catcher
     if(battery&&(msg.act==='call'||msg.act==='pitch')&&msg.pitchType!=null&&!this.availablePitches.includes(msg.pitchType))return
     if (Array.isArray(msg.aim) && msg.aim.length === 2 && msg.aim.every(Number.isFinite)) {
-      c.aim = msg.aim.map(n => clamp(n, -1.5, 1.5))
+      c.aim = msg.aim.map((n,i) => clamp(n, battery&&!this.practice&&i===0?INSIDE_LIMIT:-1.5, 1.5))
     }
     if (Number.isFinite(msg.power)) c.power = clamp(msg.power, 0, 1)
     if (battery&&this.availablePitches.includes(msg.pitchType)) c.pitchType = msg.pitchType
@@ -405,7 +450,7 @@ export class Game {
       // trust a timestamp or contact judgement sent by a remote batter.
       const subframe = Number.isFinite(sinceFrame) ? clamp(sinceFrame, 0, 1 / 30) : 0
       p.activity.add(this.inning)
-      this.swing(this.autoAim&&!p.bot?this.pitch.aim:c.aim, c.power, (this.elapsed + subframe) / this.duration)
+      this.swing(this.autoAim&&!p.bot&&!this.pitch.withdraw?this.pitch.aim:c.aim, c.power, (this.elapsed + subframe) / this.duration)
     } else if (msg.act === 'relay' && this.phase === 'held' && this.holder === id) {
       p.activity.add(this.inning)
       this.relay()
@@ -456,7 +501,7 @@ export class Game {
       }
       return
     }
-    if (!this.play || this.play.time >= 19) return
+    if (!this.play || playExpired(this.play)) return
     if(this.play.air && r.start>0 && this.outs<2 && (act==='advance'||act==='retreat')) {
       // An early advance queues the break after the catch, not two bases.
       r.tagOrder = act === 'advance'
@@ -507,6 +552,7 @@ export class Game {
         }
       }
       if (this.phase === 'result') {
+        if (this.pitch?.bodyHit) this.ball=deflectedPitch(this.pitch,this.elapsed)
         if (this.foul) this.sampleContact(this.foul, this.ballPath.duration + this.elapsed)
         if (this.elapsed >= this.duration) this.nextPlay()
         continue
@@ -540,7 +586,7 @@ export class Game {
         if (this.elapsed >= this.duration) {
           const pending = this.delivery
           if(pending?.meter){
-            const {aim,...report}=releaseAt(pending,this.windup)
+            const {aim,...report}=releaseAt(pending,this.windup,this.practice?-1.5:INSIDE_LIMIT)
             this.releaseReport=report
             this.startPitch(pending.type,aim,pending.power,pending.quick)
           }else if (pending) this.startPitch(pending.type, pending.aim, pending.power, pending.quick)
@@ -560,7 +606,7 @@ export class Game {
         else if (this.phase === 'held') this.checkPossession()
         // If everyone abandons a loose ball, allow runners to complete
         // their current advances before committing the play.
-        if (this.play && this.play.time >= 19 && this.runners.every(r => r.progress === r.target)) this.finishPlay()
+        if (this.play && playExpired(this.play) && this.runners.every(r => r.progress === r.target)) this.finishPlay()
       }
     }
   }
@@ -710,9 +756,9 @@ export class Game {
     const call = this.pitchCall ?? this.suggestPitch()
     if (call.manual || !this.pitcher.bot) return this.startPitch(call.type, call.aim, call.power)
     const quick = this.windup === SLIDE_STEP
-    if(this.autoAim&&!this.batter.bot&&!this.startedBatting.has(this.batter.id))
+    if(!quick&&this.autoAim&&!this.batter.bot&&!this.startedBatting.has(this.batter.id))
       return this.startPitch('fast',[this.random()*.76-.38,this.random()*.76-.38],.36,quick)
-    if (quick && call.type === 'fast'&&!(this.autoAim&&!this.batter.bot)) {
+    if (quick && call.type === 'fast') {
       // A high strike shortens the catcher's exchange at the risk of
       // giving the batter a hittable fastball.
       const aim = [call.aim[0] + (this.random() - .5) * .42, .54 + this.random() * .36]
@@ -725,6 +771,12 @@ export class Game {
     const chase = this.strikes === 2 && this.balls < 3
     const spread = this.balls === 3 ? 1.21 : chase ? 1.03 : 1.38
     const aim = call.aim.map(n => clamp(n * (chase ? .84 : .37) + (this.random() * 2 - 1) * spread, -1.43, 1.43))
+    // Allow a 1.2% missed spot, never on a signed pitch, a slide step,
+    // a three-ball count, or immediately following another brushback.
+    if(!quick&&this.balls<3&&mixup>=.061&&mixup<.073&&
+       (this.lastPitch[this.pitcher.team]?.aim[0]??0)>BRUSH_LIMIT){
+      return this.startPitch(type,[-2.06-this.random()*.78,aim[1]*.78],power)
+    }
     if(this.autoAim&&!this.batter.bot)return this.startPitch(type,aim.map(n=>n*.75),power*.7,quick)
     this.startPitch(type, aim, power, quick)
   }
@@ -747,12 +799,17 @@ export class Game {
     const rank=this.pitcher.pitches[type]||1
     const spin=pitchSpin(type,rank,this.condition)
     this.pitch = { type, quick, rank, spin, aim: [...aim], where: [0, 1.85], power, speed, duration, progress: 0 }
+    if(!this.practice&&aim[0]<=BRUSH_LIMIT){
+      // Resolve the batter's reaction once on the authority. Slower pitches
+      // leave more time for a step. The actual collision waits for the plate.
+      this.pitch.withdraw=clamp(.025+.32*this.random()+.44*(duration-.49),.018,.38)
+    }
     this.lastPitch[this.pitcher.team] = { type, aim: [...aim] }
     this.ball = pitchFlight(this.pitch, 0).ball
     this.message = '投球中'
     this.batter.control.swing = null
     this.aiSwing = null
-    if (this.batter.bot&&!this.practice) this.planSwing()
+    if (this.batter.bot&&!this.practice&&!this.pitch.withdraw) this.planSwing()
   }
 
   planSwing() {
@@ -810,6 +867,28 @@ export class Game {
     pitch.where = where
     this.ball = ball
     if (this.aiSwing && !this.swung && t >= this.aiSwing.at) this.swing(this.aiSwing.aim, this.aiSwing.power, this.aiSwing.at)
+    if (t>=1 && pitch.withdraw){
+      const offered=this.swung||!!this.buntAim
+      if(touchesBatter(pitch,offered)){
+        pitch.bodyHit=true
+        this.ball=deflectedPitch(pitch,0)
+        this.stealReport=null
+        this.runners=this.runners.map(r=>runner(r.id,r.start,r.credit))
+        if(!offered)return this.walk(true)
+      }
+      // The batter cannot make contact from the protective pose. In
+      // particular beta auto-aim must not turn a body pitch into a line drive.
+      if(offered){
+        this.bunted=!!this.buntAim
+        this.buntAim=null
+        const offset=this.bunted?0:Math.round((this.batter.control.swing.at-SWING_POINT)*pitch.duration*1000)
+        this.contactReport={bunt:this.bunted,offset,quality:-100}
+        return this.strike(this.bunted?'短打落空':'揮棒落空')
+      }
+      if(++this.balls===4)return this.walk()
+      this.signal(4,'ball')
+      return this.finishPitch('閃過近身球・壞球')
+    }
     if (this.buntAim && t >= 1) return this.resolveBunt()
     if (t < 1 || ((!this.batter.bot || this.aiSwing) && !this.swung && this.elapsed < pitch.duration * TAKE_LIMIT)) return
     const swing = this.batter.control.swing
@@ -874,23 +953,24 @@ export class Game {
     this.batted(deadenBall(this.pitch, [x, y], quality / 100))
   }
 
-  walk() {
-    this.stats[this.batter.id].bb++
-    this.signal(4, 'ball')
+  walk(hitByPitch=false) {
+    this.stats[this.batter.id][hitByPitch?'hbp':'bb']++
+    this.signal(4, hitByPitch?'hbp':'ball')
+    const label=hitByPitch?'觸身球保送':this.pitch?.withdraw?'閃過近身球・四壞保送':'四壞保送'
     // Only runners forced off their bag advance on a walk.
     let moving = runner(this.batter.id, 1)
     for (let n = 1; n <= 3; n++) {
       const i = this.runners.findIndex(r => r.start === n)
       if (i === -1) {
         this.runners.push(moving)
-        return this.finishPitch('四壞保送', true, false, false)
+        return this.finishPitch(label, true, hitByPitch, false)
       }
       const prior = this.runners[i]
       this.runners[i] = moving
       moving = runner(prior.id, n + 1, prior.credit)
     }
     this.scoreRun(moving)
-    this.result('滿壘保送・得 1 分', true, false)
+    this.result(hitByPitch?'滿壘觸身球・得 1 分':'滿壘保送・得 1 分', true, false)
   }
 
   contact(quality, power, timing) {
@@ -1350,7 +1430,10 @@ export class Game {
 
   possess(f) {
     this.play.carryBase = null
-    this.play.chaseId = null
+    // A glove receiving a short flip can keep closing on the runner.
+    // The exchange delay still applies before the next throw.
+    const trapped = f.bot && this.play.rundownId && this.runners.find(r => r.id === this.play.rundownId)
+    this.play.chaseId = trapped && distance(f, trapped) < 3 ? trapped.id : null
     const readyAt = Math.max(this.time, f.diveAt + DIVE_TIME, f.jumpAt + .72)
     this.pickup = { ...this.ball, at: this.time, readyAt, id: f.id, from: this.phase }
     this.holder = f.id
@@ -1510,7 +1593,10 @@ export class Game {
       const onPath = Math.abs((end.x - r.x) * (f.y - r.y) - (end.y - r.y) * (f.x - r.x)) /
         Math.max(.001, remaining * BASE_LENGTH) < 2.4
       const stable = this.time - r.turnedAt > .16
-      if (closing && onPath && d + toRunner <= remaining * BASE_LENGTH + 2.5) {
+      // A runner braking or pushing off is within reach for a few steps.
+      // Stay on them instead of flipping past a tag to the opposite bag.
+      const canReach = toRunner <= 2.5 && (r.pivotAt != null || !stable)
+      if (onPath && (canReach || (closing && d + toRunner <= remaining * BASE_LENGTH + 2.5))) {
         kind = 'tag'
         cost = toRunner / (FIELD_SPEED + this.runnerSpeed(r) * BASE_LENGTH)
       } else if (!this.play.transfer && onPath && !closing && toRunner < BASE_LENGTH && !OUTFIELD.has(f.pos)) {
@@ -1539,7 +1625,22 @@ export class Game {
             const step = Math.min(flight * FIELD_SPEED * .77, Math.max(0, room - .04) * traits.run)
             const t = step / Math.max(.001, distance(r, partner))
             intercept = { x: mix(partner.x, r.x, t), y: mix(partner.y, r.y, t) }
-          } else partner = null
+          } else {
+            // The runner can pass the receiving glove before a stationary
+            // catch. Lead that glove *back* toward the bag if it can still
+            // get there on foot and make a tag when the throw arrives.
+            const speed = this.runnerSpeed(r) * BASE_LENGTH
+            const lead = Math.min(distance(partner, end), flight * FIELD_SPEED * .83,
+              (.04 - room) * speed / (1 - speed / (INFIELD_THROW_SPEED * (f.ratings?.arm || 1))))
+            const t = lead / Math.max(.001, distance(partner, end))
+            const point = { x: mix(partner.x, end.x, t), y: mix(partner.y, end.y, t) }
+            const arrival = throwTiming(f, distance(f, point)).duration
+            if (lead > 0 && distance(r, point) >= (arrival - .025) * speed) {
+              kind = 'toss'
+              intercept = point
+              cost = Math.max(arrival, eta - .06)
+            } else partner = null
+          }
         } else if (!covered || !stable) kind = 'tag'
       } else if (!stable && eta - cost > .24) {
         return null
@@ -1664,6 +1765,7 @@ export class Game {
     this.stats[this.pitcher.id].outs++
     this.stats[f.id].putouts++
     if (this.play) {
+      this.play.lastOutAt = this.play.time
       for (const id of this.play.assists) {
         if (id !== f.id) this.stats[id].assists++
       }

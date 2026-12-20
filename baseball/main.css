@@ -672,6 +672,7 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   height:62px;min-width:98px;font-size:18px;touch-action:none;-webkit-touch-callout:none
 }
 #hud #bottom #bunt[aria-pressed=true]{background:#84f6c5;color:#0b2430;border-color:#caffee}
+#reticle.brush{--gold:#ff876c;border-color:var(--gold);background:#ff60332e}
 #reticle.square{aspect-ratio:1.12;border-radius:26%;border-color:#84f6c5;background:#49edaa24}
 #hud[data-mode=hold] #hint{bottom:calc(var(--bottom) + 78px)}
 @media(min-width:941px) and (min-height:581px),(orientation:landscape) and (min-height:581px){
@@ -839,6 +840,8 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
 .pitchMark:before{right:71%}
 .pitchMark:after{left:71%}
 #hud[data-mode="result"] #lastSpot{width:20px}
+#lastSpot.impact{background:none;border:2px solid #ffe296;box-shadow:0 0 0 1px #101c2b,inset 0 0 0 1px #101c2b}
+#lastSpot.impact:before,#lastSpot.impact:after{display:none}
 .aiming #lastSpot{opacity:.77}
 #pitchReview{
   position:absolute;top:calc(var(--top) + 110px);right:var(--right);display:flex;align-items:center;
@@ -1065,10 +1068,10 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
     background:#0c1c2f;border:1px solid var(--line);border-radius:9px;padding:6px;
     box-shadow:0 10px 22px #03091266
   }
-  #toolOptions .round{width:100%;justify-content:flex-start;gap:9px;padding:0 10px;font-size:14px}
-  #toolOptions .round:after{content:attr(aria-label)}
-  #toolOptions #audio[aria-pressed=true]:after{content:'全部聲音・開'}
-  #toolOptions #audio[aria-pressed=false]:after{content:'全部聲音・關'}
+  #hud:not([hidden])~nav #toolOptions .round{width:100%;justify-content:flex-start;gap:9px;padding:0 10px;font-size:14px}
+  #hud:not([hidden])~nav #toolOptions .round:after{content:attr(aria-label)}
+  #hud:not([hidden])~nav #toolOptions #audio[aria-pressed=true]:after{content:'全部聲音・開'}
+  #hud:not([hidden])~nav #toolOptions #audio[aria-pressed=false]:after{content:'全部聲音・關'}
   #hud.solo #chat{display:none}
 }
 @media(max-width:599px) and (orientation:portrait){

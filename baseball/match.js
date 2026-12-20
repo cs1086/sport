@@ -1,6 +1,6 @@
-import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport20';
-import {CLUBS} from './career.mjs?v=sport20';
-import {DRILLS,paceText} from './drills.mjs?v=sport20';
+import {beginSwing,switchCamera,movement,reversed} from './ballpark.js?v=sport21';
+import {CLUBS} from './career.mjs?v=sport21';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport21';
 export let precision=false;
 try{precision=localStorage.getItem('baseball.release')==='meter'}catch{}
 export function setPrecision(value){
@@ -10,8 +10,8 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&g?.solo&&(g.practice?.kind==='pitch'||precision);
 }
-import {PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport20';
-import {updateAudio,resetAudio} from './audio.js?v=sport20';
+import {BRUSH_LIMIT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport21';
+import {updateAudio,resetAudio} from './audio.js?v=sport21';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -146,11 +146,14 @@ function stopStick(){
 export function cancelInput(){
   heldForward=nextRun=null;keys.clear();releaseBunt();glovePointer=null;release();stopStick();
 }
+const insideAim=()=>!g?.practice&&(mode==='pitch'||mode==='call');
+const horizontalAim=(x,max)=>Math.max(insideAim()?INSIDE_LIMIT:-max,Math.min(max,x));
 function sight(){
   const ret=$('#reticle');
   ret.style.left=(1+aim[0])*50+'%';ret.style.top=(1-aim[1])*50+'%';
   ret.style.width=(mode==='pitch'||mode==='call'?18:buntSent?86:batRadius(power.bat/100,g?.vision)*78)+'%';
   ret.classList.toggle('square',buntSent);
+  ret.classList.toggle('brush',insideAim()&&aim[0]<=BRUSH_LIMIT);
 }
 function point(e){
   if(g?.autoAim&&mode==='bat'&&!buntSent)return;
@@ -158,8 +161,9 @@ function point(e){
   const b=$('#zone').getBoundingClientRect();
   if(!b.width)return;
   const x=(e.clientX-b.left)/b.width*2-1,y=1-(e.clientY-b.top)/b.height*2;
-  if(e.type==='pointermove'&&(Math.abs(x)>1.45||Math.abs(y)>1.45))return;
-  aim=[clamp(x,1.43)*(reversed()?-1:1),clamp(y,1.43)];
+  const across=x*(reversed()?-1:1);
+  if(e.type==='pointermove'&&(across>1.45||across<(insideAim()?INSIDE_LIMIT-.22:-1.45)||Math.abs(y)>1.45))return;
+  aim=[horizontalAim(across,1.43),clamp(y,1.43)];
   sight();
 }
 function choosePitch(type){
@@ -304,7 +308,7 @@ export function installGame(send,notice,names){
       // Holding a direction through contact must not repeat past the plate.
       if(buntSent&&e.repeat||mode==='bat'&&g.autoAim&&!buntSent)return;
       const dx=buntSent?.36:.18;
-      aim=[clamp(aim[0]+(key==='a'?-dx:key==='d'?dx:0)*(reversed()?-1:1),1.4),clamp(aim[1]+(key==='w'?.18:key==='s'?-.18:0),1.4)];
+      aim=[horizontalAim(aim[0]+(key==='a'?-dx:key==='d'?dx:0)*(reversed()?-1:1),1.4),clamp(aim[1]+(key==='w'?.18:key==='s'?-.18:0),1.4)];
       sight();if(buntSent)syncBunt();
     }
   });
@@ -362,7 +366,7 @@ function drawStrategy(runner){
     const spot=$('#callSpot');
     spot.style.left=(1+x)*50+'%';spot.style.top=(1-y)*50+'%';
     const side=x*(reversed()?-1:1);
-    const location=(side<-.34?'左':side>.34?'右':'')+(y<-.34?'下':y>.34?'上':'')||'正中';
+    const location=x<=BRUSH_LIMIT?'貼身':(side<-.34?'左':side>.34?'右':'')+(y<-.34?'下':y>.34?'上':'')||'正中';
     const applied=pitchType===sign.type&&aim[0]===x&&aim[1]===y&&power.pitch===Math.round(sign.power*100);
     changed($('#sign strong'),pitchLabel[sign.type]+'・'+location);
     changed($('#sign em'),applied?'已採用':isTouch?'採用':'採用 Q');
@@ -414,6 +418,7 @@ function reviewPitch(selectable){
   visible('#zone',selectable||atPlate);
   visible('#reticle',selectable);
   visible('#lastSpot',atPlate);
+  $('#lastSpot').classList.toggle('impact',!!(g.phase==='result'&&g.pitch?.withdraw));
   visible('#pitchReview',shown);
   if(!shown)return;
   const [x,y]=last.aim;
@@ -423,6 +428,9 @@ function reviewPitch(selectable){
   }
   const zone=$('#pitchReview .miniZone');
   zone.classList.toggle('reverse',reversed());
+  // Scale the *whole* thumbnail on deep inside pitches, leaving the true
+  // horizontal distance and the marker on the field unchanged.
+  zone.style.scale=x<-1.5?String(1.5/-x):'';
   changed($('#pitchReview strong'),pitchLabel[last.type]);
   attr($('#pitchReview'),'title',pitchLabel[last.type]+' Lv. '+(last.rank||1));
   changed($('#pitchReview b'),last.speed);
@@ -450,7 +458,7 @@ export function paint(state,id,race=null){
   const defense=g.batting!==player.team;
   const active=['play','throw','held','pickoff'].includes(g.phase);
   const runner=g.runners.find(r=>r.id===(g.runControl?.id||id));
-  const isRunning=runner&&(runner.id===id||active);
+  const isRunning=runner&&(runner.id===id||active)&&!(g.pitch?.withdraw&&g.batter===id&&g.phase==='result');
   const ended=g.phase==='over'||g.phase==='result';
   const nextMode=ended?'result':g.practice&&active?'drive':g.phase==='foul'?'foul':defense?g.pitcher===id&&!active?'pitch':g.catcher===id&&!active?'call':
     g.holder===id?'hold':'def':isRunning?'run':g.batter===id&&!active?'bat':'watch';
@@ -471,7 +479,7 @@ export function paint(state,id,race=null){
     sight();
   }
   if(mode==='bat'&&g.autoAim&&!buntSent&&g.phase==='pitch'&&!g.swung&&g.pitch){
-    aim=[...g.pitch.aim];sight();
+    aim=g.pitch.withdraw?[0,0]:[...g.pitch.aim];sight();
   }
   if(quick&&!g.bases.some(Boolean)){quick=false;showPower()}
   if(mode==='pitch'||mode==='call'){
@@ -619,7 +627,8 @@ export function paint(state,id,race=null){
   else $('#act').removeAttribute('data-seconds');
   const gap=runner&&Math.abs((runner.target>runner.progress?Math.min(runner.target,Math.floor(runner.progress)+1):runner.target)-runner.progress)*Math.hypot(19.4,19.4);
   const runTip=g.tagUp?'接殺後可進壘':g.flyHold&&runner&&runner.progress>=1?'等接殺後起跑':runner&&gap<7&&gap>.05?(isTouch?'可滑壘或撲壘':'R 滑壘　G 撲壘'):'按住'+(isTouch?'進壘':' W ')+'連續推進';
-  const hint=stealAlert()||{
+  const warning=insideAim()&&aim[0]<=BRUSH_LIMIT&&g.phase==='ready'&&!g.winding;
+  const hint=warning?'內角貼身 · 小心觸身球':stealAlert()||{
     pitch:g.meter?'白圈縮進綠圈時按出手':g.pressed?'已鎖定出手':useMeter()&&g.phase==='ready'&&!g.winding?
       (drill?'採用暗號，投球後再按出手':'精準投球 · 投球後再按出手')+'　'+seconds+' 秒':g.winding?(quick?'快速投球！':'投手準備出手！'):g.phase==='ready'?(quick?'快投防盜壘 · 減速 5 km/h':g.pitchCall?.reason||'點選九宮格瞄準後投球')+'　'+seconds+' 秒':pitchLabel[g.pitch?.type]+'  ·  投球中',
     call:g.winding?'投手準備出手！':g.phase==='pitch'?'留意跑者盜壘':(g.pitchCall?.manual?'暗號已送出':'選球種和位置，送出暗號')+'　'+seconds+' 秒',

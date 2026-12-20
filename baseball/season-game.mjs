@@ -1,6 +1,7 @@
-import { GAME_LEVEL } from './economy.mjs?v=sport20'
-import { Game, PITCHES, POS } from './game.mjs?v=sport20'
-import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport20'
+import { INSIDE_LIMIT } from './drills.mjs?v=sport21'
+import { GAME_LEVEL } from './economy.mjs?v=sport21'
+import { Game, PITCHES, POS } from './game.mjs?v=sport21'
+import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport21'
 
 // A save point always starts at a dead ball. No timer, uncommitted throw,
 // private input, or object reference from a live play is serialized.
@@ -16,7 +17,8 @@ export function saveGame(game,profile,options) {
 
 const pair=(v,check)=>Array.isArray(v)&&v.length===2&&v.every(check)
 const uint=(v,n=10000)=>Number.isInteger(v)&&v>=0&&v<=n
-const isPitch=p=>p&&Object.hasOwn(PITCHES,p.type)&&pair(p.aim,n=>Number.isFinite(n)&&Math.abs(n)<=1.5)
+const isPitch=p=>p&&Object.hasOwn(PITCHES,p.type)&&pair(p.aim,Number.isFinite)&&
+  p.aim[0]>=INSIDE_LIMIT&&p.aim[0]<=1.5&&Math.abs(p.aim[1])<=1.5
 export function loadGame(raw) {
   const s=JSON.parse(raw)
   const {profile:p,options:o,innings,batting,inning}=s

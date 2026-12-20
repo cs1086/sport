@@ -1,4 +1,4 @@
-import {sendFrames,receiveFrames,streamVersion} from './stream.js?v=sport20'
+import {sendFrames,receiveFrames,streamVersion} from './stream.js?v=sport21'
 
 export const highlightLimit=12
 const firstPlays={hit:'h',rbi:'rbi',homer:'hr',steal:'sb',punch:'so'}
@@ -13,7 +13,9 @@ const full='珍藏區已滿。可在生涯紀錄刪除舊片段，或直接下�
 export function clipDuration(clip){
   const last=clip.frames.at(-1)
   const path=last.phase==='result'&&last.ballPath?.homeRun
-  const after=path?Math.max(0,Math.max(2.32,path.seats-path.wall+1.68)-last.elapsed):0
+  const tail=path?Math.max(2.32,path.seats-path.wall+1.68):
+    last.phase==='result'&&last.pitch?.withdraw?(last.pitch.bodyHit?1.58:.91):0
+  const after=Math.max(0,tail-last.elapsed)
   return last.time-clip.frames[0].time+after
 }
 export function clipId(clip){

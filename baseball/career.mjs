@@ -1,8 +1,8 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {newInventory,readInventory} from './capsule.mjs?v=sport20'
-import {claimsOf} from './campaigns.mjs?v=sport20'
-import {BETA,BETA_SEASON,GAME_LEVEL,RANK_SEASON,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport20'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport20'
+import {newInventory,readInventory} from './capsule.mjs?v=sport21'
+import {claimsOf} from './campaigns.mjs?v=sport21'
+import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport21'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport21'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -62,7 +62,7 @@ export const FACILITIES = {
   defense: ['守備訓練場','全隊臂力','arm'],
 }
 export const upgradeCost = level => [120,250,450][level] ?? Infinity
-export const statKeys = ['ab','h','doubles','triples','hr','r','rbi','bb','k','sf','sb','cs','outs','so','pitches','assists','putouts']
+export const statKeys = ['ab','h','doubles','triples','hr','r','rbi','bb','hbp','k','sf','sb','cs','outs','so','pitches','assists','putouts']
 export const emptyStats = () => Object.fromEntries(statKeys.map(k=>[k,0]))
 export const cleanName = value => typeof value === 'string' ?
   Array.from(value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,10).join('') : ''
@@ -71,6 +71,11 @@ const counters = (v,keys,max) => Object.fromEntries(keys.map(k=>[k,int(v?.[k],ma
 export const skillsOf = s => counters(s,Object.keys(SKILLS),SKILL_CAP)
 export const statLine = s => counters(s,statKeys)
 export const battingAverage = s => s.ab ? (s.h/s.ab).toFixed(3).replace(/^0/,'') : '—'
+export function onBasePercentage(s){
+  const hbp=s.hbp||0
+  const attempts=s.ab+s.bb+hbp+(s.sf||0)
+  return attempts?((s.h+s.bb+hbp)/attempts).toFixed(3).replace(/^0/,''):'—'
+}
 export const skillEffect = (k,n) => '+' + +(SKILLS[k][3] * n).toFixed(3) + SKILLS[k][4]
 export function traitsFor(s) {
   const effect=k=>s[k]*SKILLS[k][3]
@@ -350,7 +355,7 @@ export function completeGame(c,g,id,{key,day=datestring(),seasonKey=null,random=
   if(g.innings===9)t.full++
   for(const k of statKeys)t[k]+=stats[k]
   const challenge=daily(c,day)
-  const dailyValue={...stats,field:stats.assists+stats.putouts,wins:Number(diff>0),on:stats.h+stats.bb,base:stats.h+stats.doubles+2*stats.triples+3*stats.hr}
+  const dailyValue={...stats,field:stats.assists+stats.putouts,wins:Number(diff>0),on:stats.h+stats.bb+stats.hbp,base:stats.h+stats.doubles+2*stats.triples+3*stats.hr}
   const completed=!challenge.done&&dailyValue[challenge.key]>=(challenge.key==='base'?2:1)
   if(completed)t.challenges++
   c.daily={day,done:completed||challenge.done}
@@ -370,8 +375,8 @@ export function completeGame(c,g,id,{key,day=datestring(),seasonKey=null,random=
   for(const a of earned)c.badges[a.id]=day
   const pay=matchPay(g,p,stats,diff)
   const {base,bonus,coins,opponents}=pay
-  const ranked=g.rankingSeason===(BETA?BETA_SEASON:RANK_SEASON)&&g.difficulty===GAME_LEVEL
-  const board=BETA?c.betaRanked:c.ranked
+  const ranked=g.rankingSeason===ACTIVE_SEASON&&g.difficulty===GAME_LEVEL
+  const board=activeRanks(c)
   if(ranked){
     board.games++
     for(const k of ['ab','h','hr','rbi'])board[k]+=stats[k]

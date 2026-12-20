@@ -1,4 +1,19 @@
-import { calls } from './calls.js?v=sport20'
+import { calls, plateCalls } from './calls.js?v=sport21'
+
+// One short field call per ruling. A steal may continue after that ruling.
+// Do not call a foul at contact, or repeat a call when the steal ends.
+export function plateCall(before, state) {
+  if (!before || before.phase === state.phase) return null
+  if (before.phase === 'foul') return state.phase === 'result' ? 'foul' : null
+  if (before.phase !== 'pitch' ||
+      !(state.phase === 'result' || state.phase === 'held' && state.stealPlay)) return null
+  const call = state.umpireCalls?.find(c => c.base === 4)?.kind
+  if (call === 'hbp' || state.message?.includes('觸身球')) return null
+  if (call === 'foul' || state.message?.includes('界外')) return 'foul'
+  if (call === 'ball' || /壞球|保送/.test(state.message)) return 'ball'
+  if (call === 'strike' || call === 'out' || /好球|落空|三振/.test(state.message)) return 'strike'
+  return null
+}
 
 // Only react to public events. In particular, no voice can give away a sign,
 // a queued steal, or the outcome of a fly ball before the umpire calls it.
@@ -38,6 +53,8 @@ export function commentary(before, state, variant = false) {
     return message === '高飛球' ? 'fly' : 'contact'
   }
   if (phase !== 'result') return null
+  if (message.includes('觸身球')) return 'hitByPitch'
+  if (message.includes('閃過') && !message.includes('保送') && !state.stealReport) return 'dodge'
   if (message.includes('場內全壘打')) return 'inpark'
   const runs = score[batting] - before.score[batting]
   if (message.includes('全壘打')) return runs === 4 ? 'slam' : variant ? 'hr' : 'hr2'
@@ -79,17 +96,18 @@ export function commentary(before, state, variant = false) {
 }
 
 const tracks = {
-  booth: './sound/booth.mp3?v=sport20',
-  stands: './sound/stands.mp3?v=sport20',
-  bat: './sound/crack.wav?v=sport20',
+  booth: './sound/booth.mp3?v=sport21',
+  plate: './sound/plate.mp3?v=sport21',
+  stands: './sound/stands.mp3?v=sport21',
+  bat: './sound/crack.wav?v=sport21',
 }
 
 export function createBooth(context, output, musicBus) {
   const buffers = {}, active = new Set()
   const crowdBus = context.createGain()
   crowdBus.connect(output)
-  let voice, bedUntil = 0, chantAt = 0, variant = false
-  let enabled = false, speaking = true, fans = true, latest = null
+  let voice, umpire, bedUntil = 0, chantAt = 0, variant = false
+  let enabled = false, speaking = true, calling = true, fans = true, latest = null
 
   // Start decoding once after a user gesture. The game never waits on audio.
   for (const [key, path] of Object.entries(tracks)) {
@@ -134,37 +152,62 @@ export function createBooth(context, output, musicBus) {
     sound.src.stop(t + .04)
   }
 
+  function makeRoom(start, end) {
+    // Duck the band slightly more during a quiet call. Avoid pumping the mix
+    // back up between the umpire and the Chinese play-by-play.
+    for (const [bus, level] of [[musicBus, .36], [crowdBus, .54]]) {
+      bus.gain.cancelScheduledValues(context.currentTime)
+      bus.gain.setTargetAtTime(level, Math.max(context.currentTime, start - .035), .035)
+      bus.gain.setTargetAtTime(1, end, .18)
+    }
+  }
+
+  function callPlate(key) {
+    if (!key || !calling || !enabled || !buffers.plate) return
+    const [offset, duration] = plateCalls[key]
+    const start = context.currentTime + .055
+    if (voice && voice.end > start) stop(voice)
+    voice = null
+    if (umpire && umpire.end > start) stop(umpire)
+    // Both recordings were matched at the same RMS before mixing.
+    umpire = clip('plate', start, offset, duration, .46)
+    umpire.fieldCall = true
+    makeRoom(start, umpire.end)
+  }
+
   function announce(key, priority) {
-    if (!speaking || !buffers.booth || !enabled) return
-    const [offset, duration] = calls[key]
-    let start = context.currentTime + .07
+    const track = key === 'hitByPitch' || key === 'dodge' ? 'plate' : 'booth'
+    if (!speaking || !buffers[track] || !enabled) return
+    const [offset, duration] = (track === 'plate' ? plateCalls : calls)[key]
+    const now = context.currentTime
+    let start = now + .07
+    const afterCall = umpire && umpire.end > start
+    if (afterCall) start = umpire.end + .045
     if (voice && voice.end > start) {
       if (priority < voice.priority || priority === 1) return
       if (voice.end - start < .32) start = voice.end + .04
       else stop(voice)
     }
-    voice = clip('booth', start, offset, duration, 1.04, 1.045)
+    voice = clip(track, start, offset, duration, 1.04, 1.045)
     voice.priority = priority
-    // Keep the crowd and band running, leaving the play-by-play enough
-    // space even when a home run triggers the loudest cheer.
-    for (const [bus, level] of [[musicBus, .38], [crowdBus, .58]]) {
-      bus.gain.cancelScheduledValues(context.currentTime)
-      bus.gain.setTargetAtTime(level, start - .035, .035)
-      bus.gain.setTargetAtTime(1, voice.end, .18)
-    }
+    makeRoom(afterCall ? now : start, voice.end)
   }
 
-  function sync(on, state, commentaryOn, standsOn) {
+  function sync(on, state, commentaryOn, standsOn, umpireOn = commentaryOn) {
     enabled = on
     latest = state
     speaking = commentaryOn
+    calling = umpireOn
     fans = standsOn
-    if (enabled && state && speaking && fans) return
+    if (enabled && state && speaking && calling && fans) return
     for (const sound of active) {
-      if (!enabled || !state || (!speaking && sound.key === 'booth') || (!fans && sound.key === 'stands')) stop(sound)
+      const silenced = sound.fieldCall ? !calling :
+        sound.key === 'stands' ? !fans : sound.key !== 'bat' && !speaking
+      if (!enabled || !state || silenced) stop(sound)
     }
-    if (!enabled || !state || !speaking) {
-      voice = null
+    if (!enabled || !state || !speaking) voice = null
+    if (!enabled || !state || !calling) umpire = null
+    if (!(voice?.end > context.currentTime || umpire?.end > context.currentTime)) {
       for (const bus of [musicBus, crowdBus]) {
         bus.gain.cancelScheduledValues(context.currentTime)
         bus.gain.setTargetAtTime(1, context.currentTime, .05)
@@ -175,13 +218,19 @@ export function createBooth(context, output, musicBus) {
     }
   }
 
-  function update(before, state) {
+  function update(before, state, callOnly = false) {
     latest = state
     if (!enabled) return
     const now = context.currentTime
     const switched = before?.phase !== state.phase
+    const ruling = plateCall(before, state)
+    callPlate(ruling)
+    if (callOnly) return
     const key = commentary(before, state, variant)
-    if (key) {
+    // Let the field call stand alone for routine pitches. Chinese commentary
+    // follows for context such as a corner, a walk, a full count or a strikeout.
+    const duplicate = ruling && ['ball','strike','strike2','foul','foul2'].includes(key)
+    if (key && !(duplicate && calling && buffers.plate)) {
       const priority = state.phase === 'over' ? 4 : state.phase === 'result' ? 3 : state.phase === 'ready' ? 1 : 2
       announce(key, priority)
       variant = !variant
