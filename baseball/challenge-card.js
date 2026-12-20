@@ -1,7 +1,7 @@
 // Loaded only when someone requests a card. The barcode is drawn locally.
-import {qrcode} from './qrcode.mjs?v=sport14'
-import {download} from './career-ui.js?v=sport14'
-import {awards,campaignMaximum} from './campaigns.mjs?v=sport14'
+import {qrcode} from './qrcode.mjs?v=sport15'
+import {download} from './career-ui.js?v=sport15'
+import {awards,campaignMaximum} from './campaigns.mjs?v=sport15'
 
 const gold='#ffd15f', cream='#fff9ef', mist='#bed6ef', ink='#091c33'
 const han='"Noto Sans TC","PingFang TC",sans-serif', latin='"Barlow",sans-serif'
@@ -84,7 +84,7 @@ async function drawRanks(ctx,text,rect,d){
   const category=d.title+'榜'
   const subtitle=d.minimum?'至少 '+d.minimum+' 打數':d.abbr==='G'?'現有球幣餘額':'累積生涯成績'
   await Promise.all([
-    document.fonts.load('900 64px '+han,category+subtitle+'全服排行榜第名等你來戰這次換你上場誰能搶下榜首掃碼看手機電腦都玩邀請朋友完賽後公開成績挑戰記錄我的'),
+    document.fonts.load('900 64px '+han,category+subtitle+'全服排行榜第名等你來戰這次換你上場誰能搶下榜首掃碼看手機電腦都玩邀請朋友完賽自動上榜挑戰記錄我的'),
     document.fonts.load('800 110px '+latin,'LEAGUE LEADERS '+d.abbr+'0123456789.,:/')
   ])
   function fit(value,x,y,px,limit,color,align='left'){
@@ -112,7 +112,7 @@ async function drawRanks(ctx,text,rect,d){
     text(day+'   '+two(stamp.getHours())+':'+two(stamp.getMinutes()),644,1136,33,mist,latin,false,'right')
   }else{
     text('誰能搶下榜首？',59,1016,70,gold)
-    text('完賽後公開成績，邀朋友來戰。',64,1120,36,mist,han,false)
+    text('完賽自動上榜，邀朋友來戰。',64,1120,36,mist,han,false)
   }
   rect(64,1219,12,58,gold)
   text('掃碼看榜',99,1246,43,gold)

@@ -1,5 +1,6 @@
-import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight} from './game.mjs?v=sport14'
-import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, pitchMultiplier, completionCoins} from './economy.mjs?v=sport14'
+import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport15'
+import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport15'
+import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport15'
 
 export const money=n=>n.toLocaleString('en-US')
 const guide={
@@ -15,9 +16,9 @@ export const wallet=c=>`<span class="wallet"><i aria-hidden="true">G</i><b>${mon
 // Plot a fixed-power pitch to the centre. Horizontal position follows flight
 // progress. The second axis follows the signed displacement along the break
 // direction, relative to a gravity-only ball with the same endpoints.
-export function movement(type,rank){
-  const speed=pitchSpeed(type,.5)
-  const pitch={type,speed,aim:[0,0],duration:RELEASE_DISTANCE*3.6/(speed*.95),spin:pitchMultiplier(rank)}
+export function movement(type,rank,condition=pitchCondition(0,traitsFor(skillsOf()))){
+  const speed=pitchSpeed(type,.5,false,condition.adjustment)
+  const pitch={type,speed,aim:[0,0],duration:RELEASE_DISTANCE*3.6/(speed*.95),spin:pitchSpin(type,rank,condition)}
   const pts=Array.from({length:81},(_,n)=>{
     const t=pitch.duration*n/80
     const a=pitchFlight(pitch,t).ball,b=pitchFlight({...pitch,spin:0},t).ball
@@ -27,9 +28,10 @@ export function movement(type,rank){
   const peak=pts.reduce((a,b)=>len(a)>len(b)?a:b)
   return {cm:len(peak).toFixed(1),dx:peak.x,dz:peak.z,values:pts.map(len)}
 }
-function paths(type,rank){
-  const current=movement(type,rank||1),next=movement(type,Math.min(10,Math.max(1,rank+1)))
-  const path=values=>values.map((n,i)=>(i?'L':'M')+(21+i*4.45).toFixed(1)+' '+(115-2.5*n).toFixed(1)).join(' ')
+function paths(type,rank,condition){
+  const current=movement(type,rank||1,condition),next=movement(type,Math.min(10,Math.max(1,rank+1)),condition)
+  const scale=Math.min(32,99/Math.max(1,...next.values))
+  const path=values=>values.map((n,i)=>(i?'L':'M')+(21+i*4.45).toFixed(1)+' '+(115-scale*n).toFixed(1)).join(' ')
   const d=path(next.values)
   const level=rank?rank===10?'已滿級':'升級預覽':'學會後'
   return `<div class="pitch-plot">
@@ -41,7 +43,7 @@ function paths(type,rank){
       ${rank&&rank<10?`<path d="${path(current.values)}" fill="none" stroke="#febf56" stroke-width="2.5" stroke-dasharray="6 4"/>`:''}
       <path d="${d}" stroke="#80f8dc" stroke-width="3.5" fill="none" stroke-linecap="round"/>
       <circle r="4" cx="21" cy="115" fill="#b9cde5"/><circle r="4" cx="377" cy="115" fill="#fff"/>
-      <circle class="trace-dot" r="5" fill="white" stroke="#50debc" stroke-width="2" cx="199" cy="${115-2.5*next.values[40]}"/>
+      <circle class="trace-dot" r="5" fill="white" stroke="#50debc" stroke-width="2" cx="199" cy="${115-scale*next.values[40]}"/>
       <g fill="#bed1e1" font-size="12"><text x="8" y="136">出手</text><text x="390" y="136" text-anchor="end">本壘</text></g>
     </svg>
     <div><span>最大位移</span>${rank&&rank<10?`<span class="prior">${current.cm}</span> → `:''}<b>${next.cm} cm</b><small>${level}</small></div>
@@ -75,6 +77,8 @@ export function pointsOffer(c,ctx){
 }
 export function arsenal(c,ctx){
   const type=ctx.pitch,rank=c.pitches[type],pitch=PITCHES[type]
+  const {level,skills}=playerBuild(c),condition=pitchCondition(0,traitsFor(skills),level)
+  const speed=power=>pitchSpeed(type,power,false,condition.adjustment)
   return `<header class="shop-head">${shopTabs('shop')}${wallet(c)}</header>
     <div class="arsenal">
       <div class="arsenal-list">${PITCH_KEYS.map((code,i)=>{
@@ -85,20 +89,20 @@ export function arsenal(c,ctx){
         </button>`
       }).join('')}</div>
       <section class="pitch-focus">
-        <header><h3>${pitch.name}</h3><b>${rank?'LV. '+rank+' / '+PITCH_CAP:'尚未學習'}</b><span>${pitch.low} – ${pitch.high} km/h</span></header>
+        <header><h3>${pitch.name}</h3><b>${rank?'LV. '+rank+' / '+PITCH_CAP:'尚未學習'}</b><span>${speed(0)} – ${speed(1)} km/h</span></header>
         <div class="pitch-levels">${Array.from({length:PITCH_CAP},(_,i)=>`<i class="${i<rank?'on':i===rank?'next':''}"></i>`).join('')}</div>
-        <p>${guide[type][1]}</p>
-        ${paths(type,rank)}
+        <p>${type==='fast'?'初始直球沒有尾勁。練球威能加快球速，升級直球或變化幅度能增加尾勁。':guide[type][1]}</p>
+        ${paths(type,rank,condition)}
         ${offer(c,type,ctx)}
       </section>
     </div>
-    <p class="shop-note">每升一級增加初始位移的 5%，最高 +45%。圖中以標準能力、50% 力道投向正中，顯示與無旋轉球路的距離。新球種從下一場生效。</p>
+    <p class="shop-note">按目前能力、滿體力估算。圖中以 50% 力道投向正中，顯示球路偏離自然下墜的距離。球種升級增加位移，下一場生效。</p>
     <details class="pay-note"><summary>如何賺球幣？</summary>
-      <p>完賽及商城連動活動都能賺球幣。1、3、6、9 局完賽分別保底 120、240、340、420。真人對戰依參與人數和對手平均等級額外加給，敗方也能領。1、3、6、9 局賽中，自己和至少一位對手分別須有 1、1、2、3 局實際操作。個人表現、勝場與職業難度另計。預估場數只算九局保底。</p>
+      <p>完賽及商城連動活動都能賺球幣。1、3、6、9 局完賽分別保底 120、240、340、420。真人對戰依參與人數和對手平均等級額外加給，敗方也能領。1、3、6、9 局賽中，自己和至少一位對手分別須有 1、1、2、3 局實際操作。個人表現和勝場另計。預估場數只算九局保底。</p>
     </details>`
 }
 
-import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport14'
+import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport15'
 
 const shopTabs=active=>`<div role="group" class="shop-tabs" aria-label="商城">
   <button data-tab="shop" aria-pressed="${active==='shop'}">球種商店</button>

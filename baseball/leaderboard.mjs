@@ -1,4 +1,5 @@
-import {cleanName,progress,battingAverage} from './career.mjs?v=sport14'
+import {RANK_SEASON,emptyRanks} from './economy.mjs?v=sport15'
+import {cleanName,progress,battingAverage} from './career.mjs?v=sport15'
 
 export const CATEGORIES={
   avg:['打擊率','AVG'],hr:['全壘打','HR'],rbi:['打點','RBI'],
@@ -19,8 +20,8 @@ const count=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max
 // The only projection allowed to leave a career. Never spread a profile or
 // its totals, backup, partner receipts, match IDs or pitch purchases.
 export function publicScore(c){
-  const {games,ab,h,hr,rbi}=c.totals
-  return {name:label(c.name),club:c.club,level:progress(c).lv,games,ab,h,hr,rbi,coins:c.coins,
+  const {games,ab,h,hr,rbi,coins}=c.ranked?.season===RANK_SEASON?c.ranked:emptyRanks()
+  return {name:label(c.name),club:c.club,level:progress(c).lv,games,ab,h,hr,rbi,coins,
     avg:averageKey(h,ab),avg10:averageKey(h,ab,10)}
 }
 export function validScore(s){

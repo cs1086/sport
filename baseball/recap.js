@@ -1,6 +1,6 @@
-import { CLUBS, battingAverage } from './career.mjs?v=sport14'
-import { PITCHES } from './game.mjs?v=sport14'
-import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport14'
+import { CLUBS, battingAverage } from './career.mjs?v=sport15'
+import { PITCHES } from './game.mjs?v=sport15'
+import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport15'
 const names=g=>(g.clubs||[0,1]).map(id=>CLUBS[id])
 const hits=(g,t)=>g.players.reduce((n,p)=>n+(p.team===t?g.stats[p.id]?.h||0:0),0)
 export function boxscore(g) {
@@ -23,7 +23,7 @@ function payDetails(a,g,id){
   const us=g.players.find(p=>p.id===id).team
   const margin=g.score[us]-g.score[1-us],vs=a.opponents
   const labels={length:g.innings+' 局完賽',players:'真人對戰 +'+vs.percent+'%',performance:'個人表現',
-    result:margin>0?'勝場':margin<0?'敗場':'和局',difficulty:'職業難度'}
+    result:margin>0?'勝場':margin<0?'敗場':'和局'}
   const rows=[...a.rows,['milestone',a.rewards,0]]
   return `<details class="pay-breakdown">
     <summary>${vs.people?'真人 '+vs.people+' 人 · 對手平均 Lv. '+vs.level+' · 加成 +'+vs.percent+'%':'完賽獎勵'}　查看明細</summary>

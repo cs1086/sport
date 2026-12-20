@@ -1,5 +1,5 @@
-import { Game, PITCHES, POS } from './game.mjs?v=sport14'
-import { CHECKPOINT, CLUBS, DIFFICULTY, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport14'
+import { Game, PITCHES, POS } from './game.mjs?v=sport15'
+import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport15'
 
 // A save point always starts at a dead ball. No timer, uncommitted throw,
 // private input, or object reference from a live play is serialized.
@@ -7,7 +7,7 @@ export function saveGame(game,profile,options) {
   if(game.practice||game.phase!=='ready'&&game.phase!=='result')return null
   const {matchId,inning,innings,batting,outs,score,strikes,balls,cursors,sequence,line,errors,
     workload,stats,pitchHistory,pitchReview,lastPitch,log,scouting}=game
-  return JSON.stringify({version:1,matchId,profile,options,inning,innings,batting,outs,score,strikes,balls,
+  return JSON.stringify({version:1,rankingSeason:game.rankingSeason,matchId,profile,options,inning,innings,batting,outs,score,strikes,balls,
     cursors,sequence,line,errors,workload,stats,pitchHistory,pitchReview,lastPitch,log,scouting,
     started:[...game.startedBatting],runners:game.runners.map(({id,start,credit})=>({id,start,credit})),
     next:game.phase==='result',endAtBat:!!game.endAtBat})
@@ -30,7 +30,7 @@ export function loadGame(raw) {
   function uintValue(n){return uint(n)}
   const profile={id:p.id,team:p.team,pos:p.pos,name:cleanName(p.name)||'小海'}
   const options={...cleanBuild(o),stance:stanceOf(o.stance),number:uint(o.number,99)?o.number:0,
-    difficulty:Object.hasOwn(DIFFICULTY,o.difficulty)?o.difficulty:'standard'}
+    difficulty:'standard'}
   if(o.clubs){
     if(!pair(o.clubs,n=>uint(n,CLUBS.length-1))||o.clubs[0]===o.clubs[1])throw Error('球團資料錯誤')
     if(o.lineup!=null&&!validOrder(o.lineup))throw Error('打序錯誤')
@@ -40,6 +40,9 @@ export function loadGame(raw) {
     options.seasonKey=o.seasonKey
   }
   const game=new Game([profile],innings,Math.random,options)
+  // Preserve old checkpoints for personal play but keep pre-reset innings
+  // out of the new competition, including after a second save.
+  if(s.rankingSeason!==game.rankingSeason)game.rankingSeason=null
   if(!pair(s.cursors,(n,t)=>uint(n,game.order[t].length-1))||s.runners.length>3||
     new Set(s.runners.map(r=>r.start)).size!==s.runners.length||
     new Set(s.runners.map(r=>r.id)).size!==s.runners.length||

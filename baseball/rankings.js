@@ -1,14 +1,20 @@
-import {CLUBS} from './career.mjs?v=sport14'
-import {CATEGORIES,rankField,boardLink,publicScore,validScore,placeScores,printValue,minAtBats,isRate} from './leaderboard.mjs?v=sport14'
-import {safe,crest} from './career-ui.js?v=sport14'
+import {CLUBS,SAVE_KEY} from './career.mjs?v=sport15'
+import {CATEGORIES,rankField,boardLink,publicScore,validScore,placeScores,printValue,minAtBats,isRate} from './leaderboard.mjs?v=sport15'
+import {safe,crest} from './career-ui.js?v=sport15'
 
-const PREF='sunport.rank.1'
+const PREF='sunport.rank.standard1'
 const cacheLife=120000
-const online=()=>import('./ranking-cloud.js?v=sport14')
+const cloudFile='./ranking-cloud.js?v=sport15'
+let tries=0
+const online=async()=>{
+  // Browsers may cache a failed module load after the first offline game.
+  const suffix=tries?(cloudFile.includes('?')?'&':'?')+'retry='+tries:''
+  try{return await import(cloudFile+suffix)}catch(e){tries++;throw e}
+}
 const money=x=>x.toLocaleString('en-US')
 const hint=key=>({
-  avg:'安打 ÷ 打數，零打數不排名',hr:'生涯全壘打總數',rbi:'生涯打點總數',h:'生涯安打總數',
-  coins:'目前球幣餘額，包含連動獎勵',games:'已完成的比賽，含勝、和、敗'
+  avg:'安打 ÷ 打數，零打數不排名',hr:'本期全壘打總數',rbi:'本期打點總數',h:'本期安打總數',
+  coins:'本期新獲得且未花用的球幣，含連動獎勵',games:'本期完成的比賽，含勝、和、敗'
 })[key]
 async function within(promise,ms){
   let timer
@@ -17,14 +23,15 @@ async function within(promise,ms){
   })])}finally{clearTimeout(timer)}
 }
 const readKey=()=>new URLSearchParams(location.search).get('sort')
-const canPublish=s=>validScore(s)&&(s.games>0||s.coins>0)
+const eligible=(s,pref)=>validScore(s)&&(s.games>0||s.coins>0||!!pref.last)
+const pending=(s,pref)=>eligible(s,pref)&&pref.last!==JSON.stringify(s)
 const rateDetail=(s,key)=>isRate(key)?money(s.h)+' 安 / '+money(s.ab)+' 打數':key==='games'?money(s.ab)+' 打數':money(s.games)+' 場'
 const timeOf=ts=>new Date(ts).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false})
 function errorText(err){
-  if(err?.message==='ranking-login')return '找不到這台裝置的上榜憑證，請使用最初公開成績的瀏覽器。'
-  if(err?.code==='permission-denied')return '無法更新。請確認生涯紀錄完整，匯入較舊進度時請先撤下原本的成績。'
-  if(err?.message==='ranking-storage')return '無法在瀏覽器保留上榜設定，請確認本機儲存空間可用。'
-  return '這次沒有同步成功。生涯進度仍在本機，可稍後再試。'
+  if(err?.message==='ranking-login')return '找不到原本的上榜憑證，請使用同一個瀏覽器繼續比賽。'
+  if(err?.code==='permission-denied')return '無法更新。較舊的存檔不能覆蓋已上榜的累計成績。'
+  if(err?.message==='ranking-storage')return '無法保留上榜憑證，請確認瀏覽器可使用本機儲存空間。'
+  return '進度已保留在本機，連線恢復後會自動補傳。'
 }
 
 function list(rows,key){
@@ -41,7 +48,7 @@ function list(rows,key){
 export function leaderboard({store,storage}){
   const cache=new Map()
   let root=null,category=rankField(readKey()),qualified=category==='avg'&&new URLSearchParams(location.search).get('min')==='10'
-  let confirm='',feedback=''
+  let feedback='',retries=0
   let writing=false,reading=false,failure='',readSequence=0,scheduled
   const field=()=>rankField(category,qualified)
   const visible=()=>root?.isConnected&&root.closest('dialog')?.open
@@ -49,35 +56,42 @@ export function leaderboard({store,storage}){
     try{
       const saved=JSON.parse(storage.getItem(PREF))
       if(typeof saved?.uid==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(saved.uid))
-        return {uid:saved.uid,on:saved.on===true,last:typeof saved.last==='string'?saved.last:''}
+        return {uid:saved.uid,last:typeof saved.last==='string'&&saved.last!=='pending'?saved.last:''}
     }catch{}
-    return {uid:'',on:false,last:''}
+    return {uid:'',last:''}
   }
   function remember(value){
     try{
-      if(value)storage.setItem(PREF,JSON.stringify(value))
-      else storage.removeItem(PREF)
+      const json=JSON.stringify(value)
+      storage.setItem(PREF,json)
+      if(storage.getItem(PREF)!==json)throw Error()
     }catch{throw Error('ranking-storage')}
   }
   function panel(){
     return '<section id="rankings" aria-label="全服排行榜"></section>'
   }
   function posted(board,pref,current){
-    if(!pref.on||failure||pref.last!==JSON.stringify(current))return null
+    if(!pref.uid||failure||pref.last!==JSON.stringify(current))return null
     return board?.rows.find(r=>r.mine)||board?.own
   }
+  function status(){
+    const label=document.querySelector('#rankSync')
+    if(!label||label.dataset.legacy)return
+    const current=publicScore(store.current),pref=settings()
+    label.textContent=store.temporary?'暫時無法同步排行，請確認瀏覽器可儲存進度。':
+      !eligible(current,pref)?'':!pending(current,pref)?'已自動更新全服排行':
+      writing?'正在同步全服排行…':feedback||'成績待同步，連線後自動上榜。'
+  }
   function render(){
+    status()
     if(!root?.isConnected)return
     const oldFocus=root.contains(document.activeElement)?document.activeElement.dataset.rankDo:null
     const pref=settings(),current=publicScore(store.current),f=field()
     const board=cache.get(f),own=board?.rows.find(r=>r.mine)||board?.own
     const personal=posted(board,pref,current)
     const needed=Math.max(0,minAtBats(f)-current.ab)
-    const state=needed?'還差 '+needed+' 打數':!pref.uid?'未公開':!pref.on?'暫停同步':writing?'更新中':own?'第 '+money(own.rank)+' 名':reading?'查詢中':'待更新'
-    const explain=confirm==='remove'
-      ?'撤下後會刪除這台裝置的公開榜單紀錄。本機生涯、球幣和成就都會保留。'
-      :'同意公開球員暱稱、球團、等級、打數、安打、全壘打、打點、完賽場次和球幣餘額。之後自動更新，隨時可撤下。更新和撤榜需要這個瀏覽器的憑證，匯出備份不包含憑證。清除網站資料前請先撤下。'
-    const disabled=writing?'disabled':''
+    const state=needed?'還差 '+needed+' 打數':!eligible(current,pref)?'尚無成績':
+      writing?'同步中':pending(current,pref)?'待同步':own?'第 '+money(own.rank)+' 名':reading?'查詢中':'待更新'
     const detail=money(current.h)+' 安 / '+money(current.ab)+' 打數'
     root.innerHTML=`<header class="rank-head">
       <div><small>LEAGUE LEADERS</small><h2>全服排行榜</h2></div>
@@ -92,26 +106,17 @@ export function leaderboard({store,storage}){
     <section class="my-rank">
       <div>${crest(current.club)}<span><small>我的排名</small><strong data-my-place>${state}</strong></span></div>
       <div><span><b>${printValue(current,category)}</b><small>${isRate(f)?detail:CATEGORIES[category][0]}</small></span></div>
-      <div class="rank-ops">
-        ${!pref.on?`<button class="gold" data-rank-do="offer" ${disabled}>公開成績</button>`:''}
-        ${pref.uid?`<button data-rank-do="remove" ${disabled}>撤下成績</button>`:''}
-      </div>
     </section>
-    ${confirm?`<section class="rank-confirm">
-      <p>${explain}</p>
-      <div><button data-rank-do="cancel">取消</button>
-      <button class="gold" data-rank-do="confirm">${confirm==='remove'?'確認撤下':'同意並上榜'}</button></div>
-    </section>`:''}
-    <div id="rankStatus" role="status" data-error="${!!failure}">${failure||feedback||(!pref.on&&!canPublish(current)?'完成一場比賽或取得球幣，就可以選擇公開成績。':'')}</div>
+    <div id="rankStatus" role="status" data-error="${!!failure}">${failure||feedback||(writing?'正在同步全服成績…':eligible(current,pref)?'成績自動同步至全服。':'完賽或取得球幣後會自動上榜。')}</div>
     <div class="rank-rule"><span>${hint(category)}</span>
       ${isRate(f)?`<button data-rank-do="filter" aria-pressed="${qualified}">${qualified?'✓ ':''}滿 10 打數</button>`:''}
     </div>
     <div class="rank-results" aria-busy="${reading}">
       ${board?.rows.length?list(board.rows,category):
         `<div class="rank-empty"><b>${reading?'正在讀取排行…':failure?'暫時無法取得排行':'還沒有人上榜'}</b>
-         <span>${reading?'':failure?'請檢查網路，稍後再更新。':isRate(f)?'累積 '+minAtBats(f)+' 個打數後，公開成績即可參加。':'從球員生涯公開成績，爭取第一名。'}</span></div>`}
+         <span>${reading?'':failure?'請檢查網路，稍後再更新。':isRate(f)?'累積 '+minAtBats(f)+' 個打數後自動列入排行。':'打完一場比賽，爭取第一名。'}</span></div>`}
     </div>
-    <p class="rank-foot">列出全服前 20 位與你的名次。同分並列。${isRate(f)?'打擊率顯示三位小數，排名比較到小數第六位。':''}只統計玩家公開的生涯紀錄。練習與挑戰不計入完賽。${pref.on?'已開啟自動同步。':''}</p>`
+    <p class="rank-foot">本期只計改版後開打的標準賽事與新獲得的球幣。列出全服前 20 位與你的名次。同分並列。${isRate(f)?'打擊率顯示三位小數，排名比較到小數第六位。':''}球員暱稱、球團、等級、完賽場次、打數、安打、全壘打、打點與本期球幣餘額會自動公開。練習與挑戰不計入完賽。</p>`
     if(oldFocus)root.querySelector('[data-rank-do="'+oldFocus+'"]')?.focus({preventScroll:true})
   }
   async function invite(button){
@@ -133,7 +138,7 @@ export function leaderboard({store,storage}){
       message='我在貓哥野球'+label+'拿到第 '+data.place+' 名，換你上場！'
     }
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport14')
+      const {openCard}=await import('./challenge-card.js?v=sport15')
       await openCard(data,url,message+' '+url,button)
     }catch{
       feedback='無法製作圖卡，請稍後重試。'
@@ -159,82 +164,68 @@ export function leaderboard({store,storage}){
       if(id===readSequence){reading=false;render()}
     }
   }
-  function schedule(){
+  function schedule(delay=0){
     clearTimeout(scheduled)
-    const pref=settings()
-    if(!pref.on||pref.last===JSON.stringify(publicScore(store.current)))return
-    scheduled=setTimeout(()=>void sync('auto'),950)
+    const current=publicScore(store.current)
+    if(store.temporary||!pending(current,settings()))return
+    if(navigator.onLine===false){feedback=errorText();render();return}
+    scheduled=setTimeout(sync,delay)
   }
-  async function sync(request){
-    if(writing)return
-    const before=settings()
-    if(request==='auto'&&!before.on)return
-    const intended=JSON.stringify(publicScore(store.current))
-    writing=true;feedback='';failure='';render()
-    async function transmit(){
-      // Recheck under the lock. Another tab may have withdrawn, imported
-      // a backup or already published this result while we were waiting.
-      const original=settings()
-      if(original.uid!==before.uid||original.on!==before.on)return false
-      store.refresh()
-      const score=publicScore(store.current)
-      const serial=JSON.stringify(score)
-      if(request==='auto'&&original.last===serial)return false
-      if(request==='publish'&&serial!==intended){feedback='生涯有變更，請核對後重新公開。';return false}
-      if(request!=='remove'&&!validScore(score)){feedback='請確認球員紀錄完整，再試一次。';return false}
-      if(request==='publish'&&!canPublish(score)){feedback='請先完賽或取得球幣後再公開。';return false}
-      if(!storage||request!=='remove'&&store.temporary)throw Error('ranking-storage')
-      const api=await online()
-      const uid=original.uid||await api.owner(request==='publish')
-      if(!uid)throw Error('ranking-login')
-      if(request==='remove'){
-        await api.withdraw(uid)
-        remember(null)
-        feedback='已從全服榜撤下，本機進度不變。'
-      }else{
-        const now=settings()
-        if(now.uid!==original.uid||now.on!==original.on)return false
-        store.refresh()
-        if(serial!==JSON.stringify(publicScore(store.current))){
-          if(request==='auto')schedule()
-          else feedback='生涯有變更，請核對後重新公開。'
-          return false
-        }
-        // Save the reference before submitting, so a response lost in
-        // transit cannot leave the player without a withdrawal button.
-        // Only a successful commit enables future automatic updates.
-        if(request==='publish')remember({uid,on:false,last:'pending'})
-        await api.publish(uid,score,request==='publish')
-        const latest=settings()
-        if(latest.uid===uid&&(request==='publish'?latest.last==='pending':latest.on)){
-          remember({uid,on:true,last:serial})
-        }
-        feedback='已更新全服排行。'
-      }
-      return true
+  async function transmit(){
+    // Recheck the saved career under the same lock across all tabs. A
+    // completed match must never be replaced by an older tab's snapshot.
+    store.refresh()
+    const previous=settings(),score=publicScore(store.current)
+    if(!pending(score,previous))return false
+    if(!storage||store.temporary)throw Error('ranking-storage')
+    const serial=JSON.stringify(score)
+    if(previous.last){
+      let old
+      try{old=JSON.parse(previous.last)}catch{}
+      if(validScore(old)&&['games','ab','h','hr','rbi'].some(k=>score[k]<old[k]))
+        throw Object.assign(Error('ranking-older'),{code:'permission-denied'})
     }
+    const api=await online()
+    const uid=await api.owner(!previous.uid)
+    if(!uid||previous.uid&&uid!==previous.uid)throw Error('ranking-login')
+    store.refresh()
+    if(serial!==JSON.stringify(publicScore(store.current))||store.temporary)return false
+    const now=settings()
+    if(now.uid!==previous.uid||now.last!==previous.last)return false
+    // Keep the identity through lost responses. Retrying the initial write
+    // reuses the existing row instead of adding a second player.
+    if(!previous.uid)remember({uid,last:''})
+    await api.publish(uid,score,!previous.last)
+    if(settings().uid!==uid)return false
+    remember({uid,last:serial})
+    return true
+  }
+  async function sync(){
+    if(writing)return
+    writing=true;feedback='';render()
+    let retry=0
     try{
-      const success=await (navigator.locks?.request
-        ?navigator.locks.request(PREF,transmit):transmit())
-      if(success){
+      const sent=await (navigator.locks?.request?navigator.locks.request(PREF,transmit):transmit())
+      retries=0
+      if(sent){
+        feedback='已自動更新全服排行。'
         cache.clear()
-        schedule()
         if(visible())void load(true)
       }
     }catch(e){
-      const pref=settings()
-      if(request==='publish'&&pref.last==='pending'&&!before.uid&&e?.code==='permission-denied'){
-        try{remember(null)}catch{}
-      }
       feedback=errorText(e)
+      retry=e?.code==='permission-denied'||['ranking-login','ranking-storage'].includes(e?.message)?
+        -1:Math.min(300000,3000*2**Math.min(7,retries++))
     }finally{
       writing=false
+      store.refresh()
+      if(retry>=0)schedule(retry)
       render()
     }
   }
   function mount(body){
     root=body.querySelector('#rankings')
-    confirm='';feedback=''
+    if(visible())schedule()
     root.onclick=e=>{
       const b=e.target.closest('[data-rank-do]')
       if(!b||b.disabled)return
@@ -242,51 +233,31 @@ export function leaderboard({store,storage}){
       e.stopPropagation()
       if(action==='card')return void invite(b)
       feedback=''
-      if(action==='offer'||action==='remove'){
-        if(action==='offer'&&!canPublish(publicScore(store.current))){
-          feedback='請先完賽或取得球幣後再公開。';render();return
-        }
-        confirm=action;render()
-        root.querySelector('.rank-confirm')?.scrollIntoView({block:'nearest'})
-        return
-      }
-      if(action==='confirm'&&confirm){
-        const type=confirm;confirm=''
-        void sync(type==='offer'?'publish':'remove')
-        return
-      }
-      confirm=''
-      if(action==='cancel')return render()
       if(action==='filter')qualified=!qualified
       else if(Object.hasOwn(CATEGORIES,action))category=action
-      else if(action==='refresh'){
-        const pref=settings()
-        if(pref.on&&pref.last!==JSON.stringify(publicScore(store.current)))return void sync('auto')
-      }
+      else if(action==='refresh')schedule()
       void load(action==='refresh')
     }
     void load()
   }
   store.subscribe(reason=>{
-    if(reason==='restore'){
-      const pref=settings()
-      if(pref.on||pref.last==='pending')try{remember({...pref,on:false,last:''})}catch{}
-      clearTimeout(scheduled)
-      cache.clear()
-    }else schedule()
+    if(reason==='restore')cache.clear()
+    retries=0;feedback=''
+    schedule()
     if(visible())render()
   })
-  window.addEventListener('online',()=>{schedule();if(visible())void load(true)})
+  window.addEventListener('online',()=>{retries=0;schedule();if(visible())void load(true)})
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)return
     schedule()
     if(visible()&&!writing&&!reading)void load()
   })
   window.addEventListener('storage',event=>{
+    if(event.key===SAVE_KEY){store.refresh();schedule(300);return}
     if(event.key!==PREF&&event.key!==null)return
-    cache.clear()
+    feedback='';cache.clear()
     if(visible())void load(true)
   })
   schedule()
-  return {panel,mount}
+  return {panel,mount,status}
 }

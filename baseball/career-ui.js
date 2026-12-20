@@ -1,13 +1,13 @@
 import {
-  completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, DIFFICULTY, FACILITIES,
+  completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
-  signClub, skillEffect, SKILLS, standings, train, upgradeCost, battingAverage
-} from './career.mjs?v=sport14'
-import {buyPitch,buyPoint} from './economy.mjs?v=sport14'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport14'
-import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport14'
-import {dailyTrack} from './drills.mjs?v=sport14'
-import {highlightLimit} from './highlights.js?v=sport14'
+  signClub, skillEffect, velocityBonus, SKILLS, standings, train, upgradeCost, battingAverage
+} from './career.mjs?v=sport15'
+import {buyPitch,buyPoint} from './economy.mjs?v=sport15'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport15'
+import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport15'
+import {dailyTrack} from './drills.mjs?v=sport15'
+import {highlightLimit} from './highlights.js?v=sport15'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -80,8 +80,6 @@ function overview(c,ctx) {
       <div class="selectors">
         ${section('單人局數','<small>完賽 +'+completionXP[ctx.innings]+' XP · '+completionCoins[ctx.innings]+' 球幣</small>')}
         <div>${LENGTHS.map(n=>`<button data-length="${n}"${selection(n,ctx.innings)}>${n} 局</button>`).join('')}</div>
-        ${section('對戰難度','<small>'+(c.difficulty==='pro'?'隱藏落點 · 基礎 XP +25%':c.difficulty==='rookie'?'自動瞄準 · 自己揮棒':'手動瞄準 · 提示進壘點')+'</small>')}
-        <div>${Object.entries(DIFFICULTY).map(([k,n])=>`<button data-difficulty="${k}"${selection(k,c.difficulty)}>${n}</button>`).join('')}</div>
       </div>
       <div class="mission">
         ${section('每日挑戰','<small>'+datestring().slice(5).replace('-',' / ')+'</small>')}
@@ -96,19 +94,19 @@ function overview(c,ctx) {
 function training(c,ctx) {
   const p=progress(c)
   return `<div class="rank-strip">${xpMeter(p)}<strong>可用技能點　<b>${p.points}</b></strong></div>
-    <p>每升一級獲得 1 點，最高 ${LEVEL_CAP} 級。按 − 免費取回點數。單人和連線比賽從下一場套用。</p>
+    <p>每級獲得 1 點，可按 − 取回。下一場生效。滿體力直球上限 <strong data-fastball-max>${130+velocityBonus(p.lv,c.skills.velocity)} km/h</strong>，練到 99 級、球威 20 點可達 170 km/h。</p>
     ${pointsOffer(c,ctx)}
     <div class="builds"><small>分配剩餘點數</small>${Object.entries(BUILDS).map(([id,[name]])=>`<button data-build="${id}"${disabled(!p.points)}>${name}</button>`).join('')}
       <button data-refund="yes"${disabled(p.points===p.total)}>全部取回</button>
     </div>
     <div class="attributes">${Object.entries(SKILLS).map(([k,[label,category,unit]])=>{
       const n=c.skills[k]
-      return `<section><div><small>${category}</small><strong>${label}</strong><span>${unit}　${skillEffect(k,n)}</span></div>
+      return `<section><div><small>${category}</small><strong>${label}</strong><span>${unit}　${skillEffect(k,k==='velocity'?Math.min(p.lv-1,n):n)}</span></div>
       <div><button data-minus="${k}" aria-label="減少${label}"${disabled(n<1)}>−</button>
         <div class="rank-pips"><b>${n} <small>/ ${SKILL_CAP}</small></b><div>${Array.from({length:SKILL_CAP},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div></div>
         <button data-plus="${k}" aria-label="提升${label}"${disabled(p.points===0||n>=SKILL_CAP)}>+</button></div></section>`
     }).join('')}</div>
-    <p>球團賽另計設施加成，5 級開啟球團專長，單項合計最高 ${SKILL_CAP} 點。</p>`
+    <p>每升一級可發揮 1 點球威，每點增加 1 km/h。變化幅度也會增強直球尾勁。球團賽 5 級開啟球團專長，設施另計，單項最高 ${SKILL_CAP} 點。</p>`
 }
 
 function league(c,ctx) {
@@ -196,7 +194,7 @@ function records(c){
         ['九局完賽',t.full],['球季冠軍',t.titles]].map(([n,v])=>`<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>
       ${c.honours.length?section('歷年戰績')+c.honours.map(h=>`<p>第 ${h.year} 季　${CLUBS[h.club].short} 第 ${h.rank} 名　冠軍 ${CLUBS[h.champion].short}</p>`).join(''):''}
       ${section('本機存檔')}
-      <p>換裝置前請先撤下公開成績並匯出備份。備份包含球員、球季、球幣、球種和連動紀錄，不含未完賽事、上榜憑證與珍藏。</p>
+      <p>換裝置前請先匯出備份。排行以瀏覽器識別，換裝置可能產生新名次。備份包含球員、球季、球幣、球種和連動紀錄，不含未完賽事、上榜憑證與珍藏。</p>
       <div class="backup"><button id="exportCareer">匯出備份</button><button id="importCareer">匯入備份</button></div>
       <input type="file" id="readFile" accept=".json,application/json" hidden>
       <div id="restorePrompt"></div>
@@ -239,11 +237,8 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     $('#todayNote').textContent=best?'最佳 '+best.total:'今日十球'
     $('#careerLevel').textContent=p.lv
     $('#careerProgress').style.width=(p.need?100*p.left/p.need:100)+'%'
-    $('#soloLevel').textContent='單人 · '+DIFFICULTY[c.difficulty]
-    $('#miniLevel').textContent=DIFFICULTY[c.difficulty]+' ▾'
     $('#skillCount').textContent=p.points?p.points+' 點可用':'商城與連動'
     $('#clubLabel').textContent=c.season.champion===null?'球團賽季':'新球季'
-    $('#firstAtBat').hidden=!!saved||c.totals.games>0
     $('#resumeSlot').hidden=!saved
     if(saved)$('#resumeSlot span').textContent='續打 '+saved.game.inning+' 局'+(saved.game.batting?'下':'上')
     $('#storageFlag').hidden=!store.temporary
@@ -351,7 +346,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
         if(file.size>512000)throw Error()
         const next=readCareer(await file.text())
         if(!prompt.isConnected)return
-        prompt.innerHTML=`<p>將以 ${safe(next.name)}（LV. ${progress(next).lv}，${next.totals.games} 場）取代現有生涯和未完賽事。請確認已匯出原存檔。匯入會暫停排行榜自動同步，先前公開的成績會保留。</p><button id="restoreNow">確定匯入</button>`
+        prompt.innerHTML=`<p>將以 ${safe(next.name)}（LV. ${progress(next).lv}，${next.totals.games} 場）取代現有生涯和未完賽事。請確認已匯出原存檔。匯入後會自動同步排行。較舊的累計成績無法覆蓋現有排行。</p><button id="restoreNow">確定匯入</button>`
         $('#restoreNow').onclick=()=>{
           try{
             store.restore(next)
@@ -374,7 +369,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport14')
+      const {openCard}=await import('./challenge-card.js?v=sport15')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{
@@ -417,7 +412,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     const clubs=league?fixture(c):null
     if(league&&!clubs)return
     const selected=slot?.profile
-    const options=slot?.options||{...playerBuild(c),number:c.number,stance:c.stance,difficulty:c.difficulty,
+    const options=slot?.options||{...playerBuild(c),number:c.number,stance:c.stance,difficulty:'standard',
       ...(league?{clubs,lineup:c.lineup,facilities:c.facilities,seasonKey:fixtureKey(c)}:{})}
     panel.close()
     enter({name:selected?.name||c.name,team:selected?.team??clubs?.indexOf(c.club),pos:selected?.pos||c.position,
@@ -467,7 +462,6 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     else if(d.upgrade)store.update(c=>improve(c,d.upgrade))
     else if(d.club)store.update(c=>signClub(c,+d.club))
     else if(d.length)setLength(+d.length)
-    else if(d.difficulty)store.update(c=>{c.difficulty=d.difficulty})
     else return
     redraw(active,true)
   }

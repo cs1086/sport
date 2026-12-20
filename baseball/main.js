@@ -1,17 +1,17 @@
-import * as field from './ballpark.js?v=sport14';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport14';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport14';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport14';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport14';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport14';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport14';
-import {leaderboard} from './rankings.js?v=sport14';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport14';
-import { receiveFrames, streamVersion } from './stream.js?v=sport14';
-import { installReplay } from './replay.js?v=sport14';
-import { createHighlights } from './highlights.js?v=sport14';
-import { gameSlots } from './season-game.mjs?v=sport14';
-import { localGameSocket } from './local-game.js?v=sport14';
+import * as field from './ballpark.js?v=sport15';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport15';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport15';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport15';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport15';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport15';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport15';
+import {leaderboard} from './rankings.js?v=sport15';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport15';
+import { receiveFrames, streamVersion } from './stream.js?v=sport15';
+import { installReplay } from './replay.js?v=sport15';
+import { createHighlights } from './highlights.js?v=sport15';
+import { gameSlots } from './season-game.mjs?v=sport15';
+import { localGameSocket } from './local-game.js?v=sport15';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  music:'M9 18V6l12-3v12 M9 10l12-3 M9 18a3 3 0 1 0-6 0 3 3 0 0 0 6 0 M21 15a3 3 0 1 0-6 0 3 3 0 0 0 6 0',
@@ -134,7 +134,7 @@ $('#visuals').onclick=()=>{
     '<h3>畫質</h3>'+choices('quality',settings)+
     '<p>高畫質提供即時陰影。流暢模式降低解析度並保留球路和落點提示。</p>'+
     '<h3>單人投球方式</h3>'+choices('delivery',{direct:'直接投球',meter:'精準投球'})+
-    '<p>精準投球需按兩次。白圈縮進綠圈時按出手，完美出手增加 3 km/h。偏早或偏晚都可能失投。連線賽統一為直接投球。</p>'+
+    '<p>精準投球需按兩次。白圈縮進綠圈時按出手，完美出手最多加快 3 km/h，受當前球速上限限制。偏早或偏晚都可能失投。連線賽統一為直接投球。</p>'+
     '<h3>球場聲音</h3>'+choices('stadium',{voice:'中文播報',crowd:'球迷應援'})+
     '<p>點按可分別開關。'+(sound?'':'目前已靜音，按喇叭開啟聲音。')+'設定會儲存在此瀏覽器。'+(snapshot?statusNote():'')+'</p>');
   refreshControls();
@@ -187,15 +187,15 @@ function loadFailure(text){
 $('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中斷，請重新載入球場'));
 
 $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
-<h3>第一次玩</h3><p>點「入門先攻一局」，自動瞄準後按空白鍵或「揮棒」打出第一球。也可以按難度選單切換成標準或職業。也能到練習場選「開始打擊」練慢速正中直球。今天想和朋友比遠，試試今日十球。打完能複製挑戰連結。控球挑戰要先投球，等白圈縮進綠圈再按出手。</p>
-<h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，八項能力均為 0。每升一級得 1 點，最高 99 級。球威、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位和難度，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
-<h3>全服排行榜</h3><p>在賽後或「球員生涯 → 排行」查看打擊率、全壘打、打點、安打、球幣和完賽場次。按「公開成績」並同意後才會上榜，之後自動更新。按「圖卡」可邀朋友比同一項。撤下成績不會影響本機進度，換裝置或清除網站資料前請先撤下。</p>
+<h3>第一次玩</h3><p>選擇球隊和守位，按「快速開打」。想先打擊就選烈日橘隊。也能到練習場選「開始打擊」練慢速正中直球。今天想和朋友比遠，試試今日十球。打完能複製挑戰連結。控球挑戰要先投球，等白圈縮進綠圈再按出手。</p>
+<h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，八項能力均為 0。直球最高 130 km/h，沒有尾勁。等級和球威各可增加 20 km/h，達到 99 級、個人球威 20 點才有機會投出 170 km/h。升級直球或變化幅度會增加尾勁。每升一級得 1 點，最高 99 級。球威、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
+<h3>全服排行榜</h3><p>在賽後或「球員生涯 → 排行」查看打擊率、全壘打、打點、安打、球幣和完賽場次。完賽或取得球幣後，暱稱、球團、等級、本期打擊成績、完賽場次及本期球幣餘額會自動上榜。改版前已開始的比賽只記入個人生涯。請用遊戲暱稱。斷線時先留在本機，恢復連線後自動補傳。按「圖卡」可邀朋友比同一項。</p>
 <h3>球種商城與連動</h3><p>開局只有直球。到「球員生涯 → 商城」花 20,000 球幣學習球種，最高練至 10 級，每級增加初始位移的 5%。升級頁也可花 40,000 球幣購買 1 點技能點。每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
 <h3>局數與續打</h3><p>可選 1、3、6、9 局。九局平手從第十局開始放跑者在二壘，最多打到十二局。點比分牌打開逐局得分和打席圖。單人比賽打開選單會暫停，每一球之後自動暫存。比賽結束才計算經驗。</p>
 <h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間，按邀請複製連結。朋友開啟後先確認房號，再按進入房間。等候開賽時，先發名單會顯示兩隊球員。金色是你的守位，點任一隊的 AI 即可換位。已由玩家選擇的守位會鎖定。每隊最多 9 人，每半局 3 出局換邊。</p>
 <h3>守備　W 跳接，S 撲球</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。站定時會朝球撲出，落地後需要時間起身。按 V 切換視角，點球員名牌查看本場數據。</p>
 <h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘</h3><p>持球後可跑去踩壘，或按對應鍵、點場上壘包標籤傳球。壘包按鈕下方的青綠線表示已有隊友補位。距離太遠時，按 E 傳給沒在守壘的二壘手或游擊手中繼。</p>
-<h3>打擊　F 強振，空白鍵揮棒</h3><p>入門與標準難度有藍色菱形預告進壘位置。職業難度需自行判讀球路。移動滑鼠、按方向鍵或觸碰九宮格，讓黃圈套住菱形。觀察球路，按空白鍵、點擊畫面或按揮棒出手。按 F 可將力道調為 100%，降低力道則能放大命中範圍。</p>
+<h3>打擊　F 強振，空白鍵揮棒</h3><p>藍色菱形會預告進壘位置。移動滑鼠、按方向鍵或觸碰九宮格，讓黃圈套住菱形。觀察球路，按空白鍵、點擊畫面或按揮棒出手。按 F 可將力道調為 100%，降低力道則能放大命中範圍。</p>
 <h3>短打　按住 C 配合方向鍵</h3><p>按住 C 或短打鈕，對準來球並保持到球碰棒。用方向鍵調整，往左點向三壘，往右點向一壘。手機用另一指瞄準。球到本壘前放開可收棒。兩好球後短打界外會三振。</p>
 <h3>跑壘　W 進壘，S 退壘</h3><p>擊球後自動起跑。按 W 多跑一個壘包，按住連續推進，按 S 退回前一壘。被迫進壘時必須先踩壘。接近壘包時按 R 滑壘或 G 撲壘。深遠飛球可在原壘等待，按 W 預約接殺後起跑，S 取消。</p>
 <h3>盜壘　W 起跑，S 取消或回壘</h3><p>下一壘空著時，投球前按 W 會在投手抬腿時起跑，等投手出手再按也能跑。提早離壘要小心牽制，按 G 可撲回壘包。輪到你再打時，可用 W、S 或盜壘鈕指揮代跑，方向鍵照常瞄準。</p>
@@ -296,7 +296,6 @@ function renderSeats(){
     el.setAttribute('aria-pressed',String(p===pos));
     el.querySelector('span').textContent=occupant?occupant.name.slice(0,4):names[p][0];
   }
-  $('#soloLevel').hidden=!!room||busy;
   $('#people').hidden=!room&&!busy;
   $('#people').textContent=busy?'連線中…':room?r.length+' / 18 人':'單人對戰';
   $('#people').classList.remove('off');
@@ -364,10 +363,9 @@ window.addEventListener('storage',e=>{
 });
 function pending(value){
   busy=value;
-  $('#soloLevel').hidden=!!room||busy;
   $('#people').hidden=!room&&!busy;
   $('#careerDock').hidden=!!room||busy;
-  for(const el of all('#firstAtBat,#create,#join,#joinForm button'))el.disabled=value;
+  for(const el of all('#create,#join,#joinForm button'))el.disabled=value;
   $('#start').disabled=value||!!room&&room.host!==id;
   if(value){
     $('#people').textContent='連線中…';
@@ -388,7 +386,7 @@ async function enter(type,code,custom){
     career.refresh();
     const c=career.current;
     seasonKey=custom?.options?.seasonKey||null;
-    const solo=custom??{name:playerName(),pos,team,innings,options:{...playerBuild(c),number:c.number,stance:c.stance,difficulty:c.difficulty}};
+    const solo=custom??{name:playerName(),pos,team,innings,options:{...playerBuild(c),number:c.number,stance:c.stance,difficulty:'standard'}};
     send({type:'solo',...solo});
     return;
   }
@@ -419,7 +417,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport14');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport15');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -471,32 +469,6 @@ function endPractice(){
   }
 }
 $('#trainNow').onclick=openDrills;
-function selectLevel(level){
-  career.update(c=>{c.difficulty=level});
-  clubhouse.drawDock();modal.close();
-}
-function rookieGame(){
-  if(room||busy)return;
-  selectLevel('rookie');pick(0,pos);setLength(1);$('#start').click();
-}
-$('#firstAtBat').onclick=rookieGame;
-function chooseLevel(){
-  if(room||busy)return;
-  const selected=career.current.difficulty;
-  const levels=[
-    ['rookie','入門','自動瞄準。挑好球，球到本壘前按揮棒。'],
-    ['standard','標準','自己移動打擊框，藍色菱形提示進壘點。'],
-    ['pro','職業','自行判讀球路，完賽基礎經驗增加 25%。']
-  ];
-  show('PLAY  /  SOLO','選擇單人難度',
-    '<div class="levelMenu">'+levels.map(([key,name,copy])=>
-      '<button data-level="'+key+'" aria-pressed="'+(key===selected)+'"><strong>'+name+'</strong><span>'+copy+'</span></button>'
-    ).join('')+'</div><p>續打沿用開賽設定。連線對戰帶入個人能力及球種，雙方採標準難度。</p>'+
-    '<button class="primary" id="rookieStart">入門先攻一局　·　完賽 +55 XP</button>');
-  all('[data-level]').forEach(b=>b.onclick=()=>selectLevel(b.dataset.level));
-  $('#rookieStart').onclick=rookieGame;
-}
-$('#soloLevel').onclick=$('#miniLevel').onclick=chooseLevel;
 $('#start').onclick=()=>{
   if(room)return enter('start');
   const saved=slots.read(false);
@@ -610,7 +582,7 @@ function finish(g){
   }
   const host=room.host===id;
   const result=g.score[team]===g.score[1-team]?'平手':g.score[team]>g.score[1-team]?'你贏了！':'惜敗';
-  show('FINAL  /  '+g.inning+' INNINGS',result,finalReport(g,id,award,career.temporary)+'<div id="savedPlays" role="status"></div>'+
+  show('FINAL  /  '+g.inning+(g.inning===1?' INNING':' INNINGS'),result,finalReport(g,id,award,career.temporary)+'<div id="savedPlays" role="status"></div><div id="rankSync" role="status"></div>'+
     '<div class="result-actions"><button id="rankNow" class="recap-button">'+symbol('trophy')+' 全服排行榜</button>'+
     '<button id="scoreCard" class="recap-button">'+symbol('shield')+' 儲存賽果圖卡</button>'+reviewButton()+
     (room.solo&&award?'<button id="shopNow" class="recap-button">球種商城 <small>'+career.current.coins.toLocaleString('en-US')+' 球幣</small></button>':'')+
@@ -618,6 +590,8 @@ function finish(g){
     (host?'<button class="primary" id="replay">'+(g.league?'返回球季':'再打一場')+'</button>':'<p>等待房主決定下一場</p>')+
     '<button id="home" class="link">回到選位</button>');
   enableReview();
+  if(g.rankingSeason)ranks.status()
+  else {$('#rankSync').dataset.legacy='true';$('#rankSync').textContent='改版前開始的比賽只計入個人生涯。'}
   $('#rankNow').onclick=()=>clubhouse.open('ranks',true);
   $('#scoreCard').onclick=()=>scoreCard(g,id,award);
   if($('#shopNow'))$('#shopNow').onclick=()=>{returnTab='shop';send({type:'leave'})};
@@ -652,7 +626,7 @@ function handle(m){
         $('#joinForm input').value=invitation;
         $('#joinForm button').focus();
       }else if(challenge||query.get('play')==='daily')openDrills();
-      else if(query.get('play')==='bat')chooseLevel();
+      else if(query.get('play')==='bat')pick(0,pos);
       else if(['ranks','rankings','leaderboard'].includes(query.get('play')))clubhouse.open('ranks');
       else if(query.get('play')==='events')clubhouse.open('events');
       else if(query.get('play')==='shop')clubhouse.open('shop');

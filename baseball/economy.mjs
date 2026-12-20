@@ -3,6 +3,16 @@ export const LEVEL_CAP=99, SKILL_CAP=20, PITCH_CAP=10
 export const PITCH_KEYS=['fast','curve','change','slider','sinker','split']
 export const PITCH_PRICE=20000, POINT_PRICE=40000
 export const MAX_BOUGHT=8*SKILL_CAP-(LEVEL_CAP-1)
+export const RANK_SEASON='standard1'
+export const emptyRanks=()=>({season:RANK_SEASON,games:0,ab:0,h:0,hr:0,rbi:0,coins:0})
+// Keep a separate wallet total for standings. A reset must never erase
+// the player's money, or republish a pre-reset balance on the next purchase.
+export function changeCoins(c,amount,ranked=true){
+  const before=c.coins
+  c.coins=Math.max(0,Math.min(1e9,before+amount))
+  if(ranked&&c.ranked?.season===RANK_SEASON)
+    c.ranked.coins=Math.max(0,Math.min(c.coins,c.ranked.coins+(c.coins-before)))
+}
 export const completionXP={1:55,3:150,6:300,9:480}
 export const completionCoins={1:120,3:240,6:340,9:420}
 export const xpNeeded=lv=>lv>=LEVEL_CAP?0:180+48*(lv-1)
@@ -33,14 +43,14 @@ export function buyPitch(c,type,expected=c.pitches?.[type]){
   if(!PITCH_KEYS.includes(type)||!validRepertoire(c.pitches)||c.pitches[type]!==expected)return false
   const price=priceForPitch(expected)
   if(!Number.isFinite(price)||!validAmount(c.coins)||c.coins<price)return false
-  c.coins-=price
+  changeCoins(c,-price)
   c.pitches[type]++
   return true
 }
 export function buyPoint(c,expected=c.boughtPoints){
   if(!validAmount(c.boughtPoints,MAX_BOUGHT-1)||c.boughtPoints!==expected||
     !validAmount(c.coins)||c.coins<POINT_PRICE)return false
-  c.coins-=POINT_PRICE
+  changeCoins(c,-POINT_PRICE)
   c.boughtPoints++
   return true
 }
@@ -74,13 +84,11 @@ export function matchPay(g,player,stats,diff){
   const opponents=opposition(g,player)
   const outcome=diff>0?.08:diff===0?.04:0
   const skill=Math.min(15+14*n,bonusFor(stats))
-  const difficulty=g.solo&&g.difficulty==='pro'?.25:0
   const rows=[
     ['length',base,baseCoins],
     ['players',Math.round(base*opponents.percent/100),Math.round(baseCoins*opponents.percent/100)],
     ['performance',skill,Math.round(skill/2)],
-    ['result',Math.round(base*outcome),Math.round(baseCoins*outcome)],
-    ['difficulty',Math.round(base*difficulty),Math.round(baseCoins*difficulty)]
+    ['result',Math.round(base*outcome),Math.round(baseCoins*outcome)]
   ]
   const bonus=rows.slice(1).reduce((sum,row)=>sum+row[1],0)
   const coins=rows.reduce((sum,row)=>sum+row[2],0)

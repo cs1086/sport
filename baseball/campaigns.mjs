@@ -1,3 +1,5 @@
+import {changeCoins} from './economy.mjs?v=sport15'
+
 // Same-origin visitor saves on the three GitHub Pages sites. Only public
 // milestone identifiers are kept. Never scan accounts, drafts or test slots.
 export const ISLAND_KEY='formosa_save_v1'
@@ -93,6 +95,6 @@ export function creditPartners(c,found){
   const amount=earnedFromPartners(after)-earnedFromPartners(before)
   if(amount<=0)return null
   c.linked=after
-  c.coins=Math.min(1e9,c.coins+amount)
+  changeCoins(c,amount)
   return amount
 }

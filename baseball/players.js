@@ -648,7 +648,8 @@ export function battingLoad(progress) {
 // A very early swing still has to travel from the current load position.
 const impactRate=2.58
 export function swingPhase(load,elapsed,plateTime) {
-  const contact=max(plateTime,(.43-load)*.32)
+  // A 170 km/h pitch has just 37 ms left at the centre of the timing window.
+  const contact=max(plateTime,(.43-load)*.30)
   if(elapsed<contact) {
     const t=max(0,elapsed/contact)
     return load+t*t*((.43-load)*(3-2*t)-impactRate*contact*(1-t))

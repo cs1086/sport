@@ -530,30 +530,12 @@
 }
 
 
-#soloLevel{order:1;height:36px;margin:-4px 0;border:1px solid #96c4fa40;padding:0 10px;
-  border-radius:5px;font-size:13px;background:#12375c;color:#c2e8fa;gap:9px}
-#soloLevel:after{content:'';height:6px;width:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
 .teams button small{font-size:11px;opacity:.87}
-#content .levelMenu button{display:flex;width:100%;text-align:left;gap:18px;background:#142941;border-radius:7px;
-  border:1px solid #b6d6eb30;margin:9px 0;padding:14px 17px;align-items:center;justify-content:flex-start}
-#content .levelMenu strong{white-space:nowrap;font-size:18px}
-#content .levelMenu span{font-size:14px;line-height:1.6;color:#c3daeb}
-#content .levelMenu button[aria-pressed=true]{color:var(--gold);border-color:#ffcb5299;background:#30312d}
 @media(max-width:1080px),(max-height:715px){
   .teams button{gap:5px}
 }
 @media(max-width:349px),(max-width:650px) and (orientation:landscape){
   .teams button small{display:none}
-}
-
-
-#miniLevel{display:none}
-@media(max-height:735px) and (orientation:portrait),(max-height:580px) and (orientation:landscape){
-  #chooser:has(#soloLevel:not([hidden])) #english{display:none}
-  #chooser:has(#soloLevel:not([hidden])) #miniLevel{display:flex;min-width:55px;margin-top:2px;
-    height:22px;border-radius:4px;border:1px solid #cbe8ff63;background:#061932bd;font-size:12px;color:#dcedff}
-  #miniLevel::before{content:'';position:absolute;inset:0}
-  #role{min-height:44px}
 }
 
 
@@ -563,7 +545,7 @@
 #film #filmSave{margin-left:0}
 #film #filmStatus{max-width:80vw}
 #film #filmKeep[aria-pressed=true]{background:#755207}
-#savedPlays:not(:empty){text-align:center;font-size:14px;color:#8df4dc;margin:8px 0}
+#rankSync:not(:empty),#savedPlays:not(:empty){text-align:center;font-size:14px;color:#8df4dc;margin:8px 0}
 .keepsakes{margin-bottom:12px}
 #highlightList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:9px;list-style:none}
 #highlightList li{display:flex;gap:5px;border-radius:7px;background:#172e49;border:1px solid var(--line)}
@@ -580,23 +562,9 @@
 }
 
 
-#content .levelMenu span{white-space:normal;min-width:0}
 #filmKeep[hidden]+#filmSave{margin-left:auto}
 #film #filmExit{min-width:44px}
 #highlightList [data-watch],#highlightList [data-watch] span{min-width:0;white-space:normal;overflow-wrap:anywhere}
-
-/* One-tap first game, in the same footprint as the normal multiplayer row. */
-#multi #firstAtBat{flex:1.28;position:relative;color:#78f1d3;gap:0}
-#firstAtBat:after{content:'';position:absolute;right:0;height:18px;width:1px;background:var(--line)}
-#multi #firstAtBat:hover{color:white}
-#multi:has(#firstAtBat:not([hidden])) button{white-space:nowrap;letter-spacing:0}
-@media(max-width:1230px),(max-height:715px){
-  #multi:has(#firstAtBat:not([hidden])) svg{display:none}
-}
-@media(max-height:580px) and (orientation:landscape),(max-width:349px){
-  #multi #firstAtBat{flex:1}
-  #firstAtBat span{display:none}
-}
 
 #challengeLink:empty{display:none}
 @media(max-width:970px){
@@ -827,7 +795,7 @@
 /* Career rankings */
 #careerTabs button{padding-inline:clamp(10px,1.5vw,19px)}
 #rankings{min-width:0;--sea:#67ebd4}
-#rankings :is(.rank-head,.rank-head>div:last-child,.rank-rule,.my-rank>div,.rank-confirm>div){
+#rankings :is(.rank-head,.rank-head>div:last-child,.rank-rule,.my-rank>div){
   display:flex;align-items:center;gap:12px
 }
 #rankings :is(.rank-head,.rank-rule){justify-content:space-between}
@@ -856,7 +824,7 @@
 #rankings button[aria-pressed=true] small{color:var(--gold)}
 #rankings .my-rank{
   align-items:center;margin:15px 0 10px;border:1px solid #2b667a;border-radius:8px;display:grid;
-  grid-template-columns:1fr 1fr auto;gap:16px;padding:16px 20px;
+  grid-template-columns:1fr 1fr;gap:16px;padding:16px 20px;
   background:linear-gradient(115deg,#134956aa,#10294356),repeating-linear-gradient(115deg,transparent 0 32px,#c5ffff08 32px 33px)
 }
 #rankings .my-rank .crest{width:46px;height:50px;flex-shrink:0}
@@ -865,11 +833,7 @@
 #rankings .my-rank strong{font-size:22px;color:var(--sea);line-height:1.2}
 #rankings .my-rank b{font:800 italic 32px/1 var(--latin);letter-spacing:.025em}
 #rankings .my-rank>div:nth-child(2){border-left:1px solid #7cb6c766;padding-left:24px}
-#rankings .rank-ops{justify-content:end;flex-wrap:wrap;gap:5px}
-#rankings .rank-confirm{border:1px solid #547999;border-radius:6px;background:#1b3852;padding:15px}
-#rankings .rank-confirm p,#rankings .rank-foot{font-size:14px;line-height:1.65}
-#rankings .rank-confirm p{margin:0 0 10px;color:#f0f7ff}
-#rankings .rank-confirm>div{justify-content:end}
+#rankings .rank-foot{font-size:14px;line-height:1.65}
 #rankStatus:not(:empty){margin:10px 0;color:var(--sea);font-size:14px}
 #rankings .rank-rule{margin:5px 0 9px;min-height:31px}
 #rankings .rank-rule button{padding:0 14px;font-size:14px;min-height:39px}
@@ -934,14 +898,11 @@
   #rankings .rank-rule button{font-size:12px;padding-inline:8px;min-height:42px;flex:none}
   #rankings .rank-table tr>:nth-child(n+3):nth-child(-n+5){display:none}
   #rankings .rank-table td small{display:block;margin-top:3px}
-  #rankings .rank-confirm p,#rankings .rank-foot,#rankings #rankStatus{font-size:13px}
-  #rankings .rank-confirm{padding:12px}
+  #rankings .rank-foot,#rankings #rankStatus{font-size:13px}
 }
 @media(max-width:530px){
   #rankings .rank-tabs{grid-template-columns:repeat(3,1fr);gap:5px}
   #rankings .my-rank{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  #rankings .rank-ops{grid-column:1/-1}
-  #rankings .rank-ops button{flex:1}
   #rankings .rank-table tr>:first-child{width:44px}
   #rankings .rank-table :is(th,td){padding:10px 6px}
   #rankings .rank-table thead th{font-size:13px}
@@ -975,8 +936,6 @@
 #rankings .rank-table tbody th[scope=row] strong{display:block}
 #rankings .rank-empty{min-height:clamp(126px,24dvh,240px)}
 #rankings .my-rank>div{min-width:0;overflow-wrap:anywhere}
-#rankings .rank-ops{max-width:100%}
-#rankings .rank-ops button{white-space:nowrap}
 #rankings #rankStatus[data-error=true]{color:#ffd292}
 @media(max-width:740px){
   #rankings .rank-table th[scope=row] span{max-width:calc(100% - 39px)}

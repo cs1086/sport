@@ -1,7 +1,7 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {claimsOf} from './campaigns.mjs?v=sport14'
-import {LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport14'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport14'
+import {claimsOf} from './campaigns.mjs?v=sport15'
+import {RANK_SEASON,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport15'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport15'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -34,10 +34,9 @@ export const teamTraits={
 }
 export const STANCES={classic:'標準式',compact:'短跨步',open:'開放式',kick:'高抬腿'}
 export const stanceOf=value=>Object.hasOwn(STANCES,value)?value:'classic'
-export const DIFFICULTY = { rookie:'入門', standard:'標準', pro:'職業' }
 export const SKILLS = {
-  velocity: ['球威', '投球', '出手球速', .4, ' km/h'],
-  break: ['變化幅度', '投球', '球路尾勁', 1.25, '%'],
+  velocity: ['球威', '投球', '出手球速', 1, ' km/h'],
+  break: ['變化幅度', '投球', '變化球位移', 1.25, '%'],
   stamina: ['續航力', '投球', '投手耐力', 2, '%'],
   power: ['打擊力道', '打擊', '擊球初速', .625, '%'],
   vision: ['打擊框', '打擊', '瞄準容許範圍', 1.25, '%'],
@@ -76,8 +75,14 @@ export function traitsFor(s) {
   const effect=k=>s[k]*SKILLS[k][3]
   const ratio=k=>1+effect(k)/100
   return {run:+(7.7*ratio('speed')).toFixed(3),field:+(9.4*ratio('speed')).toFixed(3),
-    reach:+(3.5+effect('glove')/100).toFixed(2),velocity:effect('velocity'),spin:ratio('break'),
+    reach:+(3.5+effect('glove')/100).toFixed(2),velocity:effect('velocity'),spin:ratio('break'),ride:s.break/SKILL_CAP,
     endurance:ratio('stamina'),power:ratio('power'),vision:ratio('vision'),arm:ratio('arm')}
+}
+// The last km/h requires the player's own final training point, even
+// in a club with a fully upgraded pitching lab.
+export function velocityBonus(level,velocity) {
+  const earned=Math.min(LEVEL_CAP,Math.max(1,level))-1
+  return Math.floor(20*earned/(LEVEL_CAP-1))+Math.min(earned,velocity,SKILL_CAP)
 }
 export function uniformSkills(skills,club,facilities,level=1) {
   const ranks=skillsOf(skills)
@@ -221,7 +226,7 @@ export const SAVE_KEY='sunport.career.1'
 export const CHECKPOINT='sunport.game.1'
 export function createCareer(name='小海') {
   return {version:2,name:cleanName(name)||'小海',number:6,position:'SS',stance:'classic',lineup:null,xp:0,skills:skillsOf(),
-    coins:0,boughtPoints:0,pitches:repertoire(),linked:claimsOf(),
+    coins:0,ranked:emptyRanks(),boughtPoints:0,pitches:repertoire(),linked:claimsOf(),
     totals:counters(null,tallyKeys),badges:{},club:1,facilities:counters(null,Object.keys(FACILITIES)),
     funds:0,daily:null,season:newSeason(),honours:[],history:[],settled:[],difficulty:'standard'}
 }
@@ -261,8 +266,17 @@ export function readCareer(raw) {
     c.coins=v.coins;c.boughtPoints=v.boughtPoints;c.pitches=repertoire(v.pitches)
     c.skills=skillsOf(v.skills)
   }
-  c.difficulty=Object.hasOwn(DIFFICULTY,v.difficulty)?v.difficulty:'standard'
   c.totals=counters(v.totals,tallyKeys)
+  // Pre-reset careers and backups retain every personal accomplishment.
+  // Only results earned under this set of rules can populate the new boards.
+  if(v.version===2&&v.ranked?.season===RANK_SEASON){
+    const r=v.ranked
+    for(const key of ['games','ab','h','hr','rbi','coins']){
+      if(!validAmount(r[key],key==='coins'?c.coins:c.totals[key]))invalid()
+      c.ranked[key]=r[key]
+    }
+    if(r.h>r.ab||r.hr>r.h||r.rbi<r.hr||r.ab>256*r.games||r.rbi>1024*r.games)invalid()
+  }
   if(progress(c).points<0||v.xp!==c.xp||c.totals.h>c.totals.ab||c.totals.wins+c.totals.draws>c.totals.games)invalid()
   for(const a of achievements)if(c.totals[a.key]>=a.goal&&validDay(v.badges?.[a.id]))c.badges[a.id]=v.badges[a.id]
   c.facilities=counters(v.facilities,Object.keys(FACILITIES),3)
@@ -353,7 +367,12 @@ export function completeGame(c,g,id,{key,day=datestring(),seasonKey=null,random=
   for(const a of earned)c.badges[a.id]=day
   const pay=matchPay(g,p,stats,diff)
   const {base,bonus,coins,opponents}=pay
-  c.coins=Math.min(1e9,c.coins+coins)
+  const ranked=g.rankingSeason===RANK_SEASON&&g.difficulty==='standard'
+  if(ranked){
+    c.ranked.games++
+    for(const k of ['ab','h','hr','rbi'])c.ranked[k]+=stats[k]
+  }
+  changeCoins(c,coins,ranked)
   const rewards=earned.reduce((sum,a)=>sum+a.xp,0)+(!challenge.first?30:0)+(completed?70:0)
   const xp=base+bonus+rewards
   c.xp=Math.min(1e9,c.xp+xp)

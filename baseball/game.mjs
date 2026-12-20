@@ -1,10 +1,10 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport14'
-export { fieldHeight } from './physics.mjs?v=sport14'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport15'
+export { fieldHeight } from './physics.mjs?v=sport15'
 
-import {pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport14'
-import { cleanBuild, CLUBS, DIFFICULTY, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills } from './career.mjs?v=sport14'
-import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport14'
+import {RANK_SEASON, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport15'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport15'
+import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport15'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -13,28 +13,36 @@ export const START = {
 
 const BAGS = [[0, 0], [BASE_OFFSET, BASE_OFFSET], [0, 2 * BASE_OFFSET], [-BASE_OFFSET, BASE_OFFSET], [0, 0]]
 const BASE_NAMES = ['', '一壘', '二壘', '三壘', '本壘']
-// Release velocity (km/h), horizontal break, gravity fraction and when the
+// Rookie release velocity (km/h), horizontal break, gravity fraction and when the
 // break develops. Aim always identifies the centre of the ball at the plate.
 export const PITCHES = Object.freeze({
-  fast:   { name: '直球', low: 135, high: 162, bend: -.10, drop: .60, late: .02 },
-  curve:  { name: '曲球', low: 108, high: 132, bend: .64, drop: 1.22, late: .06 },
-  change: { name: '變速球', low: 116, high: 140, bend: -.39, drop: .94, late: .17 },
-  slider: { name: '滑球', low: 123, high: 148, bend: .57, drop: .86, late: .37 },
-  sinker: { name: '伸卡球', low: 132, high: 156, bend: -.57, drop: .87, late: .23 },
-  split:  { name: '指叉球', low: 120, high: 145, bend: -.18, drop: 1.28, late: .58 },
+  fast:   { name: '直球', low: 110, high: 130, bend: -.10, drop: .60, late: .02 },
+  curve:  { name: '曲球', low: 88, high: 106, bend: .64, drop: 1.22, late: .06 },
+  change: { name: '變速球', low: 90, high: 112, bend: -.39, drop: .94, late: .17 },
+  slider: { name: '滑球', low: 99, high: 119, bend: .57, drop: .86, late: .37 },
+  sinker: { name: '伸卡球', low: 105, high: 125, bend: -.57, drop: .87, late: .23 },
+  split:  { name: '指叉球', low: 95, high: 115, bend: -.18, drop: 1.28, late: .58 },
 })
 const pitchTypes = Object.keys(PITCHES)
 export function pitchSpeed(type, power, quick = false, adjustment = 0) {
   const { low, high } = PITCHES[type]
-  return Math.round(low + (high - low) * power + adjustment) - (quick ? 5 : 0)
+  return Math.round(low + (high - low) * clamp(power,0,1) + Math.min(adjustment,40)) - (quick ? 5 : 0)
 }
 export function batRadius(power, vision=1) {
   return (1.28 - power * .6) * vision
 }
-export function pitchCondition(workload, skills) {
+export function pitchCondition(workload, skills, level=1) {
   const energy = Math.max(0, 1 - workload / (110 * skills.endurance))
   const tired = Math.max(0, (.55 - energy) / .55)
-  return { energy:Math.round(energy*100), adjustment:skills.velocity-6*tired, spin:skills.spin*(1-.14*tired) }
+  const freshness=1-.14*tired
+  return {energy:Math.round(energy*100),adjustment:velocityBonus(level,skills.velocity)-6*tired,
+    spin:skills.spin*freshness,ride:(skills.ride??0)*freshness,freshness}
+}
+// Rank 1 straight fastballs follow the gravity-only arc. Training adds
+// ride and lateral movement without changing either endpoint of the path.
+export function pitchSpin(type,rank,condition) {
+  const multiplier=pitchMultiplier(rank)
+  return type==='fast'?condition.ride+(multiplier-1)*condition.freshness:multiplier*condition.spin
 }
 const BASE_LENGTH = Math.hypot(...BAGS[1])
 const WINDUP = .7
@@ -80,7 +88,7 @@ export function pitchFlight(pitch, elapsed) {
   const travel = (progress - .05 * progress ** 2) / .95
   const { bend, drop, late } = PITCHES[pitch.type]
   const arch = 4 * progress * (1 - progress)
-  const spin = arch * (1 + late * (2 * progress - 1)) * (pitch.spin ?? 1)
+  const spin = arch * (1 + late * (2 * progress - 1)) * (pitch.spin ?? (pitch.type==='fast'?0:1))
   const x = pitch.aim[0] * travel + bend * spin
   const y = 1.85 * (1 - travel) + pitch.aim[1] * travel +
     (arch + (drop - 1) * spin) * GRAVITY * pitch.duration ** 2 / (8 * .42)
@@ -184,7 +192,8 @@ export class Game {
     this.sequence = 0
     this.pitchHistory = []
     this.scouting = [[],[]]
-    this.difficulty = players.length === 1 && Object.hasOwn(DIFFICULTY, options.difficulty) ? options.difficulty : 'standard'
+    this.difficulty = 'standard'
+    this.rankingSeason=RANK_SEASON
     const clubs = options.clubs
     this.league = players.length === 1 && Array.isArray(clubs) && clubs.length===2 &&
       clubs[0]!==clubs[1] && clubs.every(n=>Number.isInteger(n) && CLUBS[n])
@@ -203,8 +212,6 @@ export class Game {
     })
     const pitches=options.practice?.kind==='pitch'&&build?pitchTypes.filter(k=>build.pitches[k]):pitchTypes
     this.practice = this.solo&&!this.league ? createDrill(options.practice,players[0],pitches,random) : null
-    if(this.practice)this.difficulty=this.practice.kind==='bat'?'rookie':'standard'
-    this.autoAim=this.solo&&!this.practice&&this.difficulty==='rookie'
     this.batting = 0
     this.score = [0, 0]
     this.outs = this.balls = this.strikes = 0
@@ -218,13 +225,13 @@ export class Game {
       const human = players.find(p => p.team === team && p.pos === pos)
       const boost = this.league && team===players[0].team ? options.facilities : null
       const kit=human?builds.get(human.id):books[team]
-      const level=this.practice?1:kit.level
-      const skills=human&&(!this.practice||this.practice.kind==='bat')?kit.skills:null
+      const level=this.practice&&this.practice.kind!=='pitch'?1:kit.level
+      const skills=human&&this.practice?.kind!=='daily'?kit.skills:null
       const profile=uniformSkills(skills,this.league?this.clubs[team]:null,boost,level)
       if(this.league&&!human&&level>=10)profile[teamTraits[pos]]=Math.min(SKILL_CAP,profile[teamTraits[pos]]+2)
+      if(level===99&&profile.velocity===SKILL_CAP&&skills?.velocity!==SKILL_CAP)profile.velocity--
       const ranks=this.practice&&this.practice.kind!=='pitch'?repertoire():kit.pitches
       const ratings = traitsFor(profile)
-      if (human && this.difficulty==='rookie') ratings.vision *= 1.2
       return {
         ratings, team, pos, level, pitches:{...ranks}, activity:new Set(), bot: !human, id: human?.id ?? ('cpu-' + team + '-' + pos),
         name: human?.name ?? CLUBS[this.clubs[team]].players[i], glove: false, jump: 0,
@@ -299,7 +306,7 @@ export class Game {
     this.windup = WINDUP
     this.umpireCalls = []
     this.stealReport = this.pickup = this.impact = null
-    this.condition = pitchCondition(this.workload[this.pitcher.team],this.pitcher.ratings)
+    this.condition = pitchCondition(this.workload[this.pitcher.team],this.pitcher.ratings,this.pitcher.level)
     this.pitchCall = this.practice?.kind==='pitch'?this.practice.pattern[this.practice.attempts.length]:
       this.catcher.bot ? this.suggestPitch() : null
     this.checkedLead = false
@@ -392,8 +399,7 @@ export class Game {
       // trust a timestamp or contact judgement sent by a remote batter.
       const subframe = Number.isFinite(sinceFrame) ? clamp(sinceFrame, 0, 1 / 30) : 0
       p.activity.add(this.inning)
-      const aim=this.autoAim&&!p.bot?this.pitch.aim:c.aim
-      this.swing(aim, c.power, (this.elapsed + subframe) / this.duration)
+      this.swing(c.aim, c.power, (this.elapsed + subframe) / this.duration)
     } else if (msg.act === 'relay' && this.phase === 'held' && this.holder === id) {
       p.activity.add(this.inning)
       this.relay()
@@ -704,8 +710,6 @@ export class Game {
       const aim = [call.aim[0] + (this.random() - .5) * .42, .54 + this.random() * .36]
       return this.startPitch('fast', aim, call.power, true)
     }
-    const beginner = !this.batter.bot && !this.startedBatting.has(this.batter.id)
-    if (beginner) return this.startPitch('fast', [this.random() * .76 - .38, this.random() * .76 - .38], .36, quick)
     // Vary the sequence and command. Three-ball counts favour the zone.
     const power = clamp(call.power + (this.random() - .5) * .38, .2, 1)
     const mixup = this.random()
@@ -713,20 +717,16 @@ export class Game {
     const chase = this.strikes === 2 && this.balls < 3
     const spread = this.balls === 3 ? 1.21 : chase ? 1.03 : 1.38
     const aim = call.aim.map(n => clamp(n * (chase ? .84 : .37) + (this.random() * 2 - 1) * spread, -1.43, 1.43))
-    if(!this.batter.bot && this.difficulty==='pro') {
-      // Challenge the edge and alternate speeds. The catcher only studies
-      // finished swings, not the player's current reticle or key presses.
-      const refined=call.aim.map(n=>clamp(n+(this.random()-.5)*.58,-1.35,1.35))
-      return this.startPitch(type,refined,power,quick)
-    }
-    if(!this.batter.bot && this.difficulty==='rookie')return this.startPitch(type,aim.map(n=>n*.75),power*.7,quick)
     this.startPitch(type, aim, power, quick)
   }
 
   startPitch(type, aim, power, quick = false) {
     this.delivery = null
     this.pitchReview = null
-    let speed = pitchSpeed(type, power, quick, this.condition.adjustment)+(this.releaseReport?.boost||0)
+    const base=pitchSpeed(type,power,quick,this.condition.adjustment)
+    const ceiling=pitchSpeed(type,1,quick,this.condition.adjustment)
+    let speed=Math.min(ceiling,base+(this.releaseReport?.boost||0))
+    if(this.releaseReport)this.releaseReport.boost=speed-base
     if(this.practice?.slow)speed=Math.round(speed*.79)
     this.workload[this.pitcher.team] += .55 + .78 * power ** 2 + (quick ? .09 : 0)
     this.stats[this.pitcher.id].pitches++
@@ -736,7 +736,7 @@ export class Game {
     this.startedBatting.add(this.batter.id)
     this.holder = null
     const rank=this.pitcher.pitches[type]||1
-    const spin=pitchMultiplier(rank)*(this.practice?1:this.condition.spin)
+    const spin=pitchSpin(type,rank,this.condition)
     this.pitch = { type, quick, rank, spin, aim: [...aim], where: [0, 1.85], power, speed, duration, progress: 0 }
     this.lastPitch[this.pitcher.team] = { type, aim: [...aim] }
     this.ball = pitchFlight(this.pitch, 0).ball
@@ -755,18 +755,17 @@ export class Game {
     // React to the actual pitch as delivered. A fresh fastball is still a
     // challenge even when it is the only pitch in the starter's repertoire.
     // Speed, spin, fatigue and quick delivery also affect the CPU's read.
-    const pace=(this.pitch.speed-pitchSpeed(type,power))*.007
-    const movement=(this.pitch.spin-1)*.12
+    const pace=(this.pitch.speed-pitchSpeed(type,power))*.0015
+    const movement=type==='fast'?this.pitch.spin*.06:(this.pitch.spin-1)*.12
     const challenge = .23*edge + power*.15 + (type==='fast'?.11:.13) + pace + movement
-    const level = this.difficulty==='pro' ? .12 : this.difficulty==='rookie' ? -.13 : 0
-    const chase = edge<=1 ? [.55,.66,.9][this.strikes] - challenge*.29 + anticipation*.25 + level*.32 :
-      clamp(.245 - level + (this.strikes===2?.12:0) - Math.max(0,edge-1.14)*.56,.04,.7)
+    const chase = edge<=1 ? [.55,.66,.9][this.strikes] - challenge*.29 + anticipation*.25 :
+      clamp(.245 + (this.strikes===2?.12:0) - Math.max(0,edge-1.14)*.56,.04,.7)
     if (this.random() > chase) return
     // Good recognition narrows the distribution of misses in both axes.
     // Misreads produce check swings, weak rollovers and late fouls instead.
-    const read=this.random() < .59 - challenge*.35 + anticipation + level
+    const read=this.random() < .59 - challenge*.35 + anticipation
     const scatter=read ? .205 + challenge*.42 : .68 + challenge
-    const error = () => (this.random() * 2 - 1) * Math.max(.17,scatter - anticipation*.55 - level*.57)
+    const error = () => (this.random() * 2 - 1) * Math.max(.17,scatter - anticipation*.55)
     this.aiSwing = {
       at: SWING_POINT + error() * 0.33, aim: aim.map(v => clamp(v + error(), -1, 1)),
       power: .49 + this.random() * .5,
@@ -898,6 +897,9 @@ export class Game {
         if (Math.abs(b.x) - b.y > .85) { seen = t; break }
       }
     }
+    // A low liner can hit the padding within a few frames of the call.
+    // Keep the camera on the rebound before the count takes over.
+    if(path.wall&&!path.seats&&path.wall.t<=seen+.3)seen=Math.max(seen,path.wall.t+.12)
     const duration = Math.max(.82, seen + .12)
     const to = path.at(seen)
     this.ball = from
@@ -1261,10 +1263,10 @@ export class Game {
 
   sampleContact(play, elapsed) {
     this.ball = liveBallAt(this.ballPath, elapsed)
-    const impact = play.impacts[play.nextImpact]
-    if (impact && impact.t <= elapsed) {
-      this.impact = { ...impact, at: this.time - (elapsed - impact.t) }
-      play.nextImpact++
+    // A short hop and a padded-wall deflection can share the same frame.
+    while (play.impacts[play.nextImpact]?.t <= elapsed+1e-9) {
+      const impact=play.impacts[play.nextImpact++]
+      this.impact = { ...impact, at: this.time - Math.max(0,elapsed-impact.t) }
     }
     this.contactReport.distance = Math.max(this.contactReport.distance, Math.round(Math.hypot(this.ball.x, this.ball.y)))
   }
@@ -1813,9 +1815,9 @@ export class Game {
     const ratings=this.solo?this.players.find(p=>!p.bot)?.ratings:null
     return this.viewFor({
       ...(this.league?{order:this.order.map(ids=>[...ids]),nextIndex:[...this.cursors]}:{}),
-      matchId:this.matchId, sequence:this.sequence, difficulty:this.difficulty, clubs:[...this.clubs], league:this.league,
+      matchId:this.matchId, sequence:this.sequence, difficulty:this.difficulty, rankingSeason:this.rankingSeason, clubs:[...this.clubs], league:this.league,
       ...(this.practice?{practice:drillState(this.practice,this.phase==='over')}:{}),
-      ...(this.solo?{solo:true,autoAim:this.autoAim,meter:!!this.delivery?.meter&&this.delivery.press==null,
+      ...(this.solo?{solo:true,meter:!!this.delivery?.meter&&this.delivery.press==null,
         pressed:this.delivery?.press!=null,releaseReport:this.releaseReport&&{...this.releaseReport}}:{}),
       jersey:this.jersey, ...(this.stance?{stance:this.stance}:{}), condition:{...this.condition}, vision:this.batter.ratings.vision,
       line:this.line.map(row=>[...row]), errors:[...this.errors],

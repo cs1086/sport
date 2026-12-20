@@ -165,7 +165,8 @@ nav,#view{position:absolute;top:var(--top);right:var(--right);gap:8px}
 #english{color:#deeafb}
 .paper{display:grid;padding:var(--pad) var(--pad) 12px;gap:clamp(10px,1.65vh,20px)}
 #nickname{height:45px;gap:10px;cursor:text;border-bottom:1px solid var(--line);color:#aabed3;padding:0 5px 6px}
-#nickname input{padding:0;width:100%;color:var(--paper);background:transparent;border:none;font-size:17px;outline:none;text-overflow:ellipsis}
+#rankNotice{flex:none;color:#91d8dc;font-size:12px;white-space:nowrap}
+#nickname input{min-width:0;padding:0;width:100%;color:var(--paper);background:transparent;border:none;font-size:17px;outline:none;text-overflow:ellipsis}
 .paper:has(#setup[hidden]) #nickname{grid-column:1/-1}
 #nickname input::placeholder{color:#aec0d5}
 #nickname:focus-within{border-color:var(--gold);color:var(--gold)}
@@ -586,6 +587,7 @@ dialog::backdrop{background:#040e20a3;backdrop-filter:blur(5px)}
   .paper{padding:4px 9px;gap:5px;grid-template-columns:1fr auto}
   #nickname{height:38px;border:0;padding:0;gap:3px;min-width:0}
   #nickname input{font-size:14px}
+  #rankNotice{font-size:11px}
   #nickname span:first-child{display:none}
   #nickname svg{width:14px}
   #setup{grid-row:1;grid-column:2}

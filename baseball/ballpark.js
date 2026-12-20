@@ -1,14 +1,14 @@
 import * as T from 'three';
-import {makeCrew} from './officials.js?v=sport14';
-import {jerseyFor} from './career.mjs?v=sport14';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport14';
-import {onClay} from './physics.mjs?v=sport14';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport14';
-import {createBroadcast} from './broadcast.js?v=sport14';
-import {createLights} from './lighting.js?v=sport14';
-import {buildStadium} from './stadium.js?v=sport14';
-import {battingLoad,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport14';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport14';
+import {makeCrew} from './officials.js?v=sport15';
+import {jerseyFor} from './career.mjs?v=sport15';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport15';
+import {onClay} from './physics.mjs?v=sport15';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport15';
+import {createBroadcast} from './broadcast.js?v=sport15';
+import {createLights} from './lighting.js?v=sport15';
+import {buildStadium} from './stadium.js?v=sport15';
+import {battingLoad,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport15';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport15';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -75,8 +75,7 @@ function presentBall(now,game){
   if(!reel){
     target.style.left=(1+x)*50+'%';
   target.style.top=(1-y)*50+'%';
-  target.style.opacity=game.difficulty==='pro'&&game.batter===localId?0:
-    clamp((progress-(game.difficulty==='rookie'?.12:.36))*6,0,1)*clamp((1-progress)*5,0,1);
+  target.style.opacity=clamp((progress-.36)*6,0,1)*clamp((1-progress)*5,0,1);
   }
   return {...game,time,elapsed,ball,swung:game.swung||!!pending,swingAim:game.swingAim||pending,pitch:{...game.pitch,where,progress}};
 }
