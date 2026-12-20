@@ -1,10 +1,10 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport18'
-export { fieldHeight } from './physics.mjs?v=sport18'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport19'
+export { fieldHeight } from './physics.mjs?v=sport19'
 
-import {RANK_SEASON, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport18'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport18'
-import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport18'
+import {RANK_SEASON, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport19'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport19'
+import {createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport19'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],

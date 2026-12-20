@@ -1,18 +1,18 @@
-import {PITCH_PRICE,POINT_PRICE} from './economy.mjs?v=sport18';
-import * as field from './ballpark.js?v=sport18';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport18';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport18';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport18';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport18';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport18';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport18';
-import {leaderboard} from './rankings.js?v=sport18';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport18';
-import { receiveFrames, streamVersion } from './stream.js?v=sport18';
-import { installReplay } from './replay.js?v=sport18';
-import { createHighlights } from './highlights.js?v=sport18';
-import { gameSlots } from './season-game.mjs?v=sport18';
-import { localGameSocket } from './local-game.js?v=sport18';
+import {PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport19';
+import * as field from './ballpark.js?v=sport19';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport19';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport19';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport19';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport19';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport19';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport19';
+import {leaderboard} from './rankings.js?v=sport19';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport19';
+import { receiveFrames, streamVersion } from './stream.js?v=sport19';
+import { installReplay } from './replay.js?v=sport19';
+import { createHighlights } from './highlights.js?v=sport19';
+import { gameSlots } from './season-game.mjs?v=sport19';
+import { localGameSocket } from './local-game.js?v=sport19';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -204,7 +204,7 @@ $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，八項能力均為 0。直球最高 130 km/h，沒有尾勁。等級和球威各可增加 20 km/h，達到 99 級、個人球威 20 點才有機會投出 170 km/h。升級直球或變化幅度會增加尾勁。每升一級得 1 點，最高 99 級。球威、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
 <h3>球場轉蛋與經驗水</h3><p>從「球員生涯 → 商城 → 球場轉蛋」查看完整機率。每抽花費 1,000 球幣，獎品自動入帳。500 球幣可直接買一瓶小經驗水，每瓶增加目前等級升級門檻的 1%。</p>
 <h3>全服排行榜</h3><p>在賽後或「球員生涯 → 排行」查看打擊率、全壘打、打點、安打、球幣和完賽場次。完賽或取得球幣後，暱稱、球團、等級、本期打擊成績、完賽場次及本期球幣餘額會自動上榜。改版前已開始的比賽只記入個人生涯。請用遊戲暱稱。斷線時先留在本機，恢復連線後自動補傳。按「圖卡」可邀朋友比同一項。</p>
-<h3>球種商城與連動</h3><p>開局只有直球。到「球員生涯 → 商城」每種新球路花 ${PITCH_PRICE} 球幣學習，最高練至 10 級，每級增加初始位移的 5%。升級頁也可花 ${POINT_PRICE} 球幣購買 1 點技能點。每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
+<h3>球種商城與連動</h3><p>開局只有直球。到「球員生涯 → 商城」學習曲球、滑球各需 ${BREAKING_PRICE} 球幣，其他新球種各 ${PITCH_PRICE} 球幣。每種最高練至 10 級，每級增加初始位移的 5%。升級頁也可花 ${POINT_PRICE} 球幣購買 1 點技能點。每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
 <h3>局數與續打</h3><p>可選 1、3、6、9 局。九局平手從第十局開始放跑者在二壘，最多打到十二局。點比分牌打開逐局得分和打席圖。單人比賽打開選單會暫停，每一球之後自動暫存。比賽結束才計算經驗。</p>
 <h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間，按邀請複製連結。朋友開啟後先確認房號，再按進入房間。等候開賽時，先發名單會顯示兩隊球員。金色是你的守位，點任一隊的 AI 即可換位。已由玩家選擇的守位會鎖定。每隊最多 9 人，每半局 3 出局換邊。</p>
 <h3>守備　W 跳接，S 撲球</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。站定時會朝球撲出，落地後需要時間起身。按 V 切換視角，點球員名牌查看本場數據。</p>
@@ -431,7 +431,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport18');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport19');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;

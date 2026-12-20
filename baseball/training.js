@@ -1,6 +1,6 @@
-import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport18'
-import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport18'
-import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport18'
+import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport19'
+import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport19'
+import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport19'
 
 export const money=n=>n.toLocaleString('en-US')
 const guide={
@@ -51,7 +51,7 @@ function paths(type,rank,condition){
 }
 export function quote(c,key){
   const point=key==='point',rank=point?c.boughtPoints:c.pitches[key]
-  const price=point?(rank<MAX_BOUGHT?POINT_PRICE:Infinity):priceForPitch(rank)
+  const price=point?(rank<MAX_BOUGHT?POINT_PRICE:Infinity):priceForPitch(rank,key)
   const label=point?'購買 1 點技能點':rank?'升級'+PITCHES[key].name+'至 Lv. '+(rank+1):'學習'+PITCHES[key].name
   return {key,rank,price,label,coins:c.coins}
 }
@@ -85,7 +85,7 @@ export function arsenal(c,ctx){
         const n=c.pitches[code]
         return `<button data-shop="${code}" aria-pressed="${code===type}">
           <span class="pitch-num">0${i+1}</span><div><strong>${PITCHES[code].name}</strong><small>${guide[code][0]}</small></div>
-          <b class="${n?'owned':'unowned'}">${n?'Lv. '+n:money(priceForPitch(0))+' 幣'}</b>
+          <b class="${n?'owned':'unowned'}">${n?'Lv. '+n:money(priceForPitch(0,code))+' 幣'}</b>
         </button>`
       }).join('')}</div>
       <section class="pitch-focus">
@@ -102,7 +102,7 @@ export function arsenal(c,ctx){
     </details>`
 }
 
-import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport18'
+import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport19'
 
 export const shopTabs=active=>`<div role="group" class="shop-tabs" aria-label="商城">
   <button data-tab="shop" aria-pressed="${active==='shop'}">球種商店</button>

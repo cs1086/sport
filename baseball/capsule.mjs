@@ -1,7 +1,7 @@
 // Shop prices are in earned game coins. The machine and the displayed
 // odds use the same integer tickets. There is no paid currency or cash-out.
-import {LEVEL_CAP,MAX_BOUGHT,PITCH_KEYS,PITCH_PRICE,POINT_PRICE,changeCoins,progress,
-  validAmount,validRepertoire,xpForLevel,xpNeeded} from './economy.mjs?v=sport18'
+import {LEVEL_CAP,MAX_BOUGHT,PITCH_KEYS,PITCH_PRICE,POINT_PRICE,changeCoins,priceForPitch,progress,
+  validAmount,validRepertoire,xpForLevel,xpNeeded} from './economy.mjs?v=sport19'
 
 export const DRAW_PRICE=1000
 export const DRINK_PRICE=500
@@ -18,6 +18,14 @@ export const prizes=Object.freeze([
 export const expectedValue=prizes.reduce((n,p)=>n+p.tickets*p.value,0)/TICKETS
 const lookup=new Map(prizes.map(p=>[p.key,p]))
 export const missingPitches=c=>PITCH_KEYS.filter(k=>!c.pitches[k])
+// The pitch draw is uniform within the player's remaining repertoire.
+export function prizeEstimate(c){
+  const values=missingPitches(c).map(k=>priceForPitch(0,k))
+  if(!values.length)values.push(PITCH_PRICE)
+  const mean=values.reduce((sum,n)=>sum+n,0)/values.length
+  const average=expectedValue+(mean-PITCH_PRICE)*lookup.get('pitch').tickets/TICKETS
+  return {low:Math.min(...values),high:Math.max(...values),average:Math.round(average*100)/100}
+}
 export const newInventory=()=>({drinks:0,hundredths:0,draws:0,recent:[]})
 
 export function readInventory(raw){

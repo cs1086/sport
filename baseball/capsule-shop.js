@@ -1,7 +1,7 @@
-import {prizes,expectedValue,DRAW_PRICE,DRINK_PRICE,TICKETS,missingPitches} from './capsule.mjs?v=sport18'
-import {MAX_BOUGHT,progress} from './economy.mjs?v=sport18'
-import {PITCHES} from './game.mjs?v=sport18'
-import {wallet,shopTabs,money} from './training.js?v=sport18'
+import {prizes,prizeEstimate,DRAW_PRICE,DRINK_PRICE,TICKETS,missingPitches} from './capsule.mjs?v=sport19'
+import {MAX_BOUGHT,progress} from './economy.mjs?v=sport19'
+import {PITCHES} from './game.mjs?v=sport19'
+import {wallet,shopTabs,money} from './training.js?v=sport19'
 
 const colors=['#55d8d6','#ffb63d','#ed6653','#368cde']
 const balls=[[73,100,1,-20],[104,104,0,31],[137,104,2,-14],[170,104,1,21],[201,100,3,-33],
@@ -76,6 +76,8 @@ function confirm(order){
 
 export function capsuleShop(c,ctx){
   const p=progress(c),inv=c.inventory,missing=missingPitches(c)
+  const {average,low,high}=prizeEstimate(c)
+  const pitchValue=low===high?money(low):money(low)+'–'+money(high)
   const order=ctx.pending?.key==='capsule'?ctx.pending:null
   const result=ctx.reward,draw=result?.action==='draw'
   const rare=draw&&['point','pitch'].includes(result.key)
@@ -104,9 +106,9 @@ export function capsuleShop(c,ctx){
       </section>
     </div>
     <div class="capsule-info">
-      <section class="capsule-odds"><header><h3>獎池機率</h3><span>每抽平均價值 <b>${expectedValue}</b> 球幣</span></header>
+      <section class="capsule-odds"><header><h3>獎池機率</h3><span>每抽平均價值 <b>${average}</b> 球幣</span></header>
         <table><thead><tr><th>獎品</th><th>球幣價值</th><th>機率</th></tr></thead>
-        <tbody>${[...prizes].reverse().map(r=>`<tr data-prize="${r.key}"><th scope="row">${title(r)}</th><td>${money(r.value)}</td><td>${(r.tickets*100/TICKETS).toFixed(1)}%</td></tr>`).join('')}</tbody></table>
+        <tbody>${[...prizes].reverse().map(r=>`<tr data-prize="${r.key}"><th scope="row">${title(r)}</th><td>${r.key==='pitch'?pitchValue:money(r.value)}</td><td>${(r.tickets*100/TICKETS).toFixed(1)}%</td></tr>`).join('')}</tbody></table>
         <p>${missing.length?'抽到球種時，從尚未學會的 '+missing.length+' 種等機率選出。':'球種已全數學會。'}球種全滿、額外技能點滿 ${MAX_BOUGHT} 點或球員滿級時，對應獎品改發等值球幣。</p>
         <small>每次獨立抽出，平均價值不代表單次所得。球幣榜只扣淨支出，折換溢額不加分。</small>
       </section>

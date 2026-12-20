@@ -1,7 +1,7 @@
 // All currency is earned in the game. Team facilities have a separate budget.
 export const LEVEL_CAP=99, SKILL_CAP=20, PITCH_CAP=10
 export const PITCH_KEYS=['fast','curve','change','slider','sinker','split']
-export const PITCH_PRICE=500, POINT_PRICE=500
+export const PITCH_PRICE=500, BREAKING_PRICE=100, POINT_PRICE=500
 export const MAX_BOUGHT=8*SKILL_CAP-(LEVEL_CAP-1)
 export const RANK_SEASON='standard1'
 export const emptyRanks=()=>({season:RANK_SEASON,games:0,ab:0,h:0,hr:0,rbi:0,coins:0})
@@ -33,15 +33,16 @@ export function validRepertoire(r){
   return !!r&&r.fast>=1&&PITCH_KEYS.every(k=>validAmount(r[k],PITCH_CAP))
 }
 export const pitchMultiplier=rank=>1+.05*(Math.min(PITCH_CAP,Math.max(1,rank||1))-1)
-export function priceForPitch(rank){
+export function priceForPitch(rank,type){
   if(!validAmount(rank,PITCH_CAP-1))return Infinity
-  return rank===0?PITCH_PRICE:400*rank
+  if(rank>0)return 400*rank
+  return type==='curve'||type==='slider'?BREAKING_PRICE:PITCH_PRICE
 }
 // Check the exact rank that was displayed when the player confirmed. Another
 // open tab may already have made the purchase or spent the same coins.
 export function buyPitch(c,type,expected=c.pitches?.[type]){
   if(!PITCH_KEYS.includes(type)||!validRepertoire(c.pitches)||c.pitches[type]!==expected)return false
-  const price=priceForPitch(expected)
+  const price=priceForPitch(expected,type)
   if(!Number.isFinite(price)||!validAmount(c.coins)||c.coins<price)return false
   changeCoins(c,-price)
   c.pitches[type]++
