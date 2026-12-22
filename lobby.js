@@ -54,13 +54,14 @@ document.querySelector('#help').addEventListener('click', () => {
 for (const card of cards) card.addEventListener('click', tick)
 document.addEventListener('keydown', event => {
   if (help.open || event.ctrlKey || event.metaKey || event.altKey) return
-  const row = cards[2]?.offsetTop > cards[0].offsetTop ? 2 : 1
-  const step = {ArrowRight:1, ArrowDown:row, ArrowLeft:-1, ArrowUp:-row}[event.key]
-  if (!step) return
+  if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'].includes(event.key)) return
   event.preventDefault()
+  const cols = cards.filter(card => Math.abs(card.offsetTop - cards[0].offsetTop) < 8).length || 1
+  const step = { ArrowRight: 1, ArrowDown: cols, ArrowLeft: -1, ArrowUp: -cols }[event.key]
   const current = cards.indexOf(document.activeElement)
   const next = current < 0 ? (step > 0 ? 0 : cards.length - 1) : (current + step + cards.length) % cards.length
   cards[next].focus()
+  cards[next].scrollIntoView({ block: 'nearest' })
   tick()
 })
 
@@ -74,7 +75,7 @@ function toast(html) {
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { el.hidden = true }, 3600)
 }
-Promise.all([import('./closet/closet.js?v=1'), import('./closet/doll.js?v=1'), import('./closet/wardrobe.js?v=1')]).then(([closet, { renderDoll }, { rankFor, outfitValue }]) => {
+Promise.all([import('./closet/closet.js?v=2'), import('./closet/doll.js?v=2'), import('./closet/wardrobe.js?v=2')]).then(([closet, { renderDoll }, { rankFor, outfitValue }]) => {
   const me = document.querySelector('#me')
   function paint(state = closet.read()) {
     const look = closet.look(state)

@@ -7,7 +7,7 @@ import { pagesChannel } from './peer.js?v=sport8'
 
 const main = $('main'), modal = $('dialog')
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
-const closet = document.querySelector('link[href*=home-link]') ? import('../closet/reward.js?v=1').catch(() => null) : Promise.resolve(null)
+const closet = document.querySelector('link[href*=home-link]') ? import('../closet/reward.js?v=2').catch(() => null) : Promise.resolve(null)
 let matchKey = '', matchOnline = false, shop = null, chip = null
 const look = () => shop?.look()
 const invite = new URL(location.href).searchParams.get('room')?.toUpperCase()

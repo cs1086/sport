@@ -8,11 +8,11 @@
   <meta property="og:site_name" content="貓哥體育">
   <meta property="og:title" content="貓哥體育｜Mao Ge Sports">
   <meta name="application-name" content="貓哥體育">
-  <meta name="description" content="選擇棒球、籃球、足球、排球或格鬥，單人開打或和朋友一起玩。贏得貓幣，到貓哥商城打扮你的球員。">
+  <meta name="description" content="選擇棒球、籃球、足球、排球或格鬥，單人開打或和朋友一起玩，並串聯貓可夢、貓哥群俠傳、貓哥傳奇、棋聚、貓哥部隊等全部貓哥作品。">
   <link rel="icon" href="./art/cat.svg">
   <link rel="stylesheet" href="./fonts/tc.css">
-  <link rel="stylesheet" href="./lobby.css?v=6">
-  <script type="module" src="./lobby.js?v=6"></script>
+  <link rel="stylesheet" href="./lobby.css?v=7">
+  <script type="module" src="./lobby.js?v=7"></script>
 </head>
 <body>
   <header>
@@ -45,38 +45,95 @@
     </div>
   </header>
   <main>
-    <h1><span>選擇運動</span></h1>
-    <nav aria-label="運動項目">
-      <a class="sport" href="./baseball/" aria-label="棒球">
+    <section class="deck" aria-labelledby="sports-title">
+      <h1 id="sports-title"><span>選擇運動</span></h1>
+      <nav aria-label="運動項目">
+        <a class="sport" href="./baseball/" aria-label="棒球" data-chars="2">
     <img class="cover" src="./art/baseball.webp" alt="" fetchpriority="high">
     <span class="title"><strong>棒球</strong><span lang="en">BASEBALL</span></span>
     <span class="go"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h25M17 5l11 11-11 11"/></svg></span>
   </a>
-<a class="sport" href="./basketball/" aria-label="籃球">
+<a class="sport" href="./basketball/" aria-label="籃球" data-chars="2">
     <img class="cover" src="./art/basketball.webp" alt="" fetchpriority="high">
     <span class="title"><strong>籃球</strong><span lang="en">BASKETBALL</span></span>
     <span class="go"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h25M17 5l11 11-11 11"/></svg></span>
   </a>
-<a class="sport" href="./soccer/" aria-label="足球">
+<a class="sport" href="./soccer/" aria-label="足球" data-chars="2">
     <img class="cover" src="./art/soccer.webp" alt="" fetchpriority="high">
     <span class="title"><strong>足球</strong><span lang="en">SOCCER</span></span>
     <span class="go"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h25M17 5l11 11-11 11"/></svg></span>
   </a>
-<a class="sport" href="./volleyball/" aria-label="排球">
+<a class="sport" href="./volleyball/" aria-label="排球" data-chars="2">
     <img class="cover" src="./art/volleyball.webp" alt="" fetchpriority="high">
     <span class="title"><strong>排球</strong><span lang="en">VOLLEYBALL</span></span>
     <span class="go"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h25M17 5l11 11-11 11"/></svg></span>
   </a>
-<a class="sport" href="./fight/" aria-label="貓哥格鬥">
+<a class="sport" href="./fight/" aria-label="貓哥格鬥" data-chars="4">
     <img class="cover" src="./fight/0.webp" alt="" fetchpriority="high">
     <span class="title"><strong>貓哥格鬥</strong><span lang="en">FIGHT</span></span>
     <span class="go"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h25M17 5l11 11-11 11"/></svg></span>
   </a>
-    </nav>
+      </nav>
+    </section>
+    <section class="deck more" id="more" aria-labelledby="more-title">
+      <h2 class="heading" id="more-title"><span>更多貓哥作品</span></h2>
+      <nav class="projects" aria-label="其他貓哥專案">
+        <a class="sport project" href="https://cs1086.github.io/formosa-monsters/" target="_blank" rel="noopener noreferrer" aria-label="貓可夢" title="貓可夢｜與靈獸同行的台灣 3D 冒險 RPG" style="--glow:#38f2d4" data-chars="3">
+    <img class="cover" src="./art/formosa-monsters.webp" alt="" decoding="async">
+    <span class="title"><strong>貓可夢</strong><span lang="en">MONSTERS</span></span>
+    <span class="go" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 23 23 9M11 9h12v12"/></svg></span>
+  </a>
+<a class="sport project" href="https://cs1086.github.io/sanguo-rpg-play/" target="_blank" rel="noopener noreferrer" aria-label="貓哥群俠傳" title="貓哥群俠傳｜從台北雨夜走進桃花村，與歷代群俠同行解開九星連珠之謎" style="--glow:#ef4444" data-chars="5">
+    <img class="cover" src="./art/sanguo-rpg-play.webp" alt="" decoding="async">
+    <span class="title"><strong>貓哥群俠傳</strong><span lang="en">WUXIA RPG</span></span>
+    <span class="go" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 23 23 9M11 9h12v12"/></svg></span>
+  </a>
+<a class="sport project" href="https://cs1086.github.io/windbell-village/" target="_blank" rel="noopener noreferrer" aria-label="貓哥傳奇" title="貓哥傳奇｜選擇人類或獸人，穿越沙漠、冰原與叢林挑戰巨魔王" style="--glow:#4f8cff" data-chars="4">
+    <img class="cover" src="./art/windbell-village.webp" alt="" decoding="async">
+    <span class="title"><strong>貓哥傳奇</strong><span lang="en">LEGEND</span></span>
+    <span class="go" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 23 23 9M11 9h12v12"/></svg></span>
+  </a>
+<a class="sport project" href="https://cs1086.github.io/chess/" target="_blank" rel="noopener noreferrer" aria-label="棋聚" title="棋聚｜線上棋牌館，隨時開局對弈" style="--glow:#14c89c" data-chars="2">
+    <img class="cover" src="./art/chess.webp" alt="" decoding="async">
+    <span class="title"><strong>棋聚</strong><span lang="en">CHESS</span></span>
+    <span class="go" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 23 23 9M11 9h12v12"/></svg></span>
+  </a>
+<a class="sport project" href="https://cs1086.github.io/alone_car/" target="_blank" rel="noopener noreferrer" aria-label="拖車" title="拖車｜整間拖回家 — 松果小鎮趣味拖吊冒險" style="--glow:#ff9924" data-chars="2">
+    <img class="cover" src="./art/alone-car.webp" alt="" decoding="async">
+    <span class="title"><strong>拖車</strong><span lang="en">TOW TRUCK</span></span>
+    <span class="go" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 23 23 9M11 9h12v12"/></svg></span>
+  </a>
+<a class="sport project" href="https://cs1086.github.io/maoge-squad/" target="_blank" rel="noopener noreferrer" aria-label="貓哥部隊" title="貓哥部隊｜9 對 9 戰術射擊、爆破撤離與合作喪屍模式" style="--glow:#ff9e2c" data-chars="4">
+    <img class="cover" src="./art/maoge-squad.webp" alt="" decoding="async">
+    <span class="title"><strong>貓哥部隊</strong><span lang="en">SQUAD FPS</span></span>
+    <span class="go" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 23 23 9M11 9h12v12"/></svg></span>
+  </a>
+<a class="sport project" href="https://cs1086.github.io/mouse-adventure/" target="_blank" rel="noopener noreferrer" aria-label="小鼠歷險記" title="小鼠歷險記｜探索暮鐘街、尋找乳酪並以指針劍決鬥" style="--glow:#f5b038" data-chars="5">
+    <img class="cover" src="./art/mouse-adventure.webp" alt="" decoding="async">
+    <span class="title"><strong>小鼠歷險記</strong><span lang="en">MOUSE QUEST</span></span>
+    <span class="go" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 23 23 9M11 9h12v12"/></svg></span>
+  </a>
+<a class="sport project" href="https://cs1086.github.io/space/" target="_blank" rel="noopener noreferrer" aria-label="貓哥宇航" title="貓哥宇航｜駕駛飛船離開地球，3D 星際競速穿越黑洞" style="--glow:#38b6ff" data-chars="4">
+    <img class="cover" src="./art/space.webp" alt="" decoding="async">
+    <span class="title"><strong>貓哥宇航</strong><span lang="en">SPACE</span></span>
+    <span class="go" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 23 23 9M11 9h12v12"/></svg></span>
+  </a>
+<a class="sport project" href="https://cs1086.github.io/bnb/" target="_blank" rel="noopener noreferrer" aria-label="貓哥水球" title="貓哥水球｜放水球、串連鎖、救隊友，單機或最多八人連線" style="--glow:#00d4ff" data-chars="4">
+    <img class="cover" src="./art/bnb.webp" alt="" decoding="async">
+    <span class="title"><strong>貓哥水球</strong><span lang="en">WATERBALL</span></span>
+    <span class="go" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 23 23 9M11 9h12v12"/></svg></span>
+  </a>
+<a class="sport project" href="https://cs1086.github.io/drive-learn-simulator/" target="_blank" rel="noopener noreferrer" aria-label="開車模擬器" title="開車模擬器｜台中西區模擬街景自由駕駛與 21 個情境教練練習" style="--glow:#ff457a" data-chars="5">
+    <img class="cover" src="./art/drive-learn-simulator.webp" alt="" decoding="async">
+    <span class="title"><strong>開車模擬器</strong><span lang="en">DRIVE SIM</span></span>
+    <span class="go" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 23 23 9M11 9h12v12"/></svg></span>
+  </a>
+      </nav>
+    </section>
     <footer>
-      <span class="keyboard"><kbd>←</kbd><kbd>→</kbd>切換</span>
+      <span class="keyboard"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd>切換</span>
       <span class="keyboard"><kbd>Enter</kbd>進入遊戲</span>
-      <span class="touch">輕觸運動項目開始遊戲</span>
+      <span class="touch">輕觸項目開始遊戲</span>
     </footer>
   </main>
   <dialog aria-labelledby="help-title">
@@ -93,6 +150,8 @@
     <p>手機可以直接觸控操作。想換項目時，先退出比賽，再按大廳左上角的返回箭頭。</p>
     <h3>貓幣與商城</h3>
     <p>每場比賽都能賺貓幣：贏球、表現好、連勝和每天第一場勝利都有加成，每天登入也有簽到獎勵。按右上角的頭像進入貓哥商城，買帽子、飾品、上衣、下衣、襪子、鞋子、手套、球棒和整套服裝。男生和女生的衣服分開，角色只能穿自己性別的衣服。穿得越貴，稱號越威風，連線對戰時房間裡的玩家都看得到。</p>
+    <h3>更多貓哥作品</h3>
+    <p>首頁下方也綁定了其他貓哥系列專案：貓可夢、貓哥群俠傳、貓哥傳奇、棋聚、拖車、貓哥部隊、小鼠歷險記、貓哥宇航、貓哥水球與開車模擬器，點擊卡片即可開啟新分頁直接遊玩。</p>
   </dialog>
   <div class="toast" id="toast" role="status" hidden></div>
 </body>

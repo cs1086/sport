@@ -72,7 +72,7 @@ const setTempo=v=>{
 };
 $('#tempo').onclick=()=>setTempo(!pace);
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
-const closet=document.querySelector('link[href*=home-link]')?import('../closet/reward.js?v=1').catch(()=>null):Promise.resolve(null);
+const closet=document.querySelector('link[href*=home-link]')?import('../closet/reward.js?v=2').catch(()=>null):Promise.resolve(null);
 let shop=null;
 const myLook=()=>shop?.look();
 // 角色小卡：頭像和貓幣，點了進商城；比賽中隱藏。連線房間會互相看到稱號。

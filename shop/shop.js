@@ -1,8 +1,8 @@
 // 貓哥商城：逛街、試穿、購買、衣櫃與角色設定。
-import { items, byId, CATEGORIES, TIERS, RANKS, GENDERS, HAIR_STYLES, SKINS, HAIR_COLORS, EYE_COLORS, STARTERS, rankFor, outfitValue } from '../closet/wardrobe.js?v=1'
-import { renderDoll, renderItem, DOLL_CSS } from '../closet/doll.js?v=1'
-import * as closet from '../closet/closet.js?v=1'
-import { makeCard } from './showoff.js?v=1'
+import { items, byId, CATEGORIES, TIERS, RANKS, GENDERS, HAIR_STYLES, SKINS, HAIR_COLORS, EYE_COLORS, STARTERS, rankFor, outfitValue } from '../closet/wardrobe.js?v=2'
+import { renderDoll, renderItem, DOLL_CSS } from '../closet/doll.js?v=2'
+import * as closet from '../closet/closet.js?v=2'
+import { makeCard } from './showoff.js?v=2'
 
 const $ = selector => document.querySelector(selector)
 const fmt = n => Math.round(n).toLocaleString('en-US')

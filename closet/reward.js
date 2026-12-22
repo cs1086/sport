@@ -1,7 +1,7 @@
 // 遊戲結算的貓幣面板與選單上的角色小卡，五款遊戲共用。
-import * as closet from './closet.js?v=1'
-import { rankFor, outfitValue, cleanLook } from './wardrobe.js?v=1'
-import { renderDoll } from './doll.js?v=1'
+import * as closet from './closet.js?v=2'
+import { rankFor, outfitValue, cleanLook } from './wardrobe.js?v=2'
+import { renderDoll } from './doll.js?v=2'
 
 const fmt = n => Math.round(n).toLocaleString('en-US')
 const short = n => n >= 1e8 ? Math.floor(n / 1e8) + '億' : n >= 1e5 ? (n / 1e4).toFixed(n >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '萬' : fmt(n)

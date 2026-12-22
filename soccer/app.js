@@ -14,7 +14,7 @@ const store = (key,value) => { try {localStorage.setItem(key,value)} catch {} }
 const read = key => { try {return localStorage.getItem(key)} catch {return null} }
 const code = new URL(location.href).searchParams.get('room')?.toUpperCase()
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時比賽照常進行。
-const closet = import('../closet/reward.js?v=1').catch(() => null)
+const closet = import('../closet/reward.js?v=2').catch(() => null)
 const PERF = {goals:.3,assists:.2,shots:.04,tackles:.08,kills:.1,digs:.05,blocks:.15}
 let matchKey = '', shop = null, chip = null
 let sound = (read('sport.sound') ?? read('rr.sound')) !== 'off'
