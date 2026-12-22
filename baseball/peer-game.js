@@ -1,7 +1,7 @@
-import { sendFrames, receiveFrames, streamVersion } from './stream.js?v=sport28';
-import { lengthOf, cleanBuild } from './career.mjs?v=sport28';
-import { Game, START, POS } from './game.mjs?v=sport28';
-import { listenTabs, connectTab } from './tab-link.js?v=sport28';
+import { sendFrames, receiveFrames, streamVersion } from './stream.js?v=sport29';
+import { lengthOf, cleanBuild } from './career.mjs?v=sport29';
+import { Game, START, POS } from './game.mjs?v=sport29';
+import { listenTabs, connectTab } from './tab-link.js?v=sport29';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => alphabet[b % 32]).join('');
@@ -9,6 +9,14 @@ const hostAddress = code => 'sunport-bball-' + code.toLowerCase();
 const clean = (v, len) => typeof v === 'string'
   ? Array.from(v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '').trim()).slice(0, len).join('')
   : '';
+// 商城造型只檢查格式；有哪些商品、能不能穿，由各玩家的瀏覽器再判斷。
+const LOOK_ID = /^[mf]-[a-z]{2,8}-[a-z]{2,14}-[a-z]{2,12}$/;
+const small = (v, n) => Number.isInteger(v) && v >= 0 && v < n ? v : 0;
+const cleanLook = look => {
+  if (!look || typeof look !== 'object' || !Array.isArray(look.o)) return undefined;
+  const o = [...new Set(look.o.filter(id => typeof id === 'string' && LOOK_ID.test(id)))].slice(0, 14);
+  return { g: look.g === 'f' ? 'f' : 'm', s: small(look.s, 16), h: small(look.h, 16), c: small(look.c, 16), e: small(look.e, 16), o };
+};
 const unavailable = '無法建立連線，請檢查網路或改用單人練賽';
 const lost = '房主已離開或連線中斷，比賽已結束';
 
@@ -100,6 +108,8 @@ export function peerGameSocket() {
     if (!free(team)) team = 1 - team;
     const id = crypto.randomUUID().slice(0, 12);
     const player = { id, build:cleanBuild(m.build), name: clean(m.name, 10) || '旅人', team, pos: free(team) };
+    const look = cleanLook(m.look);
+    if (look) player.look = look;
     members.set(link, player);
     if (!link) {
       host = player;
@@ -138,6 +148,8 @@ export function peerGameSocket() {
         return send(link, { type: 'error', text: '此守位已有隊友' });
       }
       Object.assign(player, { team, pos: m.pos, name: clean(m.name, 10) || player.name });
+      const look = cleanLook(m.look);
+      if (look) player.look = look;
       lobby();
     } else if (player === host && (m.type === 'start' || m.type === 'replay') && (!game || game.phase === 'over')) {
       if(m.build)player.build=cleanBuild(m.build);

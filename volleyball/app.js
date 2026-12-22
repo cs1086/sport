@@ -1,10 +1,10 @@
-import {config as c} from './config.js?v=5'
-import {lineup,cleanName} from './roster.js?v=5'
-import {pagesChannel} from './peer.js?v=5'
-import {createGame} from './sim.js?v=5'
-import {startMatch} from './match.js?v=5'
-import {play,unlock,setSound,setMatchMusic} from './sound.js?v=5'
-import {$,icon,escape,square,toast} from './ui.js?v=5'
+import {config as c} from './config.js?v=8'
+import {lineup,cleanName} from './roster.js?v=8'
+import {pagesChannel} from './peer.js?v=8'
+import {createGame} from './sim.js?v=8'
+import {startMatch} from './match.js?v=8'
+import {play,unlock,setSound,setMatchMusic} from './sound.js?v=8'
+import {$,icon,escape,square,toast} from './ui.js?v=8'
 
 const pages = document.documentElement.hasAttribute('data-pages')
 const modal = $('dialog')
@@ -13,11 +13,15 @@ const art = index => '../art/'+c.id+(index||'')+'.webp'
 const store = (key,value) => { try {localStorage.setItem(key,value)} catch {} }
 const read = key => { try {return localStorage.getItem(key)} catch {return null} }
 const code = new URL(location.href).searchParams.get('room')?.toUpperCase()
+// 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時比賽照常進行。
+const closet = import('../closet/reward.js?v=1').catch(() => null)
+const PERF = {goals:.3,assists:.2,shots:.04,tackles:.08,kills:.1,digs:.05,blocks:.15}
+let matchKey = '', shop = null, chip = null
 let sound = (read('sport.sound') ?? read('rr.sound')) !== 'off'
 let role=0, room=null, channel, online=false, busy=false, lan='', match, dialogType, retry
 let keys=read('sport.keys')==='wasd'
 const bindings=()=>keys ? ['WASD','L','K','J'] : ['方向鍵','A','S','D']
-const profile=()=>({name:cleanName(nameField.value)||'小貓',character:role})
+const profile=()=>({name:cleanName(nameField.value)||'小貓',character:role,...(shop?{look:shop.look()}:{})})
 nameField.value||=read('sport.nickname')||'小貓'
 document.documentElement.style.setProperty('--left',c.colors[0])
 document.documentElement.style.setProperty('--right',c.colors[1])
@@ -27,8 +31,19 @@ document.addEventListener('keydown',unlock)
 function tools(){
   $('nav').innerHTML=square('help','操作說明')+square('sound',sound?'關閉音效':'開啟音效',sound?'sound':'mute')+
     (document.fullscreenEnabled?square('full',document.fullscreenElement?'離開全螢幕':'全螢幕',document.fullscreenElement?'small':'full'):'')
+  if(chip)$('nav').prepend(chip)
 }
 tools()
+// 角色小卡：頭像和貓幣，點了進商城。連線房間會互相看到造型和稱號。
+closet.then(m=>{
+  if(!m)return
+  shop=m
+  chip=document.createElement('span')
+  chip.className='me'
+  m.mountChip(chip,{compact:true})
+  tools()
+  renderRoom()
+})
 document.addEventListener('fullscreenchange',tools)
 $('#rules').textContent=c.rules
 $('#venue').textContent=c.court+'   /   '+c.en
@@ -51,9 +66,14 @@ $('#join').insertAdjacentHTML('afterbegin',icon('join'))
 $('#solo').innerHTML='快速開打'+icon('arrow')
 for(const id of ['solo','create','join'])$('#'+id).disabled=false
 nameField.onchange=()=>store('sport.nickname',profile().name)
-function show(type,title,body){
+const kickers={help:'HOW TO PLAY',join:'JOIN ROOM',invite:'INVITE',pending:'ROOM',pause:'TIME OUT'}
+// Title and close share one header row; the English kicker matches the menu.
+function show(type,title,body,kicker=kickers[type]){
   dialogType=type
-  modal.innerHTML=(type==='result'?'':square('close','關閉'))+`<h2 id="title">${title}</h2>`+body
+  modal.dataset.type=type
+  delete modal.dataset.outcome
+  modal.innerHTML=`<div class="sheet-head"><div>${kicker?`<span class="kicker">${kicker}</span>`:''}<h2 id="title">${title}</h2></div>`+
+    (type==='result'?'':square('close','關閉'))+'</div>'+body
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
 }
@@ -140,6 +160,11 @@ function invitation(){
     catch {toast('請長按或按 Ctrl / ⌘ + C 複製')}
   }
 }
+// 座位上的稱號：顏色跟著稱號等級。
+function rank(slot){
+  const r=slot.look&&shop?.rankOf(slot.look)
+  return r?`<em class="rank" style="--mg-rank:${r.color}">${r.name}</em>`:''
+}
 function renderRoom(){
   $('#setup').hidden=!!room
   $('#room').hidden=!room
@@ -149,7 +174,7 @@ function renderRoom(){
     <h3>${c.teams[t]}</h3>${[t,t+2,t+4].map(i=>{
       const slot=slots[i]
       return `<button data-seat="${i}" class="${i===index?'self':''}" ${slot?'disabled':''}>
-        ${slot?`<img src="${art(slot.character)}" alt=""><span>${escape(slot.name)}<small>${c.roles[slot.character][0]}${i===index?' · 你':''}</small></span>${host===i?icon('crown'):''}` : icon('plus')+'空位'}
+        ${slot?`<img src="${art(slot.character)}" alt=""><span>${escape(slot.name)}<small>${c.roles[slot.character][0]}${rank(slot)||(i===index?' · 你':'')}</small></span>${slot.look&&shop?shop.badge(slot.look,{label:slot.name}):''}${host===i?icon('crown'):''}` : icon('plus')+'空位'}
       </button>`
     }).join('')}</div>`
   $('#room').innerHTML=`<div class="eyebrow">3 VS 3</div>
@@ -168,17 +193,25 @@ function pause(){
     <button class="solid" data-action="close">繼續比賽</button>
     <div class="pair"><button data-action="help">${icon('help')}操作說明</button>
     <button id="audio">${icon(sound?'sound':'mute')}${sound?'關閉音效':'開啟音效'}</button></div>
-    <button id="quit">${room?'離開對戰':'返回大廳'}</button>`)
+    <button id="quit">${icon('back')}${room?'離開對戰':'返回大廳'}</button>`)
 }
 function finish(g,i){
   setMatchMusic(c.id,false)
   const win=g.winner===i%2
+  const mine=g.stats?.[i]||g.players[i]
   play(win?'win':'lose')
+  const club=t=>`<span class="club${t===i%2?' mine':''}" style="--team:${c.colors[t]}">${c.teams[t]}</span>`
   show('result',win?'比賽勝利':'比賽落敗',`
-    <div class="result">${c.teams[0]}<b>${g.score[0]} – ${g.score[1]}</b>${c.teams[1]}</div>
-    <div class="stats">${c.stats.map(([name,key])=>`<span><b>${(g.stats?.[i]||g.players[i])[key]}</b>${name}</span>`).join('')}</div>
+    <div class="result">${club(0)}<b>${g.score[0]} – ${g.score[1]}</b>${club(1)}</div>
+    <div class="stats">${c.stats.map(([name,key])=>`<span><b>${mine[key]}</b>${name}</span>`).join('')}</div>
+    <div class="mg-slot"></div>
     ${room?'<button id="backRoom" class="solid">返回房間</button>':'<button id="again" class="solid">再來一場</button>'}
-    <button id="quit">返回大廳</button>`)
+    <button id="quit">${icon('back')}返回大廳</button>`,win?'VICTORY':'DEFEAT')
+  modal.dataset.outcome=win?'win':'lose'
+  const key=matchKey
+  const margin=(g.score[i%2]-g.score[1-i%2])*.06
+  const perf=c.stats.reduce((sum,[,stat])=>sum+(Number(mine[stat])||0)*(PERF[stat]||0),margin)
+  closet.then(m=>m?.settle(modal.querySelector('.mg-slot'),{game:c.name,key,won:win,perf,mode:room?'online':'cpu'}))
 }
 function stop(){
   setMatchMusic(c.id,false)
@@ -194,6 +227,7 @@ function begin(g,team,index,network){
   close()
   $('#menu').hidden=true
   $('#match').hidden=false
+  matchKey=c.id+'-'+Date.now().toString(36)
   try {
     match=startMatch({g,team,index,network,send,bindings,pause,finish})
     setMatchMusic(c.id,true)

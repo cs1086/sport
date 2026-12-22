@@ -1,16 +1,28 @@
-import { roster, cleanName } from './game/roster.js?v=sport5'
-import { unlock, play, setSound, setMatchMusic } from './game/sound.js?v=sport5'
-import { createGame } from './game/sim.js?v=sport5'
-import { $, icon, title, square, escape, toast } from './ui.js?v=sport5'
-import { staticSite, roomServer } from './pages.js?v=sport5'
-import { pagesChannel } from './peer.js?v=sport5'
+import { roster, cleanName } from './game/roster.js?v=sport8'
+import { unlock, play, setSound, setMatchMusic } from './game/sound.js?v=sport8'
+import { createGame } from './game/sim.js?v=sport8'
+import { $, icon, title, square, escape, toast } from './ui.js?v=sport8'
+import { staticSite, roomServer } from './pages.js?v=sport8'
+import { pagesChannel } from './peer.js?v=sport8'
 
 const main = $('main'), modal = $('dialog')
+// 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
+const closet = document.querySelector('link[href*=home-link]') ? import('../closet/reward.js?v=1').catch(() => null) : Promise.resolve(null)
+let matchKey = '', matchOnline = false, shop = null, chip = null
+const look = () => shop?.look()
 const invite = new URL(location.href).searchParams.get('room')?.toUpperCase()
-let profile = null, sound = true, layout = 0
+let profile = null, sound = true, layout = 0, sharedName = ''
 try {
   profile = JSON.parse(localStorage.getItem('rr.profile'))
   if (!cleanName(profile?.name) || !roster[profile.character]) profile=null
+  // 新球員預填其他球類用過的暱稱；在商城改名後，原本的球員才跟著換名字。
+  sharedName = cleanName(localStorage.getItem('sport.nickname'))
+  const renamed = cleanName(localStorage.getItem('sport.renamed.basketball'))
+  if (renamed && profile) {
+    profile.name = renamed
+    localStorage.setItem('rr.profile', JSON.stringify(profile))
+  }
+  localStorage.removeItem('sport.renamed.basketball')
   sound = (localStorage.getItem('sport.sound') ?? localStorage.getItem('rr.sound'))!=='off'
   layout = Number(localStorage.getItem('rr.layout')==='1')
 } catch {}
@@ -24,9 +36,20 @@ const updateTools = () => {
   $('#tools').innerHTML=`<button class="help" data-action="help">${icon('help')}<span>操作說明</span></button>`+
     square('sound',sound?'關閉音效':'開啟音效',sound?'sound':'mute')+
     (document.fullscreenEnabled ? square('full',document.fullscreenElement?'離開全螢幕':'全螢幕',document.fullscreenElement?'small':'full'):'')
+  if (chip) $('#tools').prepend(chip)
 }
 if (!sound) setSound(false)
 updateTools()
+// 角色小卡：頭像和貓幣，點了進商城。連線房間會互相看到造型和稱號。
+closet.then(m => {
+  if (!m) return
+  shop = m
+  chip = document.createElement('span')
+  chip.className = 'me'
+  m.mountChip(chip, {compact: true})
+  updateTools()
+  if (page === 'room' && room) waitingRoom()
+})
 document.addEventListener('fullscreenchange',updateTools)
 document.addEventListener('pointerdown',unlock)
 function status() {
@@ -129,7 +152,7 @@ function editor() {
     ${profile?'<button type="button" data-action="back" class="back">'+icon('back')+'返回</button>':''}
     ${title(profile?'EDIT PLAYER':'CREATE PLAYER',profile?'編輯球員':'建立球員')}
     <label for="nickname">球員暱稱</label>
-    <div class="nickname">${icon('person')}<input id="nickname" placeholder="輸入你的暱稱" maxlength="12" value="${escape(profile?.name??'')}" autocomplete="off" spellcheck="false" required>
+    <div class="nickname">${icon('person')}<input id="nickname" placeholder="輸入你的暱稱" maxlength="12" value="${escape(profile?.name||sharedName)}" autocomplete="off" spellcheck="false" required>
     <button type="button" class="dice" data-action="random" title="隨機暱稱" aria-label="隨機暱稱">${icon('dice')}</button></div>
     <div class="field"><label>選擇職業</label><small id="role-skill" aria-live="polite"></small></div>
     <div id="roles">${roster.map((p,i)=>`<button type="button" data-role="${i}" class="role" aria-label="${p.role} ${p.pos}">
@@ -142,8 +165,9 @@ function editor() {
     if(!name){$('#nickname').focus();toast('請先輸入暱稱');return}
     profile={name,character:selected}
     store('profile',JSON.stringify(profile))
+    try { localStorage.setItem('sport.nickname',name) } catch {}
     play('confirm')
-    if (room) {send('profile',profile);waitingRoom()}
+    if (room) {send('profile',{...profile,look:look()});waitingRoom()}
     else lobby()
     if(actionAfterSave){actionAfterSave();actionAfterSave=null}
   }
@@ -160,15 +184,16 @@ function lobby(){
     <button class="cta dark" data-action="join">${icon('join')}加入房間${icon('arrow')}</button>
     <button class="practice" data-action="practice">${icon('cpu')}單人練習 <b>1 VS 1</b></button>
   </div>`)
-  import('./match.js?v=sport5').catch(()=>{})
+  import('./match.js?v=sport8').catch(()=>{})
 }
 function waitingRoom() {
   const {slots,index,host,code}=room, captain=host===index
   const missingRival = slots.length===2 && slots.includes(null)
   function entry(p,i){
     if(!p) return `<button class="empty slot" data-slot="${i}">${icon('plus')}移到這裡</button>`
+    const badge=p.look&&shop?shop.badge(p.look,{label:p.name}):''
     return `<div class="slot ${index===i?'me':''}">${avatar(p.character)}<strong>${escape(p.name)}</strong>
-      ${i===index?'<small>我</small>':''}${host===i?icon('crown'):''}<b>${roster[p.character].role}</b></div>`
+      ${i===index?'<small>我</small>':''}${host===i?icon('crown'):''}${badge}<b>${roster[p.character].role}</b></div>`
   }
   const side=n=>`<section class="team side${n}"><h3>${n?'藍隊':'金隊'} <b>TEAM ${n?'B':'A'}</b></h3>
     ${slots.map((p,i)=>i%2===n?entry(p,i):'').join('')}</section>`
@@ -186,6 +211,7 @@ function openModal(type,label,html) {
   dialogType=type
   if(modal.contains($('#toast')))document.body.append($('#toast'))
   modal.dataset.type=type
+  delete modal.dataset.result
   modal.innerHTML=`<div class="modalbody">${type==='end'?'':square('close','關閉')}<h2 id="modal-title">${label}</h2>${html}
     ${['join','create'].includes(type)?'<p id="connectNote" role="status" hidden></p>':''}</div>`
   if(!modal.open) modal.showModal()
@@ -236,7 +262,7 @@ function join(code=''){
       const code=$('#code').value.normalize('NFKC').trim().toUpperCase()
       if(!/^[A-Z2-9]{5}$/.test(code))return connectionNote('請確認 5 碼房號',true)
       $('#code').value=code
-      pending=send('join',{...profile,code})
+      pending=send('join',{...profile,code,look:look()})
       working(pending)
     }
   }
@@ -301,8 +327,10 @@ async function begin(team,index,state,onlineGame) {
   $('#match').hidden=false
   $('#match').innerHTML='<div class="loading" role="status">準備上場…</div>'
   const ticket=pendingMatch=waiting={state}
+  matchKey='basketball-'+Date.now().toString(36)
+  matchOnline=!!onlineGame
   try {
-    const {playMatch}=await import('./match.js?v=sport5')
+    const {playMatch}=await import('./match.js?v=sport8')
     if(pendingMatch!==ticket)return
     match=playMatch({team,index,state:ticket.state,network:onlineGame?input=>send('input',input):null,
       pause, end, keys})
@@ -327,22 +355,29 @@ function pause() {
   openModal('pause',room?'比賽選單':'暫停比賽',`${room?'<p>連線比賽會繼續進行。</p>':''}
     ${controls()}
     <div class="pausebuttons"><button class="solid" data-action="quit">離開比賽</button>
-    <button class="solid yellow" data-action="close">繼續比賽</button></div>`)
+    <button class="solid yellow" data-action="close" autofocus>繼續比賽</button></div>`)
 }
 function end(won,scores,stats,team,index) {
   setMatchMusic('basketball',false)
   play(won?'win':'lose')
   const rows=team.map(({name},i)=>{
     const {points,assists,rebounds,steals,blocks}=stats[i]
-    return `<tr class="${i%2?'blue':'gold'}"><td>${i===index?'★ ':''}${escape(name)}</td>
+    return `<tr class="${i%2?'blue':'gold'}${i===index?' me':''}"><td>${i===index?'★ ':''}${escape(name)}</td>
       <td>${+points}</td><td>${+assists}</td><td>${+rebounds}</td><td>${+steals}</td><td>${+blocks}</td></tr>`
   })
   const side=n=>rows.filter((_,i)=>i%2===n).join('')
-  openModal('end',won?'贏得比賽！':'比賽結束',`<div class="finalscore"><span>金隊</span>${+scores[0]} − ${+scores[1]}<span>藍隊</span></div>
+  const score=n=>`<b${+scores[n]>+scores[1-n]?' class="lead"':''}>${+scores[n]}</b>`
+  openModal('end',won?'贏得比賽！':'比賽結束',`<div class="finalscore"><span>金隊</span>${score(0)}<i>−</i>${score(1)}<span>藍隊</span></div>
     <table class="stats"><thead><tr><th>球員</th><th>得分</th><th>助攻</th><th>籃板</th><th>抄截</th><th>阻攻</th></tr></thead>
     <tbody>${side(0)}${side(1)}</tbody></table>
-    <button class="cta" data-action="result">${room?'返回房間':'再玩一場'}${icon('arrow')}</button>
-    <button class="practice" data-action="quit">返回大廳</button>`)
+    <div class="mg-slot"></div>
+    <div class="result-actions"><button class="cta" data-action="result">${room?'返回房間':'再玩一場'}${icon('arrow')}</button>
+    <button class="practice" data-action="quit">返回大廳</button></div>`)
+  modal.dataset.result=won?'win':'lose'
+  const {points=0,assists=0,rebounds=0,steals=0,blocks=0}=stats[index]||{}
+  const perf=points*.05+assists*.08+rebounds*.04+steals*.1+blocks*.1+(scores[index%2]-scores[1-index%2])*.03
+  const key=matchKey
+  closet.then(m=>m?.settle(modal.querySelector('.mg-slot'),{game:'籃球',key,won,perf,mode:matchOnline?'online':'cpu'}))
 }
 function dismiss(){
   if(dialogType==='end')return
@@ -408,7 +443,7 @@ document.addEventListener('click',async e=>{
     case 'back':room?waitingRoom():lobby();break
     case 'create':create();break
     case 'confirmCreate':
-      if(!pending){pending=send('create',{...profile,size:createSize,public:!!$('#public')?.checked});working(pending)}
+      if(!pending){pending=send('create',{...profile,look:look(),size:createSize,public:!!$('#public')?.checked});working(pending)}
       break
     case 'join':join();break
     case 'refresh':send('list');break

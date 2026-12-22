@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { studioLight,contactPass } from './lighting.js?v=6'
-import { createFighters } from './fighters.js?v=6'
-import { createEffects } from './fx.js?v=6'
+import { studioLight,contactPass } from './lighting.js?v=8'
+import { createFighters } from './fighters.js?v=8'
+import { createEffects } from './fx.js?v=8'
+import { roster } from './roster.js?v=8'
 
 const clamp = (n,min,max) => Math.max(min,Math.min(max,n))
 const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches
@@ -55,6 +56,7 @@ function makeFloor(scene,fighters) {
     bytes[offset]=bytes[offset+1]=bytes[offset+2]=255
     bytes[offset+3]=255*Math.max(0,1-d*d)**3
   }
+  const scratch = new T.Vector3()
   const map = new T.DataTexture(bytes,size,size)
   map.needsUpdate=true
   const geo=new T.PlaneGeometry(1,1)
@@ -83,7 +85,7 @@ function makeFloor(scene,fighters) {
         sole.scale.set(1.48,.63,1)
         sole.material.opacity=.71/(1+p.y*4)
         for(let j=0;j<2;j++){
-          const foot=fighters.getTarget(i,j?'front':'back')
+          const foot=fighters.getTarget(i,j?'front':'back',scratch)
           const shadow=contacts[i][j+2]
           const height=Math.max(0,foot.y-.023)
           shadow.position.set(foot.x,.012,foot.z)
@@ -131,13 +133,16 @@ export function createArena(stage) {
   const roof=stage.querySelector('.rooftop')
   const flash=new T.PointLight(0xffffff,0,4.3)
   const effects=createEffects(stage.querySelector('.effects'))
-  let w=0,h=0,pan=0,zoom=4.1,clock=0,shake=0,focus=0,lift=0,first=true
+  let w=0,h=0,pan=0,zoom=4.1,clock=0,shake=0,focus=0,lift=0,first=true,view=null
+  renderer.info.autoReset=false
   scene.add(flash)
   const calm=reduced()
   function resize(){
     w=stage.clientWidth||1
     h=stage.clientHeight||1
-    const scale=Math.min(Math.max(devicePixelRatio||1,low?1:1.45),2,Math.sqrt((low?1550000:3500000)/(w*h)))
+    // Supersample standard displays; cap Retina at 2x desktop / 1.85x touch
+    // within a 5.8M / 2.2M pixel budget.
+    const scale=Math.min(Math.max(devicePixelRatio||1,low?1:1.45),low?1.85:2,Math.sqrt((low?2200000:5800000)/(w*h)))
     renderer.setPixelRatio(scale)
     renderer.setSize(w,h,false)
     camera.aspect=w/h
@@ -149,12 +154,34 @@ export function createArena(stage) {
   resize()
   const observer=new ResizeObserver(resize)
   observer.observe(stage)
-  const projected=new T.Vector3()
+  // One shared screen point: callers copy the result before projecting again.
+  const projected=new T.Vector3(),screen={x:0,y:0}
   function project(x,y,z=0) {
     projected.set(x,y,z).project(camera)
-    return {x:(.5+.5*projected.x)*w,y:(.5-.5*projected.y)*h}
+    screen.x=(.5+.5*projected.x)*w
+    screen.y=(.5-.5*projected.y)*h
+    return screen
+  }
+  // Fixed inspection cameras for the ?qa=1 screenshot harness only.
+  function frameView(g){
+    if(view.position){
+      camera.position.fromArray(view.position)
+      aim.fromArray(view.target)
+      return
+    }
+    const p=g.players[view.fighter],dir=p.facing
+    const size=roster[p.id].height/1.92
+    if(view.shot==='face'){
+      fighters.getTarget(view.fighter,'face',aim).addScaledVector(T.Object3D.DEFAULT_UP,-.03*size)
+      aim.z-=.06*size
+      camera.position.set(aim.x+dir*.48*size,aim.y+.035,aim.z+1.02*size)
+    }else{
+      aim.set(p.x+dir*.05,(.93+.5*p.y)*size,0)
+      camera.position.set(aim.x+dir*1.55,aim.y+.16,4.3*size+.5)
+    }
   }
   function update(g,dt,events,cinematic) {
+    renderer.info.reset()
     clock+=dt
     const [a,b]=g.players
     const midpoint=(a.x+b.x)/2
@@ -188,6 +215,7 @@ export function createArena(stage) {
     const dy=calm?0:Math.sin(clock*229)*shake*.66
     aim.set(pan+dx,zoom*.324+lift+dy,0)
     camera.position.set(aim.x,aim.y+1.02,zoom/(2*Math.tan(Math.PI/15)))
+    if(view)frameView(g)
     camera.lookAt(aim)
     camera.updateMatrixWorld()
     const offset=calm?0:-pan*.009
@@ -201,7 +229,23 @@ export function createArena(stage) {
     flash.intensity*=Math.exp(-dt*12)
     first=false
   }
-  return {update,dispose(){
+  return {update,
+    view(preset=null){
+      view=preset
+      camera.fov=view?view.fov??27:24
+      camera.updateProjectionMatrix()
+    },
+    time(t){clock=t},
+    info(){
+      const {render,memory,programs}=renderer.info
+      return {...render,...memory,programs:programs?.length??0,pixelRatio:renderer.getPixelRatio(),
+        width:renderer.domElement.width,height:renderer.domElement.height}
+    },
+    sync(){
+      const gl=renderer.getContext()
+      gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
+    },
+    dispose(){
     observer.disconnect()
     contacts.dispose()
     light.dispose()

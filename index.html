@@ -3,20 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f6f5ed">
+  <meta name="theme-color" content="#0b0e16">
   <title>貓哥體育｜Mao Ge Sports</title>
   <meta property="og:site_name" content="貓哥體育">
   <meta property="og:title" content="貓哥體育｜Mao Ge Sports">
   <meta name="application-name" content="貓哥體育">
-  <meta name="description" content="選擇棒球、籃球、足球、排球或格鬥，單人開打或和朋友一起玩。">
+  <meta name="description" content="選擇棒球、籃球、足球、排球或格鬥，單人開打或和朋友一起玩。贏得貓幣，到貓哥商城打扮你的球員。">
   <link rel="icon" href="./art/cat.svg">
   <link rel="stylesheet" href="./fonts/tc.css">
-  <link rel="stylesheet" href="./lobby.css?v=5">
-  <script type="module" src="./lobby.js?v=5"></script>
+  <link rel="stylesheet" href="./lobby.css?v=6">
+  <script type="module" src="./lobby.js?v=6"></script>
 </head>
 <body>
   <header>
     <div class="logo"><img src="./art/cat.svg" alt=""><div>貓哥體育<span lang="en">MAO GE SPORTS</span></div></div>
+    <a class="me" id="me" href="./shop/" aria-label="貓哥商城：打扮我的角色" title="貓哥商城">
+      <span class="avatar" id="avatar" aria-hidden="true"></span>
+      <span class="who"><b id="me-name">小貓</b><i id="me-rank">球場素人</i></span>
+      <span class="coins"><span class="coin" aria-hidden="true"></span><b id="me-coins">12,000</b></span>
+      <span class="shop" aria-hidden="true">商城</span>
+    </a>
     <div class="tools">
       <button id="music" type="button" title="關閉比賽配樂" aria-label="關閉比賽配樂" aria-pressed="true">
         <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -85,6 +91,9 @@
     <h3>和朋友一起玩</h3>
     <p>各款遊戲都能建立房間，分享五碼房號邀請好友。球類由房主開賽。格鬥選「連線對戰」，各自選角、按「準備對戰」就會開打，也可以選「同機雙人」。</p>
     <p>手機可以直接觸控操作。想換項目時，先退出比賽，再按大廳左上角的返回箭頭。</p>
+    <h3>貓幣與商城</h3>
+    <p>每場比賽都能賺貓幣：贏球、表現好、連勝和每天第一場勝利都有加成，每天登入也有簽到獎勵。按右上角的頭像進入貓哥商城，買帽子、飾品、上衣、下衣、襪子、鞋子、手套、球棒和整套服裝。男生和女生的衣服分開，角色只能穿自己性別的衣服。穿得越貴，稱號越威風，連線對戰時房間裡的玩家都看得到。</p>
   </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
 </body>
 </html>

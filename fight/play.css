@@ -30,6 +30,7 @@
 }
 #fight .stage:before{content:'';z-index:-1;pointer-events:none;background:
   radial-gradient(ellipse at center,transparent 58%,#07071940 100%),
+  linear-gradient(to bottom,transparent 36%,#7a5cc012 50%,#4a35801f 62%,transparent 76%),
   linear-gradient(to bottom,#05071c70,transparent 22%,transparent 82%,#07071f5c)}
 #fight .effects{pointer-events:none}
 #fight .battle-hud,#fight .power-strip,#fight .fight-tools{

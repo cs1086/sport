@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { crest, lettering, paint, randomSequence } from './timber.js?v=sport5'
+import { crest, lettering, paint, randomSequence } from './timber.js?v=sport8'
 
 const navy = '#071129'
 const metal = '#343d4a'
@@ -80,8 +80,10 @@ function grandstand(rig, audience, ribbon) {
         uv.setXY(i, u, .305+uv.getY(i)*.69)
       }
     }
-    deck(0,.62,8.24,5.06,width,1.66,yaw ? 0x666e87 : 0x81899c)
-    deck(8.5,6.58,10.9,6.9,61,2.85,0x58647d)
+    // Filmic tone mapping compresses the mid tones of these unlit banks;
+    // lift them so the crowd keeps its pre-ACES presence behind the play.
+    deck(0,.62,8.24,5.06,width,1.66,yaw ? 0x9aa3ba : 0xb6bece)
+    deck(8.5,6.58,10.9,6.9,61,2.85,0x8792ac)
     box(x,.25,z,width,1,.13,navy,'lit',0,yaw)
     box(x+dx*8.27,6.13,z+dz*8.27,width,1.23,.52,navy,'lit',0,yaw)
     const strip = panel(ribbon,width,.8,x+dx*7.95,6.16,z+dz*7.95,yaw)
@@ -158,7 +160,7 @@ function frontRows(scene, {box,oval,rod}, audience, crowdMotion) {
   }
   const geo = new T.SphereGeometry(1,9,6)
   geo.setAttribute('faceArea',new T.InstancedBufferAttribute(new Float32Array(areas),4))
-  const material = new T.MeshBasicMaterial({map:audience,color:0x858899})
+  const material = new T.MeshBasicMaterial({map:audience,color:0xa4a8b8})
   material.onBeforeCompile = shader => {
     crowdMotion(shader)
     shader.vertexShader = 'attribute vec4 faceArea;\n' + shader.vertexShader.replace(

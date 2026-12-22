@@ -1,35 +1,40 @@
 @font-face{font-family:Anton;src:url(./fonts/anton/files/anton-latin-400-normal.woff2)}
 @font-face{font-family:Barlow;src:url(./fonts/barlow-condensed/files/barlow-condensed-latin-900-normal.woff2);font-weight:900}
+@font-face{font-family:Barlow;src:url(./fonts/barlow-condensed/files/barlow-condensed-latin-900-italic.woff2);font-weight:900;font-style:italic}
+/* Night-arena surfaces shared by every sport: brand gold marks focus and
+   selection, while basketball keeps its orange primary action. */
 :root {
-  --ink:#101219;--paper:#f6f6f6;--sun:#ff6328;--gold:#ffbf37;--cyan:#62aeff;
+  --ink:#101219;--paper:#f7f4ec;--sun:#ff6328;--gold:#ffbf37;--cyan:#62aeff;
+  --brand:#ffce23;--night:#0d1018;--deck:#161a26;--muted:#a9afbd;
+  --glass:#ffffff0d;--glass-line:#ffffff1f;--ease:cubic-bezier(.2,.75,.25,1);
   --cn:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;
-  --line:rgba(221,234,255,.19);--light:#c2c9d1;--panel:rgba(28,33,41,.85);
+  --line:#ffffff1f;--light:#b3b9c6;--panel:#161a26d1;
   font:600 16px 'PingFang TC','Microsoft JhengHei',system-ui,sans-serif;
-  color:var(--paper);background:#090b0e;color-scheme:dark;-webkit-text-size-adjust:100%;
+  color:var(--paper);background:var(--night);color-scheme:dark;-webkit-text-size-adjust:100%;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body,h1,h2,h3,p{margin:0}
 body{overscroll-behavior:none}
 button,input{font:inherit;color:inherit;border:0;min-width:0;border-radius:0}
-button{background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.58em;padding:0;transition:background-color .14s,filter .15s,box-shadow .16s,border-color .16s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{background:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:.58em;padding:0;transition:background-color .18s var(--ease),filter .18s,box-shadow .18s,border-color .18s,translate .12s var(--ease);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:active{filter:brightness(.8)}
 button:disabled{cursor:progress;opacity:.66}
-button:focus-visible{outline:3px solid white;outline-offset:3px}
-input{outline:none;background:#11141a;border:1px solid var(--line);padding:0 1em;min-height:3.3em;border-radius:5px;user-select:text}
+:is(button,a,input):focus-visible{outline:2px solid var(--brand);outline-offset:3px;box-shadow:0 0 0 6px #ffce2324}
+input{outline:none;background:#11141a;border:1px solid var(--line);padding:0 1em;min-height:3.3em;border-radius:10px;user-select:text}
 input::placeholder{color:#989fa8;font-weight:500}
-input:focus{border-color:var(--sun)}
+input:focus{border-color:var(--brand)}
 svg{width:1.32em;height:1.32em;flex:none}
 b,i,em,strong{font-style:normal;font-weight:inherit}
 kbd{display:inline-flex;align-items:center;justify-content:center;border:1px solid #ffffff58;border-radius:4px;min-width:1.95em;padding:.25em .52em;font:700 .94em/1.05 system-ui,sans-serif;color:white;background:#1f232888}
-.square,.help{height:46px;min-width:46px;border:1px solid #ffffff2b;background:#0d1017b3;border-radius:6px;backdrop-filter:blur(12px);color:white}
+.square,.help{height:46px;min-width:46px;border:1px solid var(--glass-line);background:#0d1018a6;border-radius:12px;backdrop-filter:blur(12px);color:white}
 #menu {
   --pad:max(4.3vw,env(safe-area-inset-left),env(safe-area-inset-right));
   --u:clamp(14px,min(1.18vw,2dvh),24px);
   --edge:max(24px,env(safe-area-inset-top),3.7dvh);
   font-size:var(--u);position:relative;isolation:isolate;display:flex;flex-direction:column;
   min-height:100svh;min-height:100dvh;user-select:none;overflow:hidden;
-  padding:var(--edge) var(--pad) max(2.8dvh,env(safe-area-inset-bottom));background:#090c11;
+  padding:var(--edge) var(--pad) max(2.8dvh,env(safe-area-inset-bottom));background:var(--night);
 }
 #artwork{position:absolute;z-index:-3;inset:0;pointer-events:none;overflow:hidden}
 #artwork img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:56% 26%;opacity:0;transition:opacity .24s ease}
@@ -40,6 +45,7 @@ kbd{display:inline-flex;align-items:center;justify-content:center;border:1px sol
   linear-gradient(180deg,#0004,transparent 15%);transition:background-color .25s}
 header,footer,#tools,#status,.brand,#hints,#hints span,.field,.nickname,.profile,.room-buttons,.roomCode,.teams,.slot,.roomCode span{display:flex;align-items:center}
 header,footer,.field{justify-content:space-between}
+header{gap:1em}
 .brand{gap:.42em;font:900 1.68em/1 var(--cn);letter-spacing:-.065em}
 .brand img{width:1.68em;height:1.68em}
 .brand span{transform:skew(-10deg);padding-right:.12em}
@@ -56,17 +62,18 @@ footer{font-size:max(.8em,13px);color:#c4c9cf;min-height:2em;text-shadow:0 2px 5
 #hints kbd:last-of-type{margin-right:.62em}
 main{margin:auto 0;width:100%;padding:2em 0}
 .pane{width:24.6em;margin-left:2.2vw;max-width:100%}
-.enter,.autograph,.modalbody{animation:enter .22s ease-out both}
+.enter,.autograph,.modalbody{animation:enter .22s var(--ease) both}
 @keyframes enter{from{transform:translateY(9px);opacity:.25}}
-.kicker{display:flex;align-items:center;gap:.74em;color:#ff733d;letter-spacing:.18em;font:900 1.02em/1 Barlow,sans-serif}
+.kicker{display:flex;align-items:center;gap:.74em;color:#ff733d;letter-spacing:.16em;font:italic 900 1.06em/1 Barlow,sans-serif}
 .kicker em,.modalbody h2:before{content:'';display:inline-block;transform:skewX(-23deg);width:.3em;height:.9em;background:var(--sun);box-shadow:.46em 0 #ff6328aa,.92em 0 #ff632855;margin:0 1em 0 .17em}
 h1,h2{font:900 3.78em/1.18 var(--cn);letter-spacing:-.055em;transform:skew(-9deg);transform-origin:left bottom;width:max-content}
 h1{margin:.12em 0 .59em -.034em}
 .pane .back{min-height:44px;color:var(--light);margin-bottom:.8em}
 .field{margin:1.53em 0 .64em}
 .pane label{font-size:.94em;letter-spacing:.06em;color:#eef1f5}
-.nickname{height:3.48em;margin-top:.65em;background:linear-gradient(110deg,#1c2028e6,#171b22d4);border-radius:6px;border:1px solid #ffffff40;color:#bfc6d0;padding:0 0 0 1.06em}
-.nickname:focus-within{border-color:var(--sun);box-shadow:0 0 0 3px #ff63281c}
+.nickname{height:3.48em;margin-top:.65em;background:linear-gradient(110deg,#1b2030e6,#161a26d9);border-radius:12px;border:1px solid #ffffff33;color:#bfc6d0;padding:0 0 0 1.06em;backdrop-filter:blur(12px)}
+.nickname:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px #ffce2324}
+#nickname:focus-visible{outline:0;box-shadow:none}
 .nickname>svg{width:1.12em;stroke-width:2}
 #nickname{background:transparent;flex:auto;height:100%;min-height:0;outline:0;border:0;font-size:max(16px,1em);padding:0 .9em;color:#fff}
 .dice{height:100%;width:3.45em;position:relative;color:#e3e6ee}
@@ -74,7 +81,7 @@ h1{margin:.12em 0 .59em -.034em}
 .dice svg{width:1.55em;height:1.55em}
 #role-skill{color:#c8cdd3;text-shadow:0 1px 3px black;font-size:max(13px,.81em);font-weight:500}
 #roles{display:grid;grid-template-columns:repeat(3,1fr);gap:.7em}
-.role{position:relative;overflow:hidden;height:8.5em;background:#141922;border-radius:6px;isolation:isolate}
+.role{position:relative;overflow:hidden;height:8.5em;background:var(--deck);border-radius:12px;isolation:isolate}
 .avatar{display:block;flex:none;background-color:#151922;background-size:auto 159%;background-position:74.5% 18%;background-repeat:no-repeat}
 .jet{background-image:url(./art/guard.webp)}
 .nova{background-image:url(./art/forward.webp)}
@@ -86,13 +93,15 @@ h1{margin:.12em 0 .59em -.034em}
 .role:after{z-index:1;border:1px solid #ffffff42}
 .role:before{z-index:0;background:linear-gradient(transparent 35%,#08090c70 57%,#080a0ff5 94%)}
 .role span{z-index:1;position:absolute;bottom:.58em;left:.74em;font:900 1.09em var(--cn);display:flex;align-items:baseline;gap:.35em}
-.role span b{font:900 .96em Barlow,sans-serif;color:#b9bec7}
+.role span b{font:italic 900 1em Barlow,sans-serif;color:#b9bec7}
 .tick{display:none}
-.role[aria-pressed=true]:after{border:2px solid var(--sun)}
-.role[aria-pressed=true] b{color:#ff793e}
-.role[aria-pressed=true] .tick{position:absolute;right:0;top:0;display:grid;place-items:start end;background:var(--sun);width:2.1em;height:2.1em;padding:.24em;clip-path:polygon(0 0,100% 0,100% 100%);color:var(--ink)}
+.role[aria-pressed=true]:after{border:2px solid var(--brand);box-shadow:inset 0 0 0 1px #0006}
+.role[aria-pressed=true] b{color:var(--brand)}
+.role[aria-pressed=true] .tick{position:absolute;right:0;top:0;display:grid;place-items:start end;background:var(--brand);width:2.1em;height:2.1em;padding:.24em;clip-path:polygon(0 0,100% 0,100% 100%);color:var(--ink)}
 .tick svg{width:.93em;height:.93em}
-.cta,.solid{position:relative;font:900 1.18em var(--cn);letter-spacing:.04em;min-height:52px;height:3.24em;width:100%;background:linear-gradient(113deg,#ff7a36,#ff581e);color:#130d0b;border-radius:6px;box-shadow:inset 0 1px 0 #ffffff55,0 5px 24px #ff590e15}
+/* The primary action sits on a 4px pressed edge and sinks when tapped. */
+.cta,.solid{position:relative;font:900 1.18em var(--cn);letter-spacing:.04em;min-height:52px;height:3.24em;width:100%;background:linear-gradient(113deg,#ff7a36,#ff581e);color:#130d0b;border-radius:12px;box-shadow:0 4px 0 #a9390c,0 10px 26px #ff590e24,inset 0 1px 0 #ffffff59}
+.cta:active,.solid:active{translate:0 2px;box-shadow:0 2px 0 #a9390c,0 5px 16px #ff590e1c,inset 0 1px 0 #ffffff59}
 .cta>svg:last-child{position:absolute;right:1.2em;width:1.2em}
 .cta:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(112deg,#ffffff1a 0 3px,transparent 3px 7px);mask-image:linear-gradient(90deg,#0009,transparent 29%,transparent 64%,black);pointer-events:none;border-radius:inherit}
 #editor .cta{margin-top:1.55em}
@@ -101,8 +110,8 @@ h1{margin:.12em 0 .59em -.034em}
 .autograph div{display:flex;gap:.22em;justify-content:flex-end;align-items:baseline;font:400 5.7em/1 Anton,sans-serif;transform:skew(-10deg);text-transform:uppercase;letter-spacing:-.025em}
 .autograph b{font-size:.56em;color:var(--sun)}
 .autograph span{display:flex;align-items:center;justify-content:flex-end;gap:.76em;margin-top:.58em;font:900 1.1em var(--cn);letter-spacing:.06em}
-.autograph i{font:900 .97em/1 Barlow,sans-serif;letter-spacing:.1em;border-right:2px solid var(--sun);padding-right:.8em}
-.profile,.practice,.cta.dark,.slot,.layouts button,.modes button,.pausebuttons [data-action=quit]{background:var(--panel);border:1px solid var(--line);color:#f8f8fc;border-radius:6px;box-shadow:none}
+.autograph i{font:italic 900 1em/1 Barlow,sans-serif;letter-spacing:.1em;border-right:2px solid var(--sun);padding-right:.8em}
+.profile,.practice,.cta.dark,.slot,.layouts button,.modes button,.pausebuttons [data-action=quit]{background:linear-gradient(var(--glass),var(--glass)),#141824b8;border:1px solid var(--glass-line);color:var(--paper);border-radius:12px;box-shadow:none;backdrop-filter:blur(12px)}
 .profile,.practice{width:100%}
 .profile{margin:0 0 1.68em;justify-content:space-between;overflow:hidden;text-align:left;padding-right:1.25em;gap:1em}
 .profile .avatar{width:5.5em;height:5.1em}
@@ -114,23 +123,23 @@ h1{margin:.12em 0 .59em -.034em}
 .cta.dark,.practice{margin-top:.77em}
 .cta.dark:after{display:none}
 .practice{min-height:48px;height:3.24em;font-weight:700}
-.practice b{font:900 1.04em Barlow,sans-serif;color:#c1c7d5}
+.practice b{font:italic 900 1.08em Barlow,sans-serif;color:#c1c7d5}
 /* Team selection */
 #menu[data-page=room] #artwork:after{background-color:#05090fc2;backdrop-filter:blur(8px)}
 [data-page=room] #signature{display:none}
 #waiting{width:min(100%,58em);margin:0 auto}
 .room-title{position:relative}
 .room-title h1{font-size:3.24em}
-.roomCode{position:absolute;right:0;bottom:0;gap:.69em;border-radius:6px;padding:0 1.15em;background:#252932c9;border:1px solid #ffffff38;height:3.85em}
+.roomCode{position:absolute;right:0;bottom:0;gap:.69em;border-radius:12px;padding:0 1.15em;background:#1b2030c9;border:1px solid var(--glass-line);height:3.85em;backdrop-filter:blur(12px)}
 .roomCode span{gap:.68em}
-.roomCode b{color:#ff793e;letter-spacing:.08em;font:400 1.5em Anton,sans-serif}
+.roomCode b{color:var(--brand);letter-spacing:.08em;font:italic 900 1.62em Barlow,sans-serif}
 .roomCode svg{width:1.1em;height:1.1em}
 .teams{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:1.6em}
-.teams>i{font:italic 400 2.65em Anton,sans-serif}
+.teams>i{font:italic 900 2.7em Barlow,sans-serif;color:var(--muted)}
 .team{--side:var(--gold)}
 .side1{--side:#6eabff}
-h3{display:flex;align-items:center;gap:.72em;padding:.68em .94em;font:900 1.2em var(--cn);letter-spacing:.04em;border-left:4px solid var(--side);background:linear-gradient(110deg,color-mix(in srgb,var(--side) 25%,#0d1017),#13192170)}
-.team h3 b{font:900 .95em Barlow,sans-serif;letter-spacing:.12em;color:var(--side)}
+h3{display:flex;align-items:center;gap:.72em;padding:.68em .94em;font:900 1.2em var(--cn);letter-spacing:.04em;border-left:4px solid var(--side);border-radius:4px 12px 12px 4px;background:linear-gradient(110deg,color-mix(in srgb,var(--side) 25%,#0d1017),#13192170)}
+.team h3 b{font:italic 900 1em Barlow,sans-serif;letter-spacing:.12em;color:var(--side)}
 .slot{width:100%;margin-top:.6em;height:4.42em;padding-right:1em;overflow:hidden;gap:.74em;white-space:nowrap}
 .slot .avatar{width:4.6em;height:100%}
 .slot.me{border-color:var(--side)}
@@ -138,7 +147,7 @@ h3{display:flex;align-items:center;gap:.72em;padding:.68em .94em;font:900 1.2em 
 .slot svg{width:1.13em;color:var(--gold)}
 .slot b{margin-left:auto;color:var(--side);font-size:.95em}
 .slot small{font-size:.76em;color:var(--ink);font-weight:800;padding:.1em .35em;background:var(--side);border-radius:2px}
-.empty{border:1px dashed #ffffff44;background:#141820aa;color:var(--light);padding:0;font-weight:500}
+.empty{border:1px dashed #ffffff44;background:#141824aa;color:var(--light);padding:0;font-weight:500}
 .empty svg{color:inherit;font-size:.85em}
 .rules{margin-top:1.42em;color:var(--light);font-size:max(.86em,13px);font-weight:500}
 .rules b{color:white;font-weight:700}
@@ -146,10 +155,10 @@ h3{display:flex;align-items:center;gap:.72em;padding:.68em .94em;font:900 1.2em 
 .room-buttons .cta,.standby{margin-left:auto;width:41%;max-width:17em}
 .back{min-height:44px}
 .standby{font:900 1.25em var(--cn);text-align:center;color:#ff8753}
-/* Dialogs */
-dialog{position:fixed;inset:0;margin:auto;border:1px solid #3e4652;background:linear-gradient(154deg,#202632,#101219 65%);border-radius:10px;width:min(28em,94vw);max-width:96vw;max-height:92dvh;padding:0;font-size:clamp(15px,1.8dvh,20px);color:white;box-shadow:0 10px 110px #0009}
+/* Dialogs: a glass panel whose actions never scroll out of reach. */
+dialog{position:fixed;inset:0;margin:auto;border:1px solid var(--glass-line);background:linear-gradient(158deg,#1b2131f7,#0d1018fa 62%);border-radius:18px;width:min(28em,94vw);max-width:96vw;max-height:min(92dvh,calc(100dvh - 2*env(safe-area-inset-top)));padding:0;font-size:clamp(15px,1.8dvh,20px);color:white;box-shadow:0 1px 0 #ffffff14 inset,0 18px 90px #000b;backdrop-filter:blur(12px);overscroll-behavior:contain}
 dialog::backdrop{background:#03060bb0;backdrop-filter:blur(10px)}
-.modalbody{padding:1.7em 1.8em 1.95em}
+.modalbody{--mx:1.8em;--my:1.95em;padding:1.7em var(--mx) var(--my)}
 .modalbody>.square{position:absolute;top:1.2em;right:1.3em;background:none;border:0}
 h2{font-size:1.9em;transform:skew(-6deg);margin-bottom:1em}
 .modalbody h2:before{font-size:.64em;margin-right:1.7em}
@@ -158,9 +167,9 @@ dialog .cta{margin-top:1.3em;min-height:48px;height:2.9em;font-size:1.08em}
 .modes,.layouts,.pausebuttons,#enterCode,.finalscore,.subhead{display:flex;align-items:center;gap:.8em}
 .modes button,.layouts button,.pausebuttons button{flex:1;min-height:46px}
 .modes button{flex-direction:column;gap:.4em;height:7.3em}
-.modes b{font:400 1.95em Anton,sans-serif}
+.modes b{font:italic 900 2.1em Barlow,sans-serif}
 .layouts button{font-size:.9em}
-.modes [aria-pressed=true],.layouts [aria-pressed=true]{color:#ff8753;background:#ff632819;border-color:var(--sun);box-shadow:inset 0 0 0 1px var(--sun)}
+.modes [aria-pressed=true],.layouts [aria-pressed=true]{color:var(--brand);background:#ffce2314;border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
 .public{display:flex;align-items:center;gap:.5em;margin:1.35em 0 .5em;font-size:.96em;min-height:44px}
 #public{min-height:0;height:1.22em;width:1.22em;accent-color:var(--sun)}
 #code{flex:1;text-transform:uppercase;letter-spacing:.1em;font-size:16px}
@@ -171,23 +180,35 @@ dialog .cta{margin-top:1.3em;min-height:48px;height:2.9em;font-size:1.08em}
 #list button{width:100%;min-height:50px;border-top:1px solid var(--line);justify-content:flex-start;font-size:.9em;white-space:nowrap}
 #list small{margin-left:auto}
 #list b{color:var(--sun)}
-.inviteCode{text-align:center;font:400 3.25em Anton,sans-serif;letter-spacing:.13em;margin-bottom:.45em;color:#ff814b}
+.inviteCode{text-align:center;font:italic 900 3.5em Barlow,sans-serif;letter-spacing:.13em;margin-bottom:.45em;color:var(--brand)}
 .url{font-size:16px;width:100%;margin-top:1em}
 table{border-collapse:collapse;width:100%;text-align:left;font-size:.91em;margin-top:.94em;font-variant-numeric:tabular-nums}
 th{color:#b4bdca;font-size:.94em}
 td,th{border-bottom:1px solid var(--line);padding:.68em .25em}
 td:first-child{max-width:10em;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 td kbd{font-size:1em}
-.pausebuttons{margin-top:1.35em}
+/* Pause actions stay pinned to the bottom of the panel while the controls scroll. */
+.pausebuttons{position:sticky;bottom:0;z-index:1;margin:1.35em calc(-1*var(--mx)) calc(-1*var(--my));padding:.95em var(--mx) max(1.05em,env(safe-area-inset-bottom));background:#10141df2;border-top:1px solid var(--glass-line);backdrop-filter:blur(12px)}
+.pausebuttons button{min-height:52px;height:3em}
 .pausebuttons .solid{font-size:1em}
+/* Result: verdict, score, box score, then actions. A reward panel can sit
+   between the table and the actions without changing either. */
 dialog[data-type=end]{width:min(34em,94vw)}
-.finalscore{justify-content:center;border-block:1px solid var(--line);color:white;font:400 3em Anton,sans-serif;padding:.3em 0}
-.finalscore span{color:var(--gold);font:900 .46em var(--cn)}
+dialog[data-result=win] h2{color:var(--brand)}
+.finalscore{justify-content:center;gap:.42em;border-block:1px solid var(--line);color:#ffffffb8;font:italic 900 3.5em/1.08 Barlow,sans-serif;padding:.26em 0;font-variant-numeric:tabular-nums}
+.finalscore b.lead{color:white;text-shadow:0 0 .5em #ffce2340}
+.finalscore i{font-size:.6em;color:var(--muted)}
+.finalscore span{color:var(--gold);font:900 .4em var(--cn);margin-inline:.5em;white-space:nowrap}
 .finalscore span:last-child{color:var(--cyan)}
 .stats td:not(:first-child),.stats th:not(:first-child){text-align:center;min-width:2.64em}
+.stats td:not(:first-child){font:italic 900 1.14em Barlow,sans-serif}
 .stats .blue td:first-child{color:var(--cyan)}
 .stats .gold td:first-child{color:var(--gold)}
-#toast{position:fixed;bottom:max(6dvh,32px);left:50%;translate:-50% 0;z-index:5;background:#ebf0fa;color:#0a0c0e;box-shadow:0 5px 25px #0009;padding:.85em 1.3em;max-width:90vw;width:max-content;border-radius:6px;font-size:.96rem;pointer-events:none}
+.stats .me td{background:#ffce2310}
+.stats .me td:first-child{box-shadow:inset 3px 0 var(--brand);padding-left:.6em}
+.result-actions{display:grid;gap:.8em;margin-top:1.5em}
+.result-actions :is(.cta,.practice){margin:0}
+#toast{position:fixed;bottom:max(6dvh,32px);left:50%;translate:-50% 0;z-index:5;background:#f7f4ec;color:#0a0c0e;box-shadow:0 5px 25px #0009;padding:.85em 1.3em;max-width:90vw;width:max-content;border-radius:12px;font-size:.96rem;pointer-events:none}
 @media(hover:hover){
   button:hover{filter:brightness(1.16)}
   .help:hover,.square:hover,.practice:hover,.profile:hover,.cta.dark:hover,.empty:hover,.roomCode:hover{background-color:#363e4bc9;border-color:#ffffff66}
@@ -295,9 +316,11 @@ dialog[data-type=end]{width:min(34em,94vw)}
   .room-buttons .cta{margin-top:0}
 }
 @media(max-width:535px){
-  .modalbody{padding:1.36em 1.2em}
+  .modalbody{--mx:1.2em;--my:1.36em;padding:1.36em var(--mx) var(--my)}
   .modalbody>.square{top:.8em;right:.77em}
   .stats{font-size:.82em;table-layout:fixed}
+  .finalscore{font-size:2.7em}
+  .finalscore span{margin-inline:.2em}
   .stats th:first-child{width:32%}
   #code{padding-inline:.72em}
   #enterCode button{width:5em}
@@ -313,3 +336,12 @@ dialog[data-type=end]{width:min(34em,94vw)}
   .profile span{font-size:.76em}
   .brand{font-size:1.18em}
 }
+/* 商城角色小卡，以及房間裡每位球員的造型與稱號。 */
+#tools .me{display:flex}
+.slot .mg-badge{flex:none}
+@media(max-width:560px){
+  #tools .me .mg-cash{display:none}
+  #tools .me .mg-me{padding-right:2px}
+  .slot .mg-badge i{display:none}
+}
+@media(max-width:380px){#tools .me{display:none}}

@@ -1,10 +1,10 @@
-import { arena } from './arena.js?v=sport5'
-import { controls } from './input.js?v=sport5'
-import { highlights, sample } from './replay.js?v=sport5'
-import { square, icon, $, escape } from './ui.js?v=sport5'
-import { roster } from './game/roster.js?v=sport5'
-import { step, shotChance, canDunk, blockable, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport5'
-import { play } from './game/sound.js?v=sport5'
+import { arena } from './arena.js?v=sport8'
+import { controls } from './input.js?v=sport8'
+import { highlights, sample } from './replay.js?v=sport8'
+import { square, icon, $, escape } from './ui.js?v=sport8'
+import { roster } from './game/roster.js?v=sport8'
+import { step, shotChance, canDunk, blockable, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport8'
+import { play } from './game/sound.js?v=sport8'
 
 const two = n => String(n).padStart(2, '0')
 const teamClass = i => i % 2 ? 'blue' : 'gold'
@@ -250,6 +250,10 @@ export function playMatch({team,index,state,network,pause,end,keys}) {
     animation = requestAnimationFrame(render)
   }
   animation = requestAnimationFrame(render)
+  // Development only (?qa=1): lets review scripts reach the result screen.
+  if (/[?&]qa=1(?:&|$)/.test(location.search)) {
+    (globalThis.__bbqa ??= {}).match = { get state() { return state }, set state(value) { state = value } }
+  }
   return {
     update(next) {
       previous = state

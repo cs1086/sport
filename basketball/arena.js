@@ -1,9 +1,44 @@
 import * as T from 'three'
-import {createCourt} from './game/court.js?v=sport5'
-import {createPlayers} from './game/players.js?v=sport5'
+import {createCourt} from './game/court.js?v=sport8'
+import {createPlayers} from './game/players.js?v=sport8'
 
 const clamp = (n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 const floorLayer = 1
+// Development only: ?qa=1 exposes the renderer and accepts fixed camera
+// presets for visual review. Normal play never reads this object.
+const qa = /[?&]qa=1(?:&|$)/.test(globalThis.location?.search ?? '') ? (globalThis.__bbqa ??= {}) : null
+
+// A tiny procedural arena for image-based light: rows of roof luminaires,
+// LED ribbons, dark tiers and a warm maple bounce. Only PBR athletes, the
+// ball and metal trim sample it, as a soft fill under the direct lights.
+function environment(renderer) {
+  const room = new T.Scene()
+  const box = new T.BoxGeometry(1,1,1)
+  const add = (color,strength,x,y,z,w,h,d) => {
+    const mesh = new T.Mesh(box,new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(strength),side:T.DoubleSide}))
+    mesh.position.set(x,y,z)
+    mesh.scale.set(w,h,d)
+    room.add(mesh)
+  }
+  const shell = new T.Mesh(box,new T.MeshBasicMaterial({color:0x0a1020,side:T.BackSide}))
+  shell.scale.set(70,30,70)
+  shell.position.y = 13
+  room.add(shell)
+  add(0x9a6a3c,.55,0,-.05,4,30,.1,34)
+  for (const [x,z,yaw] of [[0,-14,0],[-16,4,1],[16,4,1]]) {
+    add(0x1d2840,.9,x,5,z,yaw?1:40,9,yaw?40:1)
+    add(0x3d7dff,3.2,x,6.6,z+(yaw?0:.6),yaw?1.1:40,.35,yaw?40:1.1)
+    add(0xffc45a,2.2,x,6.1,z+(yaw?0:.6),yaw?1.1:40,.12,yaw?40:1.1)
+  }
+  for (const x of [-12,-4,4,12]) for (const z of [-6,4,14]) add(0xfff1dc,16,x,15.5,z,3.4,.2,1.4)
+  add(0xffffff,3.5,0,11,9,4.5,2.4,4.5)
+  const pmrem = new T.PMREMGenerator(renderer)
+  const target = pmrem.fromScene(room,.03,.1,120)
+  pmrem.dispose()
+  box.dispose()
+  room.traverse(node => node.material?.dispose())
+  return target
+}
 
 // Only athletes, the ball, and the arena lights are visible to this camera.
 // Clip-space projection on the floor keeps a shoe and its reflection joined.
@@ -213,13 +248,30 @@ export function arena(container,team,index) {
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(42,1,.1,120)
   const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
+  // Filmic broadcast grade. r187's PCF filter is the soft rotated Vogel disk
+  // (PCFSoftShadowMap was folded into it), so the radius sets the penumbra.
+  renderer.outputColorSpace=T.SRGBColorSpace
+  renderer.toneMapping=T.ACESFilmicToneMapping
+  renderer.toneMappingExposure=.8
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   container.prepend(renderer.domElement)
+  if(qa)Object.assign(qa,{renderer,scene,camera})
   const players=createPlayers(scene,team.map(p=>p.character))
   const reflection=reflectionPass(scene,renderer,players)
   const court=createCourt(scene,reflection)
   scene.traverse(node=>{if(node.isLight)node.layers.enable(floorLayer)})
+  const ibl=environment(renderer)
+  const sharp=Math.min(16,renderer.capabilities.getMaxAnisotropy())
+  scene.traverse(node=>{
+    for(const material of [].concat(node.material??[])){
+      if(material.isMeshStandardMaterial && !material.envMap && material.userData.ibl!==0){
+        material.envMap=ibl.texture
+        material.envMapIntensity=material.userData.ibl??.55
+      }
+      for(const map of [material.map,material.bumpMap,material.roughnessMap])if(map)map.anisotropy=Math.max(map.anisotropy,map.userData?.sharp?sharp:Math.min(8,sharp))
+    }
+  })
   const marks=indicators(scene,team,index)
   const labels=container.querySelectorAll('.tag')
   const arrange=broadcast(camera,index)
@@ -228,8 +280,10 @@ export function arena(container,team,index) {
   function resize(){
     w=Math.max(1,container.clientWidth)
     h=Math.max(1,container.clientHeight)
-    const cap=(mobile?1200000:2450000)*(low?.42:1)
-    renderer.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt(cap/(w*h)),low?1:2))
+    // Retina-crisp up to a pixel budget: 2x desktop (5.8 MP), 1.85x touch
+    // (2.2 MP). The slow-device fallback keeps its reduced 1x budget.
+    const budget=(mobile?2200000:5800000)*(low?.42:1)
+    renderer.setPixelRatio(Math.min(devicePixelRatio,low?1:mobile?1.85:2,Math.sqrt(budget/(w*h))))
     renderer.setSize(w,h,false)
     reflection.resize(w,h,low)
     renderer.domElement.dataset.quality=low?'performance':'full'
@@ -247,7 +301,9 @@ export function arena(container,team,index) {
       }
     }
     if(container.clientWidth!==w || container.clientHeight!==h)resize()
-    const aim=arrange(s,dt,w,h,replay)
+    let aim=arrange(s,dt,w,h,replay)
+    const preset=qa?.preset?.(camera,s,w,h)
+    if(preset)aim=preset
     court(s.t,s.ball,s.clock)
     players(s,dt)
     marks(s,labels,replay)
@@ -269,6 +325,7 @@ export function arena(container,team,index) {
       if(node.isInstancedMesh)resources.add(node)
     })
     for(const item of resources)item.dispose()
+    ibl.dispose()
     reflection.dispose()
     renderer.dispose()
     renderer.forceContextLoss()

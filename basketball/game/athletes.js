@@ -3,9 +3,9 @@ import * as T from 'three'
 // Body measurements in metres at the neutral rig height of 1.91 m. All
 // segments are authored in the same pose, looking along local positive Z.
 export const athletes = [
-  { name:'JET', number:'07', height:.997, build:1, skin:0xd89161, lip:0xa95744 },
-  { name:'NOVA', number:'23', height:.97, build:.916, skin:0xa35b39, lip:0x73352e },
-  { name:'KING', number:'34', height:1.098, build:1.115, skin:0x79402a, lip:0x582b25 },
+  { name:'JET', number:'07', height:.997, build:1, skin:0xcd9f81, lip:0xb0645a },
+  { name:'NOVA', number:'23', height:.97, build:.916, skin:0x91624d, lip:0x6e3a35 },
+  { name:'KING', number:'34', height:1.098, build:1.115, skin:0x694537, lip:0x553029 },
 ]
 const ink = 0x101319, rubber = 0x262834, white = 0xf7f8f4
 const kits = [
@@ -16,6 +16,7 @@ const { sin, cos, sqrt, abs, PI, max, min, pow } = Math
 const tau = 2*PI
 const vec = (x,y,z) => new T.Vector3(x,y,z)
 const clamp = x => max(0,min(1,x))
+const smooth = x => { const u=clamp(x); return u*u*(3-2*u) }
 const mix = (a,b,t) => a+(b-a)*t
 
 // Combine all of a bone's details into a single indexed draw. Profile rows
@@ -26,6 +27,9 @@ class Surface {
   uv = []
   faces = []
   seams = []
+  // Hair surfaces also record the strand direction (along each patch's v
+  // rows or cord path) for the anisotropic sheen.
+  constructor(flow = false) { this.flow = flow ? [] : null }
   fill(nx,ny,shade,point,wrap = false) {
     const first = this.xyz.length/3
     const color = new T.Color()
@@ -34,9 +38,9 @@ class Surface {
       if(wrap) this.seams.push(row,row+nx)
       for(let i=0;i<=nx;i++) {
         const u = i/nx, v = j/ny
-        const [x,y,z,ao=1,tint=shade] = point(u,v,j,i)
+        const [x,y,z,ao=1,tint=shade,pu=u,pv=v] = point(u,v,j,i)
         this.xyz.push(x,y,z)
-        this.uv.push(u,v)
+        this.uv.push(pu,pv)
         color.setHex(tint)
         this.rgb.push(color.r*ao,color.g*ao,color.b*ao)
         if(j && i) {
@@ -45,6 +49,17 @@ class Surface {
         }
       }
     }
+    if(this.flow) {
+      const p=this.xyz
+      for(let j=0;j<=ny;j++) for(let i=0;i<=nx;i++) {
+        if(this.flat) { this.flow.push(0,0,0); continue }
+        const a=3*(first+min(ny,j+1)*(nx+1)+i), b=3*(first+max(0,j-1)*(nx+1)+i)
+        this.flow.push(p[a]-p[b],p[a+1]-p[b+1],p[a+2]-p[b+2])
+      }
+    }
+  }
+  pin(from,u,v) {
+    for(let i=2*from;i<this.uv.length;i+=2) { this.uv[i]=u; this.uv[i+1]=v }
   }
   profile(shade,rows,n=16,warp) {
     this.fill(n,rows.length-1,shade,(u,v,j)=>{
@@ -86,6 +101,7 @@ class Surface {
     geo.setAttribute('position',new T.Float32BufferAttribute(this.xyz,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(this.rgb,3))
     geo.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
+    if(this.flow) geo.setAttribute('flow',new T.Float32BufferAttribute(this.flow,3))
     geo.setIndex(this.faces)
     geo.computeVertexNormals()
     const normal = geo.attributes.normal
@@ -141,18 +157,110 @@ function microtexture(kind,repeatX,repeatY) {
   return map
 }
 
+// The key light is the first directional light because it is the only one
+// casting shadows. Keep its shadowed colour for the skin and hair lobes.
+const keyLight = 'vec3 keyColor = vec3( 0. ), keyDir = vec3( 0., 1., 0. );\n'+
+  T.ShaderChunk.lights_fragment_begin.replace(
+    /(getDirectionalLightInfo\( directionalLight, directLight \);[\s\S]*?)(RE_Direct\()/,
+    '$1#if UNROLLED_LOOP_INDEX == 0\nkeyColor = directLight.color;\nkeyDir = directLight.direction;\n#endif\n$2')
+// Pre-integrated scattering: a warm band follows the terminator and a soft
+// rim of blood colour lifts the silhouette, so dark skin keeps its depth.
+function skinShader(shader) {
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <lights_fragment_begin>',keyLight)
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      {
+        float ndl = dot( geometryNormal, keyDir );
+        float band = exp( -ndl * ndl * 4.8 ) * ( .48 + .52 * smoothstep( -.48, .38, ndl ) );
+        reflectedLight.directDiffuse += keyColor * diffuseColor.rgb * vec3( .32, .13, .09 ) * band * .45;
+        float rim = pow( 1. - saturate( dot( geometryNormal, geometryViewDir ) ), 3. );
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( .9, .46, .32 ) * rim * .12;
+      }`)
+}
+// Two shifted Kajiya-Kay lobes along each strand: a tight white one and a
+// broad one tinted by the hair. Cords without a direction stay plain.
+function hairShader(shader) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>','#include <common>\nattribute vec3 flow;\nvarying vec3 vFlow;')
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvFlow = ( modelViewMatrix * vec4( flow, 0. ) ).xyz;')
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>','#include <common>\nvarying vec3 vFlow;')
+    .replace('#include <lights_fragment_begin>',keyLight)
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      if( dot( vFlow, vFlow ) > 1e-14 ) {
+        vec3 strand = normalize( vFlow );
+        vec3 halfway = normalize( keyDir + geometryViewDir );
+        float a = dot( normalize( strand + geometryNormal * .14 ), halfway );
+        float b = dot( normalize( strand - geometryNormal * .1 ), halfway );
+        float lit = smoothstep( -.2, .4, dot( geometryNormal, keyDir ) );
+        float primary = pow( sqrt( max( 0., 1. - a * a ) ), 110. );
+        float secondary = pow( sqrt( max( 0., 1. - b * b ) ), 26. );
+        reflectedLight.directSpecular += keyColor * lit * ( primary * .07 + secondary * .32 * diffuseColor.rgb );
+      }
+      {
+        float rim = pow( 1. - saturate( dot( geometryNormal, geometryViewDir ) ), 3. );
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( 1., .82, .68 ) * rim * .35;
+      }`)
+}
+// Eye vertices carry planar coordinates around the iris centre and the iris
+// colour. Sclera, limbal ring, pupil and two corneal catchlights are drawn
+// here; the lash and lid cords use far-away coordinates and keep their colour.
+function eyeShader(shader) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>','#include <common>\nvarying vec2 vEye;')
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvEye = uv;')
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>','#include <common>\nvarying vec2 vEye;')
+    .replace('#include <color_fragment>',`#include <color_fragment>
+      {
+        float eye = step( vEye.x, 4. );
+        vec2 e = ( vEye - .5 ) * 2.;
+        float r = length( e );
+        float ring = atan( e.y, e.x );
+        float iris = 1. - smoothstep( .9, 1.03, r );
+        float pupil = 1. - smoothstep( .33, .42, r );
+        float fibre = .78 + .22 * sin( ring * 31. + 2. * sin( ring * 7. ) ) * smoothstep( .3, .9, r );
+        vec3 tint = diffuseColor.rgb * fibre * ( 1.5 - .8 * smoothstep( .35, 1., r ) );
+        tint *= 1. - .62 * smoothstep( .78, 1., r );
+        vec3 sclera = vec3( .8, .76, .71 ) * ( 1. - .34 * smoothstep( 1.2, 2.8, r ) );
+        vec3 colour = mix( mix( sclera, tint, iris ), vec3( .006 ), pupil );
+        colour *= 1. - .42 * smoothstep( .1, 1.2, e.y );
+        diffuseColor.rgb = mix( diffuseColor.rgb, colour, eye );
+        float glint = 1. - smoothstep( .12, .19, length( e - vec2( -.36, .42 ) ) );
+        glint += .5 * ( 1. - smoothstep( .05, .09, length( e - vec2( .42, -.3 ) ) ) );
+        totalEmissiveRadiance += eye * glint * 2.4;
+      }`)
+}
+
 export function materials() {
-  function finish(roughness) {
-    return new T.MeshStandardMaterial({vertexColors:true,roughness})
+  const skinGrain = microtexture('skin',2,2)
+  function finish(roughness,ibl,shader,Kind=T.MeshStandardMaterial,extra) {
+    const material = new Kind({vertexColors:true,roughness,...extra})
+    if(shader) material.onBeforeCompile = shader
+    material.userData.ibl = ibl
+    return material
   }
-  function grain(type,x,y,depth) {
+  function grain(type,x,y,depth,ibl,Kind=T.MeshStandardMaterial,extra) {
     const bumpMap = microtexture(type,x,y)
-    return new T.MeshStandardMaterial({vertexColors:true,bumpMap,bumpScale:depth,roughnessMap:bumpMap})
+    return finish(1,ibl,null,Kind,{bumpMap,bumpScale:depth,roughnessMap:bumpMap,...extra})
   }
+  // Faces add a painted map for brows, lips and lids over the same skin.
+  const skin = map => finish(1.32,.3,skinShader,T.MeshStandardMaterial,
+    {map,bumpMap:skinGrain,bumpScale:.000065,roughnessMap:skinGrain})
+  // Fibre sheen takes on the dye, so black trims stay black at grazing angles
+  // instead of turning into grey velvet.
+  const sheen = {sheen:.55,sheenRoughness:.48,sheenColor:0xffffff}
+  const dyed = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>',
+      '#include <lights_physical_fragment>\nmaterial.sheenColor *= .2 + .8 * diffuseColor.rgb;')
+  }
+  const knit = grain('mesh',11,7,.00029,.42,T.MeshPhysicalMaterial,sheen)
+  knit.onBeforeCompile = dyed
   return {
-    skin:grain('skin',2,2,.000065), knit:grain('mesh',11,7,.00029),
-    leather:grain('leather',11,6,.00047), cloth:finish(.79),
-    hair:finish(.63), shoe:finish(.55), eye:finish(.24)
+    skin:skin(null), face:skin, knit,
+    leather:grain('leather',11,6,.00047,.5),
+    cloth:finish(.8,.38,dyed,T.MeshPhysicalMaterial,{...sheen,sheen:.4}),
+    hair:finish(.74,.3,hairShader), shoe:finish(.46,.6), eye:finish(.16,.75,eyeShader)
   }
 }
 
@@ -285,7 +393,7 @@ function torso(root,mat,id,style,kit) {
       mix(z,.076*neckBuild*cos(a)-.003,v),.74+.25*sin(PI*v)]
   },true)
   neck.profile(skin,[
-    [.636,.082,.076,-.003],[.662,.071,.067,0,0,.96],[.692,.068,.062,.003,0,.71],
+    [.636,.082,.076,-.003,0,.74],[.662,.071,.067,0,0,.92],[.692,.068,.062,.003,0,.71],
     [.733,.074,.066,.009,0,.56],[.785,.061,.051,.011,0,.36]
   ],24,(q,a,h)=>{
     q[0]*=neckBuild
@@ -296,145 +404,493 @@ function torso(root,mat,id,style,kit) {
   return body
 }
 
-function headModel(body,mat,style,id) {
-  const {skin,lip} = style
-  const king=id===2, nova=id===1, p=new Surface(), hair=new Surface(), eyes=new Surface()
-  const dark=0x100e10, roots=0x21171a
-  const profile=[
-    [-.118,.009,.011,.061,0,.42],[-.112,.033,.042,.047,0,.64],
-    [-.099,.046,.064,.031,0,.93],[-.084,.06,.074,.017,0,.9],
-    [-.069,.069,.08,.011],[-.055,.073,.086,.005],
-    [-.043,.077,.091,-.004],[-.029,.081,.094,-.004],
-    [-.018,.082,.097,-.006],[-.008,.081,.096,-.008,0,.93],
-    [.004,.081,.095,-.009,0,.77],[.011,.08,.098,-.008,0,.79],
-    [.019,.081,.101,-.006],[.033,.082,.102,-.006],
-    [.056,.082,.102,-.007],[.078,.075,.096,-.011],
-    [.101,.059,.074,-.016],[.118,.028,.039,-.015],[.12,.001,.001,-.013]
-  ]
-  p.profile(skin,profile,40,(q,a,h)=>{
-    const x=abs(q[0]), forward=max(0,cos(a))
-    const ridge=clamp(1-abs(x-.041)/.029), cheek=clamp(1-abs(h+.025)/.027)
-    q[2]+=forward*(.011*ridge*cheek+.005*ridge-.008*ridge*clamp(1-abs(h-.002)/.013))
-    q[3]*=1-.14*(1-forward)-.2*ridge*clamp(1-abs(h-.004)/.017)
-    if(h>.021-.038*(1-cos(a))) {
-      const shade=clamp((h-.046+.04*(1-cos(a)))*49)
-      q[3]*=1-.92*shade
-      if(shade===1)q[4]=roots
-    }
-    if(h<-.04) q[0]*=king?1.05:nova ? .904 : .956
-  })
-  // Nasal bridge, alae, philtrum and separate upper/lower lips.
-  p.profile(skin,[
-    [-.047,.006,.007,.089,0,.54],[-.041,.014,.013,.094,0,.72],
-    [-.036,.016,.016,.098],[-.03,.014,.018,.099],
-    [-.022,.011,.016,.095],[-.003,.01,.013,.088],
-    [.012,.011,.012,.086],[.024,.014,.007,.087]
-  ],14,(q)=>{if(id!==0) q[0]*=1.13})
-  p.oval(lip,[0,-.072,.092],[.021,nova ? .0065 : .0048,.005])
-  p.oval(0x3f1615,[0,-.066,.094],[.026,.0027,.003])
-  for(const s of [-1,1]) {
-    p.oval(skin,[s*.013,-.038,.094],[.008,.008,.011])
-    p.oval(0x452119,[s*.011,-.043,.102],[.005,.0019,.0025],[-.4,0,0])
-    p.oval(lip,[s*.011,-.062,.092],[.015,.004,.006],[0,s*.09,-s*.15])
-    p.oval(skin,[s*.082,-.014,-.004],[.014,.032,.018],[.05,0,-s*.18])
-    p.oval(lip,[s*.089,-.012,.006],[.005,.017,.01],[.13,0,-s*.22],8,.61)
-    p.oval(white,[s*.084,-.036,.01],[.003,.003,.003])
-    // Upper and lower lids are tapered to avoid oversized, spherical eyes.
-    const eyelid=[],brow=[]
-    for(let i=0;i<=8;i++) {
-      const t=i/8, dx=t-.5
-      const x=(.017+.034*t)*s
-      const z=.085-.009*t-.005*dx*dx
-      eyelid.push([x,.0035+.006*sin(t*PI)+.004*dx,z,.00155])
-      brow.push([x+.008*s*t,.014+.009*t+.003*sin(PI*t),.094-.019*t*t,.0054-.003*t])
-    }
-    p.cord(dark,brow)
-    eyes.cord(dark,eyelid,5)
-    eyes.oval(0xe3d8c8,[s*.033,.002,.079],[.016,.005,.0035],[0,s*.31,s*.11],8)
-    eyes.oval(0x3e2419,[s*.031,.002,.082],[.0066,.005,.002],[0,s*.27,0],8)
-    eyes.oval(0x0a090a,[s*.031,.002,.0836],[.0038,.0038,.0013],[0,s*.27,0],6)
-    eyes.oval(white,[s*.03-.001,.004,.0848],[.0012,.001,.0007],[],4)
+// A smooth curve through tabulated rows, used for the skull and hairline.
+function curve(rows,k,h) {
+  let i=1
+  while(i<rows.length-1 && rows[i][0]<h)i++
+  const a=rows[i-1], b=rows[i], z=rows[max(0,i-2)], c=rows[min(rows.length-1,i+1)]
+  const span=b[0]-a[0], t=clamp((h-a[0])/span), t2=t*t, t3=t2*t
+  const m0=(b[k]-z[k])/(b[0]-z[0])*span, m1=(c[k]-a[k])/(c[0]-a[0])*span
+  return (2*t3-3*t2+1)*a[k]+(t3-2*t2+t)*m0+(3*t2-2*t3)*b[k]+(t3-t2)*m1
+}
+const bell=(x,y,sx,sy)=>Math.exp(-(x*x)/(sx*sx)-(y*y)/(sy*sy))
+
+// Skull cross-sections from the chin to the crown, measured from the eye
+// line: [height, half width, half depth, depth offset].
+const skullRows=[
+  [-.1165,.008,.009,.058],[-.1115,.027,.033,.045],[-.1035,.04,.051,.029],
+  [-.093,.05,.065,.016],[-.08,.059,.075,.008],[-.066,.066,.082,.002],
+  [-.052,.072,.087,-.003],[-.038,.077,.091,-.006],[-.024,.0805,.095,-.008],
+  [-.01,.0815,.096,-.009],[.004,.0815,.097,-.009],[.018,.0815,.099,-.008],
+  [.034,.082,.102,-.007],[.054,.082,.102,-.008],[.074,.077,.097,-.011],
+  [.093,.064,.082,-.014],[.108,.043,.056,-.016],[.117,.022,.03,-.016],[.1215,.001,.001,-.016]
+]
+// Midline projection and half width of the nose from its base to the root.
+const noseRows=[
+  [-.0565,0,.006],[-.052,.0044,.0068],[-.0482,.0126,.0094],[-.0432,.0184,.0106],
+  [-.038,.0175,.0097],[-.03,.0143,.0083],[-.018,.0103,.0072],[-.004,.0066,.0068],
+  [.008,.003,.0072],[.018,0,.0078]
+]
+// Bone structure, features and colours of each athlete. The hairline is a
+// list of [angle from the nose, height] pairs around the head.
+const looks=[
+  { width:1.02, jaw:1, vee:.16, brow:1, cheek:1, full:.9, chin:1, nose:1, alar:.0138,
+    lipW:.0232, lipU:.0071, lipL:.0079, pout:.95, iris:0x6a4428, brows:0x2a1a12,
+    hair:0x16110f, scalp:0x5a3a28, line:[[0,.075],[.45,.072],[.8,.062],[1.02,.046],
+    [1.2,.024],[1.31,.004],[1.4,.006],[1.5,.03],[1.68,.036],[1.88,.028],[2.1,-.004],
+    [2.5,-.04],[2.85,-.056],[PI,-.06]] },
+  { width:.975, jaw:.92, vee:.2, brow:.75, cheek:1.12, full:1.1, chin:.85, nose:.9,
+    alar:.0158, lipW:.0236, lipU:.0078, lipL:.0092, pout:1.12, iris:0x86522a,
+    brows:0x1d120e, hair:0x120d0e, scalp:0x46281b, line:[[0,.072],[.45,.07],[.8,.061],
+    [1.02,.05],[1.2,.032],[1.33,.016],[1.42,.02],[1.5,.034],[1.68,.038],[1.88,.03],
+    [2.1,0],[2.5,-.036],[2.85,-.05],[PI,-.054]] },
+  { width:1.05, jaw:1.1, vee:.08, brow:1.2, cheek:.95, full:.85, chin:1.1, nose:1.05,
+    alar:.0172, lipW:.0248, lipU:.007, lipL:.009, pout:1.1, iris:0x55321b,
+    brows:0x120c0a, hair:0x0f0c0c, scalp:0x3a2218, line:[[0,.078],[.4,.075],[.7,.068],
+    [.95,.052],[1.15,.03],[1.3,0],[1.4,-.01],[1.5,.028],[1.68,.034],[1.88,.028],
+    [2.1,-.004],[2.5,-.04],[2.85,-.055],[PI,-.058]] },
+]
+
+// One continuous skin surface. Features are smooth reliefs pushed along the
+// horizontal radius of the skull, so the nose, lips and brows blend into
+// the cheeks instead of intersecting them.
+function headShape(look) {
+  const {jaw,vee,brow,cheek,full,chin,nose,alar,lipW,lipU,lipL,pout}=look
+  const m0=-.0675
+  const stomion=X=>m0+.0017*min(1,(X/lipW)**2)
+  const upperLip=X=>{
+    const k=abs(X)/lipW
+    return k>=1 ? 0 : lipU*(1-.2*bell(X,0,.003,1)+.1*bell(abs(X)-.0056,0,.0028,1))*(1-k*k)**.55
   }
-  const head=p.mesh(body,mat.skin,'Face')
-  head.position.set(0,.794,.027)
-  head.scale.set(nova ? .982 : king?1.054:1.024,1,1)
-  head.eyes=eyes.mesh(head,mat.eye,'Eyes')
-  // Scalp extends lower at the nape and over each temple.
-  hair.fill(32,10,dark,(u,t)=>{
-    const a=tau*u, back=(1-cos(a))*.5
-    const b=mix(.425-1.20*back+.016*cos(6*a),PI/2,t)
-    return [.092*sin(a)*cos(b),.128*sin(b),.117*cos(a)*cos(b)-.008,.91+.11*cos(17*a)]
-  },true)
-  if(id===0) {
-    hair.profile(ink,[[.031,.092,.113,-.006],[.034,.095,.119,-.006],
-      [.071,.093,.118,-.009],[.074,.091,.11,-.009]],32,
-      (q,a)=>{q[1]-=.027*(1-cos(a))})
-    for(let i=0;i<52;i++) {
-      const a=i*2.39996, r=sqrt((i+.5)/52)
-      const x=sin(a)*r,z=cos(a)*r,h=sqrt(1-r*r)
-      const base=[.077*x,.043+.064*h,-.019+.093*z]
-      const lock=[]
-      for(let j=0;j<=5;j++) {
-        const t=j/5
-        lock.push([base[0]+.029*x*t+.018*sin(5*t+a)+.021*t,
-          base[1]+.035*sin(PI*t)+.011*t+.004*cos(i),
-          base[2]+.033*z*t-.021*t,.022*pow(1-t,.66)])
-      }
-      hair.cord(i%5===0?0x2a2425:dark,lock,6)
+  const lowerLip=X=>{
+    const k=abs(X)/(lipW*.94)
+    return k>=1 ? 0 : lipL*(1-k*k)**.5
+  }
+  const wide=sqrt(alar/.0138)
+  function relief(X,Y) {
+    const ax=abs(X)
+    let d=brow*.0034*bell(ax-.035,Y-.0205,.021,.0075)+.0012*bell(X,Y-.016,.011,.009)
+      -.0074*bell(ax-.0315,Y-.0025,.0168,.0108)
+      +cheek*.0036*bell(ax-.05,Y+.0175,.0175,.0135)+full*.0012*bell(ax-.04,Y+.045,.015,.015)
+      -.0014*bell(ax-.059,Y+.055,.012,.014)-.0016*bell(ax-.07,Y-.026,.012,.018)
+    if(Y>-.06 && Y<.022) d+=curve(noseRows,1,Y)*nose*Math.exp(-((ax/(curve(noseRows,2,Y)*wide))**2.3))
+    d+=.0058*bell(ax-alar,Y+.0442,.0052,.0058)-.0017*bell(ax-alar-.0054,Y+.042,.0028,.0085)
+      -.0024*bell(ax-.0072,Y+.0484,.0032,.0021)
+    d+=.0026*bell(X,Y+.058,.021,.011)-.0009*bell(X,Y+.0575,.0026,.0048)
+      +.0007*bell(ax-.0042,Y+.0585,.0013,.0045)
+    const m=stomion(X), k=ax/lipW
+    if(k<1) {
+      const hu=upperLip(X), hl=lowerLip(X)
+      if(Y>=m && Y<m+hu) d+=pout*.0058*(1-k*k)**.4*sin(PI*(.24+.76*(Y-m)/hu))**.55
+      if(Y<m && Y>m-hl) d+=pout*.0043*(1-k*k)**.4*sin(PI*(.2+.8*(m-Y)/hl))**.75
     }
-    for(let i=0;i<7;i++) {
-      const x=.017*i-.045
-      hair.cord(i%3===2?roots:dark,[
-        [x,.102,.051,.009],[x+.013,.091,.082,.008],
-        [x+.018,.067,.102-4*x*x,.005],[x+.013,.046+.013*sin(4*i),.1-4*x*x,.0004]
-      ])
+    d-=.0011*bell(0,Y-m,1,.0011)*smooth((1.06-k)/.12)
+    d-=.0014*bell(ax-lipW-.0005,Y-m0-.0017,.0035,.004)
+    d-=.0024*bell(X,Y-m0+.0175,.017,.0046)
+    return d+chin*.0052*bell(X,Y+.1005,.0155,.011)
+  }
+  function point(a,h,out) {
+    const sa=sin(a), ca=cos(a), front=max(0,ca)
+    const w=curve(skullRows,1,h)*mix(1,jaw,smooth((-.03-h)/.05))
+    const X=w*sa*(1-vee*front*front*smooth((-.055-h)/.05))
+    const fw=smooth((ca-.04)/.4)
+    const r=fw>0 ? relief(X,h)*fw : 0
+    out[0]=X+sa*r
+    out[1]=h
+    out[2]=curve(skullRows,3,h)+curve(skullRows,2,h)*ca+ca*r
+    return out
+  }
+  const pa=[0,0,0], pb=[0,0,0], pc=[0,0,0], pd=[0,0,0]
+  function normal(a,h,out) {
+    point(a+.004,h,pa); point(a-.004,h,pb); point(a,h+.0015,pc); point(a,h-.0015,pd)
+    const ux=pa[0]-pb[0], uy=pa[1]-pb[1], uz=pa[2]-pb[2]
+    const vx=pc[0]-pd[0], vy=pc[1]-pd[1], vz=pc[2]-pd[2]
+    const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx
+    const length=Math.hypot(nx,ny,nz)
+    if(length<1e-10) { out[0]=0; out[1]=1; out[2]=0 }
+    else { out[0]=nx/length; out[1]=ny/length; out[2]=nz/length }
+    return out
+  }
+  // The point of the front of the face at a given x and height.
+  function surface(X,Y,out) {
+    let lo=0, hi=PI/2
+    for(let i=0;i<26;i++) {
+      const a=(lo+hi)/2
+      if(point(a,Y,out)[0]<abs(X)) lo=a; else hi=a
     }
-  } else if(nova) {
+    point((lo+hi)/2,Y,out)
+    if(X<0)out[0]=-out[0]
+    return out
+  }
+  // Skull radius in a direction from its centre, ignoring facial relief.
+  const centre=[0,.012,-.012]
+  function project(dx,dy,dz,out) {
+    let lo=.01, hi=.2
     for(let i=0;i<24;i++) {
-      const a=tau*i/24
-      const row=[]
-      const low=.425-.62*(1-cos(a))
-      for(let j=0;j<11;j++) {
-        const t=j/10,b=mix(low,1.53,t)
-        row.push([.095*sin(a)*cos(b),.131*sin(b),.119*cos(a)*cos(b)-.008-.053*t*t*t,.0085])
-      }
-      hair.cord(i%4===1?0x4f1b25:roots,row,6)
+      const r=(lo+hi)/2, y=centre[1]+dy*r
+      const w=curve(skullRows,1,y), d=curve(skullRows,2,y), zo=curve(skullRows,3,y)
+      const x=dx*r/w, z=(centre[2]+dz*r-zo)/d
+      if(y<.1215 && x*x+z*z<1) lo=r; else hi=r
     }
-    hair.oval(dark,[0,.115,-.074],[.054,.036,.052])
-    const braid = new Surface()
-    for(let i=0;i<13;i++) {
-      const a=i*2.4, length=.38+.174*(.5+.5*cos(i))
-      const plait=[]
-      for(let j=0;j<=24;j++) {
-        const t=j/24, r=.027+.026*sin(PI*t)+.046*t*t
-        plait.push([r*sin(a)+.004*sin(40*t+i)+.033*sin(4*t+a),
-          -.97*length*t*t+.041*sin(4*t)+.019*cos(a),
-          -.215*t-.077*sin(3.7*t)+r*cos(a)+.005*cos(40*t+i),.012*(1-.55*t)])
+    out[0]=dx*lo; out[1]=centre[1]+dy*lo; out[2]=centre[2]+dz*lo
+    return out
+  }
+  return {point,normal,surface,project,centre,stomion,upperLip,lowerLip,m0}
+}
+
+// Brows, lids, lips and nostrils are painted on a frontal projection of the
+// face at about 2.5 texels per millimetre. Colours are relative to the skin
+// they multiply, so the painted features never change the skin tone itself.
+function facePaint(style,look,shape,id) {
+  if(typeof document==='undefined') return null
+  const size=512, canvas=document.createElement('canvas')
+  canvas.width=canvas.height=size
+  const c=canvas.getContext('2d')
+  c.fillStyle='#fff'
+  c.fillRect(0,0,size,size)
+  c.setTransform(size/.2,0,0,-size/.25,size/2,size/2)
+  const skin=new T.Color(style.skin), out=new T.Color(), paint=new T.Color()
+  const tone=(hex,amount=1)=>{
+    paint.set(hex)
+    return out.setRGB(min(1,mix(1,paint.r/skin.r,amount)),min(1,mix(1,paint.g/skin.g,amount)),
+      min(1,mix(1,paint.b/skin.b,amount)),T.LinearSRGBColorSpace).getStyle()
+  }
+  let seed=91+id*7
+  const random=()=>(seed=Math.imul(seed,48271)>>>0)/4294967296
+  const {stomion,upperLip,lowerLip}=shape, {lipW}=look
+  const glow=(x,y,r,colour,alpha)=>{
+    const g=c.createRadialGradient(x,y,0,x,y,r)
+    g.addColorStop(0,colour)
+    g.addColorStop(1,'rgba(255,255,255,0)')
+    c.globalAlpha=alpha
+    c.fillStyle=g
+    c.fillRect(x-r,y-r,2*r,2*r)
+    c.globalAlpha=1
+  }
+  // Warmth over the cheeks, nose tip and lower lids.
+  const flush=tone(0xc0504a,.22)
+  for(const s of [-1,1]) glow(s*.046,-.03,.022,flush,.75)
+  glow(0,-.04,.012,flush,.6)
+  // Soft shading where the hair meets the forehead.
+  const front=curve(look.line,1,0)
+  const fringe=c.createLinearGradient(0,front-.012,0,front)
+  fringe.addColorStop(0,'rgba(255,255,255,0)')
+  fringe.addColorStop(1,tone(look.hair,.55))
+  c.fillStyle=fringe
+  c.fillRect(-.07,front-.012,.14,.012)
+  for(const s of [-1,1]) {
+    // Brows: a soft base under short hairs that rise at the head and lie
+    // flat towards the tail.
+    const browY=t=>.0168+.0084*sin(PI*t*.77)-.002*t
+    c.lineCap='round'
+    c.strokeStyle=tone(look.brows,.6)
+    c.lineWidth=.0034
+    c.beginPath()
+    for(let i=0;i<=16;i++) {
+      const t=i/16
+      const x=s*(.0125+.046*t), y=browY(t)
+      i ? c.lineTo(x,y) : c.moveTo(x,y)
+    }
+    c.stroke()
+    c.strokeStyle=tone(look.brows,.92)
+    for(let i=0;i<150;i++) {
+      const t=random(), width=.0016+.0042*(1-t)**1.2
+      const x=s*(.0125+.046*t), y=browY(t)+(random()-.5)*width
+      const angle=mix(1.25,.12,smooth(t*2.2))-(t>.75 ? .3*(t-.75)/.25 : 0)+(random()-.5)*.35
+      const length=.0026+.0022*random()
+      c.lineWidth=.00042+.00028*random()
+      c.globalAlpha=.55+.4*random()
+      c.beginPath()
+      c.moveTo(x,y)
+      c.lineTo(x+s*cos(angle)*length,y+sin(angle)*length)
+      c.stroke()
+    }
+    c.globalAlpha=1
+    // Lid crease and the lash shadow around the opening.
+    const ix=s*.0168, ox=s*.0468
+    const upper=t=>mix(.0004,.0042,t)+.0066*sin(PI*t)**.85*(1+.12*(.5-t))
+    c.strokeStyle=tone(0x4a2a22,.4)
+    c.lineWidth=.0007
+    c.beginPath()
+    for(let i=0;i<=12;i++) {
+      const t=.08+.86*i/12, x=mix(ix,ox,t), y=upper(t)+.0034+.0012*sin(PI*t)
+      i ? c.lineTo(x,y) : c.moveTo(x,y)
+    }
+    c.stroke()
+    c.strokeStyle=tone(0x120909,.55)
+    c.lineWidth=.0016
+    c.beginPath()
+    for(let i=0;i<=12;i++) {
+      const t=i/12, x=mix(ix,ox,t), y=upper(t)+.0006
+      i ? c.lineTo(x,y) : c.moveTo(x,y)
+    }
+    if(id===1) c.lineTo(ox+s*.0046,.0078)
+    c.stroke()
+    // Nostrils.
+    c.fillStyle=tone(0x1e0f0c,.6)
+    c.beginPath()
+    c.ellipse(s*.0068,-.0489,.0023,.0011,-s*.35,0,tau)
+    c.fill()
+  }
+  // Lips with a darker closure line and a soft vermilion border.
+  c.fillStyle=c.shadowColor=tone(style.lip,.9)
+  c.shadowBlur=2
+  c.beginPath()
+  for(let i=0;i<=40;i++) {
+    const X=-lipW+2*lipW*i/40
+    const y=stomion(X)+upperLip(X)
+    i ? c.lineTo(X,y) : c.moveTo(X,y)
+  }
+  for(let i=40;i>=0;i--) {
+    const X=-lipW+2*lipW*i/40
+    c.lineTo(X,stomion(X)-lowerLip(X))
+  }
+  c.fill()
+  c.shadowBlur=0
+  c.strokeStyle=tone(0x2a1210,.6)
+  c.lineWidth=.0009
+  c.beginPath()
+  for(let i=0;i<=30;i++) {
+    const X=(-1+2*i/30)*lipW*1.02
+    i ? c.lineTo(X,stomion(X)) : c.moveTo(X,stomion(X))
+  }
+  c.stroke()
+  if(id===2) {
+    // Stubble shadow under and around the beard line.
+    c.fillStyle=tone(look.hair,.42)
+    c.shadowColor=c.fillStyle
+    c.shadowBlur=6
+    c.beginPath()
+    c.moveTo(-.09,.004)
+    for(let i=0;i<=24;i++) {
+      const X=-.088+.176*i/24, ax=abs(X)
+      c.lineTo(X,mix(-.05,-.012,smooth((ax-.026)/.05)))
+    }
+    c.lineTo(.09,-.13)
+    c.lineTo(-.09,-.13)
+    c.fill()
+    c.shadowBlur=0
+  }
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.userData.sharp=true
+  return map
+}
+
+function headModel(body,mat,style,id,kit) {
+  const {skin}=style, look=looks[id], shape=headShape(look)
+  const {point,normal,surface,stomion,upperLip,lowerLip}=shape
+  const {lipW,alar}=look
+  const hairline=a=>curve(look.line,1,abs(a))
+  const face=new Surface(), eyes=new Surface(), hair=new Surface(true)
+  const q=[0,0,0], n=[0,0,0]
+  const mixer=new T.Color(), from=new T.Color(), to=new T.Color()
+  const blend=(a,b,t)=>mixer.copy(from.setHex(a)).lerp(to.setHex(b),clamp(t)).getHex()
+  // Rows are densest across the eyes, nose and lips.
+  const rows=[]
+  for(let h=-.1165;h<.1195;h+=h<-.1?.004:h<-.036?.0025:h<.03?.003:h<.09?.0065:.0058) rows.push(h)
+  rows.push(.1215)
+  face.fill(56,rows.length-1,skin,(u,v,j)=>{
+    const s=2*u-1, a=PI*s-.55*sin(PI*s), h=rows[j], ca=cos(a)
+    point(a,h,q)
+    const X=q[0], ax=abs(X), front=max(0,ca)
+    let ao=(1-.14*(1-front))*(1-.3*smooth((-.1-h)/.016))
+    if(front>0) ao*=(1-.26*front*bell(ax-.0185,h-.001,.0055,.0075))*(1-.16*bell(ax-.0315,h-.0025,.019,.011))
+      *(1-.3*bell(ax-.0068,h+.0486,.0034,.0022))*(1-.14*bell(X,h+.052,.011,.0035))
+      *(1-.3*bell(ax-lipW,h-stomion(lipW),.0045,.0042))*(1-.12*bell(ax-alar-.006,h+.042,.003,.008))
+      *(1-.1*bell(X,h+.088,.016,.004))
+    const line=hairline(a)
+    const tint=h>line-.008 ? blend(skin,look.scalp,smooth((h-line+.008)/.014)) : skin
+    return [q[0],q[1],q[2],ao,tint,ca>0 ? .5+X/.2 : X<0 ? .001 : .999,.5+h/.25]
+  },true)
+  const shell=face.xyz.length/3
+  for(const s of [-1,1]) {
+    // The almond opening tilts up towards the outer corner. The eyeball
+    // follows a sphere but never sinks behind the lids around it.
+    const cx=s*.0315, cy=.0025, ri=.0059, ball=.0118
+    const ix=s*.0168, ox=s*.0468
+    const xAt=t=>mix(ix,ox,t), mid=t=>mix(.0004,.0042,t)
+    const upper=t=>mid(t)+.0066*sin(PI*clamp(t))**.85*(1+.12*(.5-t))
+    const lower=t=>mid(t)-.0052*sin(PI*clamp(t))**.9*(1-.1*(.5-t))
+    const zc=surface(cx,cy,q)[2]+.0021-ball
+    const depth=(x,y)=>{
+      const dx=x-cx, dy=y-cy, rr=dx*dx+dy*dy
+      const sphere=zc+sqrt(max(0,ball*ball-rr))+.0009*max(0,1-rr/(ri*ri))
+      return max(sphere,surface(x,y,q)[2]+.0004)
+    }
+    eyes.fill(16,8,look.iris,(f,v)=>{
+      const u=s>0 ? f : 1-f, x=xAt(u), y=mix(lower(u),upper(u),v)
+      return [x,y,depth(x,y),1,look.iris,.5+(x-cx)/(2*ri),.5+(y-cy)/(2*ri)]
+    })
+    const lashes=eyes.xyz.length/3, lash=[], rim=[], lid=[], under=[]
+    for(let i=0;i<=14;i++) {
+      const t=-.02+1.05*i/14, x=xAt(t), y=upper(t), z=depth(x,y)
+      lash.push([x,y,z+.001,.0006+.001*sin(PI*clamp(t))**.5])
+      lid.push([x,y+.0022+.0007*sin(PI*clamp(t)),z+.0003,.0004+.0017*sin(PI*clamp(t))**.6])
+      const yl=lower(t), zl=depth(x,yl)
+      rim.push([x,yl,zl+.0005,.0004+.0003*sin(PI*clamp(t))])
+      under.push([x,yl-.0012,zl+.0002,.0003+.0009*sin(PI*clamp(t))**.6])
+    }
+    lash.push([ox+s*.0024,.0062,depth(ox,.0042)+.0004,.0003])
+    eyes.cord(0x0b0808,lash,5)
+    eyes.cord(0x4a302a,rim,4)
+    eyes.pin(lashes,9,9)
+    face.cord(skin,lid,6,.86)
+    face.cord(skin,under,5,.95)
+    // The ear leans back, faces slightly forward and flares at the rim.
+    const flare=.3, ey=-.013, ez=-.016
+    point(s*PI/2,ey,q)
+    const outward=vec(s*cos(flare),0,sin(flare)), up=vec(0,1,0), back=vec(s*sin(flare),.12,-cos(flare)).normalize()
+    const centre=vec(q[0]*.985,ey,ez)
+    const ear=(o,u,b)=>{
+      const p=centre.clone().addScaledVector(outward,o).addScaledVector(up,u).addScaledVector(back,b)
+      return [p.x,p.y,p.z]
+    }
+    const turn=new T.Euler().setFromRotationMatrix(new T.Matrix4().makeBasis(outward,up,vec().crossVectors(outward,up)))
+    const rotation=[turn.x,turn.y,turn.z]
+    face.oval(skin,ear(.0035,0,.004),[.0052,.029,.0172],rotation,12,.93)
+    const helix=[]
+    for(let i=0;i<=14;i++) {
+      const f=-.55+3.15*i/14
+      helix.push([...ear(.0068+.0018*sin(f),.0272*cos(f),.0042+.0166*sin(f)),.0026-.0008*clamp((f-2)/1.1)])
+    }
+    face.cord(skin,helix,6,.97)
+    face.oval(skin,ear(.0066,-.004,.0028),[.0018,.0086,.0062],rotation,8,.62)
+    face.oval(skin,ear(.0042,-.0245,.0062),[.0042,.0068,.0064],rotation,8,.95)
+    face.oval(white,ear(.0084,-.026,.0045),[.0022,.0022,.0022],[],6)
+  }
+  face.pin(shell,.999,.999)
+  mat.faces??=[]
+  const head=face.mesh(body,mat.faces[id]??=mat.face(facePaint(style,look,shape,id)),'Face')
+  head.position.set(0,.789,.027)
+  head.scale.set(look.width,1,1)
+  head.eyes=eyes.mesh(head,mat.eye,'Eyes')
+
+  // Hair grows out of the scalp: an offset shell whose offset is negative
+  // below the hairline, with colour fading from the scalp into the hair.
+  const noise=(a,h,f)=>sin(f*a+5*sin(1.7*f*h))*sin(1.9*f*h+4*sin(.6*f*a))
+  function cap(thick,shade) {
+    hair.fill(64,24,look.hair,(u,v)=>{
+      const s=2*u-1, a=PI*s-.3*sin(PI*s)
+      const line=hairline(a), h=mix(line-.007,.1215,v**1.15)
+      point(a,h,q)
+      normal(a,h,n)
+      const rise=smooth((h-line)/.009)
+      const t=thick(a,h)*rise-.0013*(1-rise)
+      const [ao,tint]=shade(a,h,rise)
+      return [q[0]+n[0]*t,q[1]+n[1]*t,q[2]+n[2]*t,ao,tint]
+    },true)
+  }
+  if(id===0) {
+    // Textured crop: full on top, faded at the sides and nape.
+    const thick=(a,h)=>{
+      const side=smooth((abs(a)-.85)/.7), top=smooth((h-.035)/.06)
+      return .0022+.0105*top*(1-.6*side)+.0016*noise(a,h,41)*top
+    }
+    cap(thick,(a,h,rise)=>[.84+.16*noise(a,h,57),blend(look.scalp,look.hair,.35+.65*rise)])
+    // Short locks comb forward and up out of the crop, lying close to it.
+    const comb=vec(), lift=vec()
+    for(let i=0;i<64;i++) {
+      const f=(i+.5)/64, a=(i*2.39996)%tau-PI
+      const h=max(.1215-.062*sqrt(f),hairline(a)+.016)
+      point(a,h,q)
+      normal(a,h,n)
+      const base=thick(a,h)-.0022
+      const root=[q[0]+n[0]*base,q[1]+n[1]*base,q[2]+n[2]*base]
+      lift.set(n[0],n[1],n[2])
+      comb.set(.18*sin(a),.45,1).addScaledVector(lift,-lift.dot(comb)).normalize().addScaledVector(lift,.32).normalize()
+      const length=.011+.009*((i*.618)%1)
+      const lock=[]
+      for(let j=0;j<=4;j++) {
+        const t=j/4
+        lock.push([root[0]+comb.x*length*t+.0015*sin(i+5*t),root[1]+comb.y*length*t-.003*t*t,
+          root[2]+comb.z*length*t,.0032*(1-t)**.85+.0004])
       }
-      braid.cord(i%4===2?0x782136:i%3===0?0x471927:dark,plait,6)
+      hair.cord(i%5===0 ? 0x2a1e19 : look.hair,lock,5,.86+.14*((i*.37)%1))
+    }
+    // Sweatband over the hairline in the team's trim colour.
+    const ring=a=>.064-.02*(1-cos(a))/2
+    hair.flat=true
+    hair.fill(72,6,kit.trim,(u,v)=>{
+      const a=tau*u-PI, h=ring(a)+(v-.5)*.024
+      point(a,h,q)
+      normal(a,h,n)
+      const lift=max(0,thick(a,ring(a)+.012)*smooth((ring(a)+.012-hairline(a))/.009),
+        thick(a,ring(a))*smooth((ring(a)-hairline(a))/.009))+.0016+.0022*sin(PI*v)**.6
+      return [q[0]+n[0]*lift,q[1]+n[1]*lift,q[2]+n[2]*lift,.9+.1*sin(PI*v),abs(v-.5)<.12 ? kit.base : kit.trim]
+    },true)
+    hair.flat=false
+  } else if(id===1) {
+    // Cornrows run from the hairline over the scalp into a high ponytail.
+    cap(()=>.0021,(a,h,rise)=>[.9,blend(look.scalp,look.hair,.25+.45*rise)])
+    const {project,centre}=shape
+    const root=point(PI,.1,[0,0,0]), to=vec(root[0]-centre[0],root[1]-centre[1],root[2]-centre[2]).normalize()
+    const dir=vec(), start=vec()
+    for(let i=0;i<18;i++) {
+      const a=-PI+tau*(i+.5)/18
+      point(a,hairline(a)+.003,q)
+      start.set(q[0]-centre[0],q[1]-centre[1],q[2]-centre[2]).normalize()
+      // Alternate the shade of each plait so the rows read as braided.
+      const row=[], first=hair.xyz.length/3
+      for(let j=0;j<=30;j++) {
+        const t=j/30
+        dir.lerpVectors(start,to,t).normalize()
+        project(dir.x,dir.y,dir.z,q)
+        const lift=.0036+.0008*(1-t)
+        row.push([q[0]+dir.x*lift,q[1]+dir.y*lift,q[2]+dir.z*lift,
+          (.0026+.0018*smooth(t*6))*(1-.25*t)*(j%2 ? .86 : 1)])
+      }
+      hair.cord(i%6===2 ? 0x3c1620 : look.hair,row,5,.95)
+      for(let v=first, k=0;v<hair.xyz.length/3;v++,k++) if(Math.floor(k/6)%2) {
+        hair.rgb[3*v]*=.62; hair.rgb[3*v+1]*=.62; hair.rgb[3*v+2]*=.62
+      }
+    }
+    const braid=new Surface(true)
+    braid.flat=true
+    const tie=[]
+    for(let i=0;i<=20;i++) tie.push([.016*cos(tau*i/20),.016*sin(tau*i/20)+.002,-.004,.0042])
+    braid.cord(0xd9a52e,tie,6)
+    braid.flat=false
+    for(let i=0;i<12;i++) {
+      const a=i*2.4, length=.36+.16*(.5+.5*cos(1.7*i))
+      const plait=[]
+      for(let j=0;j<=30;j++) {
+        const t=j/30, r=.011+.022*sin(PI*t)*.6+.042*t*t
+        plait.push([r*sin(a)+.003*sin(40*t+i)+.03*sin(4*t+a)*t,
+          -.95*length*t*t+.036*sin(4*t)+.012*cos(a)*t,
+          -.205*t-.07*sin(3.7*t)+r*cos(a)+.004*cos(40*t+i),.0062*(1-.42*t)])
+      }
+      braid.cord(i%4===2 ? 0x6e1f31 : i%3===0 ? 0x3f1724 : look.hair,plait,6,.9+.1*cos(i))
     }
     head.braid=braid.mesh(head,mat.hair,'Ponytail')
-    head.braid.position.set(0,.119,-.073)
+    head.braid.position.set(...root)
   } else {
-    hair.profile(dark,[[.054,.081,.098,-.004],[.072,.091,.105,-.006],
-      [.101,.085,.098,-.008],[.126,.074,.083,-.01],[.137,.045,.064,-.011],[.144,.003,.003,-.012]],28)
-    for(let i=0;i<103;i++) {
-      const a=i*2.4, r=sqrt((i+.5)/103)
-      hair.oval(i%4===2?roots:dark,[.082*sin(a)*r,.077+.059*sqrt(1-r*r),-.009+.095*cos(a)*r],
-        [.014,.012+.006*sin(i),.014],[0,0,a],5)
+    // Short curls on top, a skin fade at the sides and a full beard.
+    const thick=(a,h)=>{
+      const side=smooth((abs(a)-.8)/.75), top=smooth((h-.03)/.05)
+      return .0016+.0092*top*(1-.75*side)+.0024*noise(a,h,61)*top+.0009*noise(a,h,137)*top
     }
-    // Follow the jaw down to the chin and leave space around the lips.
-    hair.profile(dark,[
-      [-.131,.007,.01,.061],[-.122,.039,.039,.057],
-      [-.108,.052,.06,.043],[-.096,.067,.077,.026],
-      [-.077,.077,.084,.012],[-.054,.081,.089,.005]
-    ],28,(q,a,h,j)=>{
-      if(j===5)q[1]+=.04*abs(sin(a))**2-.031*max(0,cos(a))**5
+    cap(thick,(a,h,rise)=>{
+      const side=smooth((abs(a)-.8)/.75)*(1-smooth((h-.06)/.03))
+      return [.8+.2*noise(a,h,73),blend(look.scalp,look.hair,(.3+.7*rise)*(1-.45*side))]
     })
-    for(const s of [-1,1]) {
-      hair.cord(dark,[[s*.003,-.055,.096,.003],[s*.019,-.057,.092,.005],[s*.027,-.063,.088,.004],[s*.032,-.091,.084,.006]])
-      hair.cord(dark,[[s*.074,-.042,.025,.009],[s*.078,-.005,.028,.008],[s*.076,.053,.026,.01]])
-    }
+    hair.fill(56,44,look.hair,(u,v)=>{
+      const s=2*u-1, a=1.56*(.55*s+.45*s*s*s), h=mix(-.1165,.004,v)
+      point(a,h,q)
+      normal(a,h,n)
+      const X=q[0], ax=abs(X)
+      let m=smooth((mix(-.0515,-.004,smooth((abs(a)-.32)/1.05))-h)/.011)*smooth((1.5-abs(a))/.16)
+      const st=stomion(X), k=ax/(lipW+.0028)
+      if(k<1.2) {
+        // Ease the shell into the skin over more than one row of the grid,
+        // so the lip opening has a clean edge instead of a ragged one.
+        const open=smooth((h-(st-lowerLip(X)-.0045))/.004)*smooth((st+upperLip(X)+.004-h)/.0035)
+        m*=1-open*smooth((1.08-k)/.14)
+      }
+      const curl=noise(a,h,83)
+      const t=m*(.0034+.0009*curl+.0018*smooth((-.085-h)/.025)+.0008*smooth((abs(a)-.5)/.6))-.0024*(1-m)
+      return [q[0]+n[0]*t,q[1]+n[1]*t,q[2]+n[2]*t,.78+.16*curl,blend(look.scalp,look.hair,.55+.45*m)]
+    })
   }
   hair.mesh(head,mat.hair,'Hair')
   return head
@@ -623,7 +1079,7 @@ export function buildAthlete(scene,mat,id,index) {
     q=>{q[0]*=sqrt(style.build)})
   const pelvis=hips.mesh(root,mat.knit,'Waistband')
   const body=torso(root,mat,id,style,kit)
-  const head=headModel(body,mat,style,id)
+  const head=headModel(body,mat,style,id,kit)
   const sides=[-1,1].map(s=>({
     s, ...arm(root,mat,style,id,s), ...legs(root,mat,style,id,kit,s),
     shoe:sneaker(root,mat,kit,id,s)

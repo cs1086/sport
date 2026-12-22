@@ -63,3 +63,39 @@ document.addEventListener('keydown', event => {
   cards[next].focus()
   tick()
 })
+
+// 右上角的角色頭像、稱號與貓幣，順便發每日簽到獎勵。
+const short = n => n >= 1e8 ? Math.floor(n / 1e8) + '億' : n >= 1e5 ? (n / 1e4).toFixed(n >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '萬' : n.toLocaleString('en-US')
+let toastTimer
+function toast(html) {
+  const el = document.querySelector('#toast')
+  el.innerHTML = html
+  el.hidden = false
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { el.hidden = true }, 3600)
+}
+Promise.all([import('./closet/closet.js?v=1'), import('./closet/doll.js?v=1'), import('./closet/wardrobe.js?v=1')]).then(([closet, { renderDoll }, { rankFor, outfitValue }]) => {
+  const me = document.querySelector('#me')
+  function paint(state = closet.read()) {
+    const look = closet.look(state)
+    const rank = rankFor(outfitValue(look), look.g)
+    const name = closet.nickname() || '小貓'
+    me.style.setProperty('--rank', rank.color)
+    document.querySelector('#avatar').innerHTML = renderDoll(look, { anim: false, view: 'bust', label: name })
+    document.querySelector('#me-name').textContent = name
+    document.querySelector('#me-rank').textContent = rank.name
+    document.querySelector('#me-coins').textContent = short(state.coins)
+    me.setAttribute('aria-label', `貓哥商城：${name}，${rank.name}，${state.coins.toLocaleString('en-US')} 貓幣`)
+    me.querySelector('.dot')?.remove()
+    if (!state.welcomed) me.insertAdjacentHTML('beforeend', '<span class="dot" aria-hidden="true"></span>')
+  }
+  closet.subscribe(paint)
+  window.addEventListener('pageshow', () => paint())
+  const state = closet.read()
+  const daily = closet.claimDaily()
+  paint()
+  if (!state.welcomed) toast(`新手禮包 <b>${closet.WELCOME.toLocaleString('en-US')}</b> 貓幣入帳！點頭像進商城`)
+  else if (daily) toast(`每日簽到第 ${daily.streak} 天 +${daily.amount.toLocaleString('en-US')} 貓幣`)
+}).catch(() => {
+  document.querySelector('#me').hidden = true
+})

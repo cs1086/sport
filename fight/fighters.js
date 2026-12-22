@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { finishTypes, fighterSurface } from './lighting.js?v=6'
-import { roster } from './roster.js?v=6'
+import { finishTypes, fighterSurface } from './lighting.js?v=8'
+import { roster } from './roster.js?v=8'
 
 const { sin,cos,sqrt,PI,abs,min,max,atan2,exp }=Math
 const tau=2*PI
@@ -49,6 +49,7 @@ class Surface {
   uv = []
   kinds = []
   skinPatches = []
+  patches = []
   constructor(look){ this.look=look }
   finish(line=.006,gloss=.055,material){
     this.material=finishTypes[material]
@@ -70,13 +71,14 @@ class Surface {
       shade===hair?finishTypes.hair:this.gloss>=.15?finishTypes.metal:
       this.gloss>=.08?finishTypes.leather:this.gloss<.025?finishTypes.flat:finishTypes.cloth)
     if(type===finishTypes.skin&&ny>=14)this.skinPatches.push({first,nx,ny})
+    this.patches.push({first,nx,ny})
     for(let j=0;j<=ny;j++) {
       const row = first+j*(nx+1)
       if(wrap) this.seams.push(row,row+nx)
       for(let i=0;i<=nx;i++) {
         const u = i/nx, v = j/ny
         const [x,y,z,ao=1,tint=shade] = point(u,v,j,i)
-        this.xyz.push(x,y,z)
+        this.xyz.push(x,this.remap?this.remap(y):y,z)
         this.uv.push(u,v)
         this.kinds.push(type)
         this.response.push(this.line,this.gloss)
@@ -168,6 +170,19 @@ class Surface {
       }
     }
     const count=this.xyz.length/3
+    // Direction along each strip (strand, seam or limb) for the hair
+    // anisotropy. It is skinned with the same bone as the position.
+    const strand=new Float32Array(3*count),xyz=this.xyz
+    for(const {first,nx,ny} of this.patches){
+      const stride=nx+1
+      for(let j=0;j<=ny;j++)for(let i=0;i<stride;i++){
+        const from=3*(first+max(0,j-1)*stride+i),to=3*(first+min(ny,j+1)*stride+i)
+        a.set(xyz[to]-xyz[from],xyz[to+1]-xyz[from+1],xyz[to+2]-xyz[from+2])
+        if(a.lengthSq()<1e-12)a.set(0,1,0)
+        a.normalize().toArray(strand,3*(first+j*stride+i))
+      }
+    }
+    geo.setAttribute('strand',new T.Float32BufferAttribute(strand,3))
     const indices=new Uint16Array(4*count),weights=new Float32Array(4*count)
     this.bones.forEach(({start},i)=>{
       const end=this.bones[i+1]?.start??count
@@ -184,6 +199,7 @@ class Surface {
     shell.frustumCulled=false
     shell.name='Ink contour'
     mesh.add(shell)
+    mesh.userData.outline=shell
     mesh.name = name
     mesh.castShadow = true
     mesh.receiveShadow = true
@@ -251,10 +267,33 @@ function faceTint(a,b,t){
   const c=i=>Math.round(mix((a>>i)&255,(b>>i)&255,t))
   return (c(16)<<16)|(c(8)<<8)|c(0)
 }
+// Shorten the face below the eye line. Integrating a smoothstep keeps the
+// compression gradual from the cheekbones to the chin, so no ring creases.
+function lowerFace(c){
+  const a=.04
+  return y=>{
+    if(y>=0)return y
+    const x=-y,u=x/a
+    return y+c*(x<a?a*(u**3-u**4/2):x-a/2)
+  }
+}
 function headModel(p,k,body) {
   const {skin,shadow,hair,rim,iris,flame,jade,iron,specs}=k
   const head=p.bone('Head',body)
   const bell=(n,w)=>exp(-(n*n)/(w*w))
+  // A compact mid-face and a softer jaw. The female faces taper into a
+  // smooth oval with a smaller, lifted nose and fuller lips.
+  const face={
+    lower:jade?.2:iron?.11:specs?.14:.16,
+    taper:jade?.16:iron?.02:.06,
+    chin:jade?9:iron?3:6,
+    nose:jade?9.5:iron?15:13,
+    noseWidth:jade?11.5:iron?18:13.5,
+    bridge:jade?5:iron?8:7,
+    ala:jade?3.6:iron?5.5:4.6,
+    mouth:jade?.72:specs?.78:iron?.86:.8,
+  }
+  p.remap=lowerFace(face.lower)
   const shape=[
     [-151,4,8,91],[-149,17,20,86],[-144,29,33,79],[-136,44,42,73],
     [-126,58,53,63],[-113,72,68,45],[-107,78,75,37],[-101,82,81,33],
@@ -282,20 +321,24 @@ function headModel(p,k,body) {
   p.profile(skin,rings,72,(q,a,h)=>{
     const x=abs(q[0]*1000),y=h*1000,front=max(0,cos(a))
     const jaw=1+(width-1)*smooth((35-y)/112)
-    q[0]*=jaw
+    q[0]*=jaw*(1-face.taper*smooth((-y-35)/95))
     if(front>0){
       const socket=bell(x-46,31)*bell(y-4,15)
       const bridge=bell(x,iron?19:13)*bell(y+20,32)
-      const nose=bell(x,iron?20:jade?13.5:15)*bell(y+41,11)
-      const ala=bell(x-15,8)*bell(y+48,7)
-      const blush=bell(x-57,28)*bell(y+34,15)
-      const line=bell(x-13,11)*bell(y+53,5)
+      const nose=bell(x,face.noseWidth)*bell(y+39,11)
+      const ala=bell(x-14,8)*bell(y+47,7)
+      const blush=bell(x-57,28)*bell(y+30,24)
+      const line=bell(x-13,11)*bell(y+51,5)
       const brow=bell(x-45,32)*bell(y-26,12)
       const neck=bell(x-40,25)*bell(y+131,11)
-      q[2]+=.001*front*(4*blush-3*socket+3*brow+9*bridge+(jade?15:19)*nose+6*ala
-        -2*line+1.4*bell(x-9,6)*bell(y+73,8)+2*neck)
+      // Youthful cheek fullness under the eyes; the chin recedes and rounds.
+      const cheek=bell(x-48,26)*bell(y+22,26)
+      q[2]+=.001*front*(2.6*blush+(jade?2:1)*cheek-3*socket+3*brow+face.bridge*bridge+face.nose*nose+face.ala*ala
+        -2*line+1.4*bell(x-9,6)*bell(y+73,8)+2*neck-face.chin*bell(y+128,24))
       q[3]*=1-.25*socket-.31*line-.13*bell(y+58,6)*bell(x,16)-.09*neck
-      if(blush>.005)q[4]=faceTint(skin,shadow,blush*(jade?.29:.18))
+      // A warm rose flush on the cheek apples, never a grey-brown smear.
+      const rosy=bell(x-56,19)*bell(y+31,13)
+      if(rosy>.01)q[4]=faceTint(skin,jade?0xff8a8e:0xe38a6e,rosy*(jade?.24:.12))
       if(abs(y+89)<12&&x<36)q[4]=faceTint(skin,lip,bell(y+89,8)*bell(x,31))
       if(x>17&&x<75&&abs(y)<13)q[3]*=.87
     }
@@ -309,7 +352,7 @@ function headModel(p,k,body) {
   })
   p.finish(0,.012)
   for(const s of [-1,1]){
-    p.oval(faceTint(shadow,ink,.44),[s*.013,-.051,.129],[.005,.0018,.003],[.5,0,s*.24],10)
+    p.oval(faceTint(shadow,ink,.3),[s*.012,-.049,jade?.1243:iron?.129:.1262],[.0036,.0013,.0022],[.5,0,s*.24],10)
     const ear=(x,y,z,r)=>[s*x*.001,y*.001,z*.001,r*.001]
     p.oval(skin,[s*.104,-.021,-.011],[.017,.037,.022],[-.14,0,-s*.21],18)
     p.oval(shadow,[s*.116,-.021,-.008],[.005,.024,.014],[-.12,0,-s*.22],14)
@@ -324,7 +367,7 @@ function headModel(p,k,body) {
       p.oval(rim,[s*.13,-.107,-.018],[.007,.015,.006],[.24,0,0],10)
     }
     if(flame&&s===-1) {
-      p.cord(shadow,[[-.082,.061,.087,.001],[-.074,.018,.099,.003],[-.069,-.044,.102,.001]])
+      p.cord(shadow,[[-.083,-.024,.0835,.001],[-.074,-.036,.096,.0026],[-.064,-.05,.1005,.001]])
       p.oval(gold,[-.114,-.047,.001],[.007,.007,.007])
     }
     if(specs){
@@ -361,43 +404,85 @@ function headModel(p,k,body) {
       }
     }
   }
-  p.finish(0,.003,'flat')
+  // The mouth is authored around its own bone, which moves with the face.
+  const remap=p.remap
+  p.remap=null
+  p.finish(0,.003,'lip')
   const mouth=p.bone('Expression',head)
-  const curl=specs?-.003:jade?.002:-.001
-  const mouthPoint=(x,y,z,r)=>[x*.001,y*.001+curl*abs(x/38),.001*(z-.0066*x*x),r*.001]
-  p.cord(faceTint(lip,ink,.37),[mouthPoint(-38,0,0,.4),mouthPoint(-18,2,2,3.6),
-    mouthPoint(0,1,3,3.9),mouthPoint(18,2,2,3.6),mouthPoint(38,0,0,.4)],8)
-  p.cord(0x451f29,[mouthPoint(-40,0,1,.4),mouthPoint(-25,0,3,3.4),mouthPoint(0,0,5,4.4),
-    mouthPoint(25,0,3,3.4),mouthPoint(40,0,1,.4)],9)
-  p.cord(lip,[mouthPoint(-25,-3,0,1),mouthPoint(-14,-5,3,2),mouthPoint(0,-5,4,3),
-    mouthPoint(14,-5,3,2),mouthPoint(25,-3,0,1)],8)
-  p.oval(faceTint(skin,white,.36),[0,-.005,.007],[.013,.0011,.001],[],10)
+  const curl=specs?-.003:jade?.0025:-.001
+  const wide=face.mouth
+  const mouthPoint=(x,y,z,r)=>[x*.001*wide,y*.001+curl*abs(x/38),.001*(z-.0066*x*x*wide*wide),r*.001]
+  p.cord(faceTint(lip,ink,jade?.22:.3),[mouthPoint(-38,0,0,.4),mouthPoint(-18,2,2,jade?3.4:3.6),
+    mouthPoint(0,jade?2:1,3,jade?3.7:3.9),mouthPoint(18,2,2,jade?3.4:3.6),mouthPoint(38,0,0,.4)],8)
+  p.cord(0x451f29,[mouthPoint(-40,0,1,.4),mouthPoint(-25,0,3,jade?2.6:3.4),mouthPoint(0,0,5,jade?3.4:4.4),
+    mouthPoint(25,0,3,jade?2.6:3.4),mouthPoint(40,0,1,.4)],9)
+  const full=jade?1.45:1
+  p.cord(lip,[mouthPoint(-25,-3,0,1*full),mouthPoint(-14,-5,3,2*full),mouthPoint(0,-5.5,4,3*full),
+    mouthPoint(14,-5,3,2*full),mouthPoint(25,-3,0,1*full)],8)
+  p.finish(0,.003,'flat')
+  p.oval(faceTint(skin,white,.36),[0,-.005,.007],[.013*wide,.0011,.001],[],10)
+  p.remap=remap
+  // Luminous irises are cut by the lids instead of floating over the skin:
+  // the iris disc is clamped to the opening, the upper lid shades its top,
+  // and two corneal catchlights sit in the same corner of both eyes.
   const eyes=p.bone('Eyes',head)
   for(const s of [-1,1]){
     const shade=flame?faceTint(hair,ink,.57):jade?faceTint(hair,ink,.72):ink
-    const tilt=specs?6:jade?10:12
+    const tilt=specs?5:jade?8:10
+    const open=specs?19.5:jade?23.5:19.5
+    const x0=jade?21:22,span=jade?55:53
     const point=(x,y,z,r)=>[s*x*.001,y*.001,.001*(128-.005*x*x+z),r*.001]
-    // A tapered eye opening, lined lids and a separately shaded iris.
+    const arc=t=>sin(clamp(t)*PI)**.75
+    const lid=(t,v)=>(t-.5)*tilt+arc(t)*(v-.45)*open
+    p.finish(0,.02,'eye')
     p.fill(22,6,white,(u,v)=>{
       const t=s>0?u:1-u
-      const x=20+59*t, shape=sin(t*PI)**.8
-      return point(x,(t-.52)*tilt+shape*(v-.46)*(jade?21:18),shape*2,780+220*(1-v))
+      return point(x0+span*t,lid(t,v),arc(t)*2,780+220*(1-v))
     })
-    const x=s*.044
-    const basis=[0,s*.437,0]
-    p.oval(shade,[x,0,.12],[.012,.011,.003],basis,18)
-    p.oval(faceTint(iris,ink,.24),[x,-.001,.122],[.009,.009,.002],basis,16)
-    p.oval(ink,[x,0,.124],[.006,.007,.002],basis,12)
-    p.oval(white,[x-.003,.004,.126],[.003,.003,.001],[],8)
-    p.cord(shadow,[point(23,-1,1,.6),point(31,-7,2,1.1),point(49,-10,2,1.4),
-      point(62,-7,2,1),point(78,tilt*.45,0,.4)])
-    p.cord(ink,[point(17,-4,0,.6),point(30,4,2,2.1),point(45,10,2,2.7),
-      point(59,11+tilt*.22,1,3.2),point(74,10+tilt*.23,0,jade?4.8:3),point(jade?89:81,13+tilt*.38,-4,.35)],8)
-    p.cord(shadow,[point(29,9,1,.5),point(50,18,2,1.5),point(69,20,0,.35)])
-    p.cord(shade,[point(14,16,2,1),point(23,18,3,jade?3:5),point(42,24,4,jade?4:7),
-      point(65,27+tilt*.71,3,jade?4:6),point(77,29+tilt*.63,0,3),point(91,25+tilt*.55,-8,.35)],9)
+    const cx=x0+span*.47,cy=lid(.47,.45)-1.3
+    const radius=jade?11.4:specs?10:10.2
+    const deep=faceTint(iris,ink,.62),mid=faceTint(iris,ink,.18),glow=faceTint(iris,white,.34)
+    const disc=(r0,lift,colour)=>p.fill(20,5,mid,(u,v)=>{
+      const angle=tau*(s>0?u:1-u),r=r0*(1-v)
+      const x=cx+r*cos(angle)
+      const t=(x-x0)/span
+      const y=clamp(cy+r*sin(angle)*1.05,lid(t,0)+.7,lid(t,1)-1.1)
+      const dome=.8*(1-(r/radius)**2)
+      return [...point(x,y,arc(t)*2+lift+dome,1).slice(0,3),1,colour(v,y-cy,r)]
+    },true)
+    disc(radius,.55,(v,dy)=>v<.22?deep:faceTint(mid,glow,clamp(-dy/radius)*.9*smooth(v*2.5)))
+    p.oval(faceTint(iris,ink,.82),[s*.001*cx,.001*(cy+.3),.001*(128-.005*cx*cx+arc(.47)*2+3.3)],
+      [.0048,.0055,.0012],[0,s*.42,0],14)
+    // Upper lid shadow on the iris and the corneal catchlights.
+    p.cord(faceTint(iris,ink,.7),Array.from({length:7},(_,i)=>{
+      const t=.3+.34*i/6
+      return point(x0+span*t,lid(t,1)-2.3,arc(t)*2+2.9,1.3)
+    }),6)
+    const glint=(dx,dy,r,lift)=>p.oval(white,[.001*s*(cx+dx*s),.001*(cy+dy),.001*(128-.005*cx*cx+arc(.47)*2+lift)],
+      [r*.001,r*.00088,.0006],[0,s*.42,0],10)
+    glint(-3.4,3.9,jade?2.7:2.4,4.2)
+    glint(3.6,-3.9,1.15,4)
+    p.finish(0,.012)
+    // Lower lid, upper lash line with a lifted outer flick, crease and brow.
+    p.cord(shadow,Array.from({length:6},(_,i)=>{
+      const t=.12+.8*i/5
+      return point(x0+span*t,lid(t,0)-.5,arc(t)*2+.6,i===0||i===5?.4:jade?.75:1)
+    }))
+    const lash=jade?1.18:specs?.82:.95
+    p.cord(ink,[point(x0-3,lid(0,1)+.4,0,.5),...[.08,.28,.5,.72,.9].map((t,i)=>
+      point(x0+span*t,lid(t,1)+.6+i*.15,arc(t)*2+.6,[1.3,2,2.4,2.7,2.5][i]*lash)),
+      point(x0+span*1.05+(jade?6:2),lid(1,1)+(jade?5.5:3),-3,.35)],8)
+    if(jade)for(const [t,dx,dy] of [[.78,5,4.5],[.9,8,3]]){
+      p.cord(ink,[point(x0+span*t,lid(t,1)+1.4,arc(t)*2+.6,.9),point(x0+span*t+dx,lid(t,1)+1.4+dy,arc(t)*2-1.2,.25)],5)
+    }
+    p.cord(shadow,[0,.25,.5,.75,1].map((t,i)=>point(x0+3+span*.88*t,lid(t,1)+(jade?6.2:5.4)+2.2*arc(t),arc(t)*2+.5,[.3,.9,1.1,.9,.3][i])))
+    const brow=jade?.42:specs?.8:.8
+    p.cord(shade,[point(14,16,2,1),point(23,18+(jade?1.5:0),3,5*brow),point(42,24+(jade?2:0),4,7*brow),
+      point(65,27+tilt*.71,3,6*brow),point(77,29+tilt*.63-(jade?1:0),0,3*brow),point(91,25+tilt*.55-(jade?3:0),-8,.35)],9)
   }
-  return {head,mouth,eyes,...hairModel(p,k,head)}
+  const parts={head,mouth,eyes,mouthHeight:remap(-.089),...hairModel(p,k,head)}
+  p.remap=null
+  return parts
 }
 
 // Interpolate guide points with a tapered radius. Thin paired strands catch
@@ -470,8 +555,8 @@ function hairModel(p,k,head) {
       lock(hair,[[67*s,112,44,15],[96*s,132,55,21],[117*s,166,37,13],[121*s,207,-26,.25]])
       lock(light,[[92*s,122,75,3],[119*s,157,49,6],[123*s,189,19,.2]])
       lock(shade,[[83*s,119,71,24],[103*s,58,59,21],[98*s,-12,46,1]])
-      lock(hair,[[28*s,157,82,21],[79*s,108,97,24],[88*s,66,104,15],[66*s,15,136,.25]])
-      lock(streak,[[74*s,121,101,2],[91*s,67,114,4],[77*s,32,128,.25]])
+      lock(hair,[[28*s,157,82,21],[79*s,108,97,24],[86*s,66,106,13],[76*s,22,110,.25]])
+      lock(streak,[[74*s,121,101,2],[89*s,67,112,4],[80*s,34,114,.25]])
     }
     return {hairBone}
   }
@@ -542,24 +627,26 @@ function hairModel(p,k,head) {
     // Diagonal gathering as the side sections sweep into the knot.
     for(let j=0;j<12;j++){
       const d=j/11,a=.58+d*1.74, x=sin(a),z=cos(a),base=77*z-13
-      const sweep=[[s*94*x,base,111*z-4,6],[s*114*x,base+24,121*z,13],
-        [s*124*x,base+46,128*z-13,15],[s*(73+57*x),143-103*d,75-168*d,14],
+      const sweep=[[s*94*x,base,111*z-4,6],[s*112*x,base+24,120*z,13],
+        [s*117*x,base+45,124*z-13,14],[s*(70+50*x),143-103*d,75-168*d,13],
         [s*(44+60*x),170-68*d,4-115*d,13],
         [s*(47+14*d),183-50*d,-67-68*d,9],[s*13,165-23*d,-131,1]]
       lock(j%4===0?light:j%3===1?shade:hair,sweep)
       if(j%2===0)lock(j%4?light:streak,sweep.map(([x,y,z,r])=>[x+s*r*.79,y+r*.47,z+r*.17,.14*r]),2)
     }
-    lock(hair,[[4*s,170,30,12],[32*s,130,107,25],[81*s,68,102,21],
-      [94*s,13,89,16],[88*s,-57,109,10],[103*s,-108,77,.35]],4)
-    lock(light,[[18*s,171,46,2],[43*s,116,120,5],[86*s,64,116,4],[103*s,12,93,1],[89*s,-45,111,.1]],4)
-    lock(hair,[[48*s,131,75,13],[84*s,84,96,20],[105*s,39,77,14],
-      [109*s,-29,65,7],[99*s,-74,40,.2]],4)
-    lock(shade,[[97*s,51,56,9],[116*s,24,33,7],[113*s,-33,39,4],[131*s,-88,62,.2]],4)
-    lock(light,[[48*s,133,81,6],[52*s,86,124,9],[22*s,50,135,4],[8*s,21,136,.3]],3)
+    lock(hair,[[20*s,168,58,11],[62*s,118,108,14],[86*s,70,98,10],[98*s,30,80,10],
+      [98*s,-10,70,8],[92*s,-44,63,5],[85*s,-66,57,.3]],4)
+    lock(light,[[40*s,150,84,2],[76*s,98,108,4],[95*s,46,88,3],[97*s,2,74,1.5],[90*s,-36,66,.1]],4)
+    lock(hair,[[48*s,131,75,13],[84*s,84,96,18],[104*s,39,77,12],
+      [106*s,-26,60,6],[98*s,-68,40,.2]],4)
+    lock(shade,[[97*s,51,56,9],[112*s,22,30,7],[108*s,-30,26,4],[103*s,-70,30,.2]],4)
+    lock(hair,[[24*s,150,92,9],[38*s,110,126,11],[50*s,74,133,8],[61*s,44,128,.3]],3)
+    lock(light,[[10*s,148,96,5],[17*s,106,130,6],[26*s,70,136,.2]],3)
   }
   p.finish(.0015,.19,'metal')
   p.oval(gold,[0,.157,-.121],[.062,.055,.068],[],20)
   p.oval(shade,[0,.154,-.134],[.063,.054,.063],[],18)
+  p.remap=null
   const tail=p.bone('High ponytail',hairBone)
   p.finish(.0016,.05,'hair')
   for(let i=0;i<17;i++){
@@ -602,9 +689,9 @@ function torso(p,k){
       +.6*pleat(y-.148+.039*cos(a*3+.4),.016)
     const fold=((.004*sin(10*a+y*12)+.002*cos(17*a-y*23))*(.18+side*.62+gathers*.86)+
       .011*crease*(.51+side*.47)+.004*side*sin(54*y+4*a))*smooth(y/.09)
-    const fit=jade?1-.17*exp(-(((y-.196)/.113)**2))-.12*(1-smooth(y/.13)):iron?1.048:1
+    const fit=jade?1-.2*exp(-(((y-.205)/.1)**2))-.07*(1-smooth(y/.13))-.03*smooth((y-.47)/.09):iron?1.048:1
     const chest=exp(-(((y-.408)/.081)**2))
-    const mass=(jade?.035:.02)*chest*front**3*(.46+.54*smooth(side*3))
+    const mass=(jade?.046:.02)*chest*front**3*(.46+.54*smooth(side*3))
     // The loose tee hem crosses the top of the independently turning hips.
     const hem=specs ? .04*(1-smooth(y/.2)):0
     const shade=.92+.038*cos(14*a+y*19)+fold*15-.28*clamp((y-.535)*12)
@@ -614,7 +701,12 @@ function torso(p,k){
       max(.32,shade)]
   }
   p.profile(skin,[[.457,.083,.081],[.562,.112,.092],[.637,.091,.079,-.008],
-    [.684,.078,.072],[.747,.081,.068]],20,(q,a,h)=>{q[0]*=w;q[3]=.92-.28*clamp((h-.655)*15)})
+    [.684,.078,.072],[.747,.081,.068]],20,(q,a,h)=>{
+    const slim=jade?1-.12*smooth((h-.55)/.1):1
+    q[0]*=w*slim
+    q[2]*=slim
+    q[3]=.92-.28*clamp((h-.655)*15)
+  })
   // A continuous undershirt covers the core, with a physical collar.
   p.fill(56,45,iron||flame?0x1f1e2c:jersey,(u,v)=>fabric(tau*u,jade?mix(.086,.622,v):.622*v),true)
   if(flame||iron){
@@ -666,13 +758,14 @@ function torso(p,k){
     }
     if(flame&&k.gear!=='collar'){
       p.finish(.007,.037)
-      p.oval((k.id>3?jersey:0x322e42),[0,.524,-.15],[.189,.159,.121],[-.29,0,0],24)
+      // The hood is folded flat over the shoulder blades, clear of the neck.
+      p.oval((k.id>3?jersey:0x322e42),[0,.5,-.162],[.158,.118,.088],[-.29,0,0],24)
       for(const s of [-1,1]){
-        p.cord((k.id>3?jersey:0x4a4151),[[s*.064,.538,.123,.038],[s*.118,.607,.056,.058],
-          [s*.171,.614,-.053,.074],[s*.143,.532,-.189,.072],[0,.467,-.213,.056]],12)
+        p.cord((k.id>3?jersey:0x4a4151),[[s*.07,.536,.12,.024],[s*.124,.598,.05,.034],
+          [s*.166,.598,-.052,.042],[s*.138,.516,-.178,.042],[0,.458,-.2,.034]],12)
         p.finish(.002,.072)
-        p.cord(trim,[[s*.044,.521,.145,.009],[s*.091,.627,.101,.013],
-          [s*.139,.675,-.056,.013],[s*.143,.625,-.166,.011],[0,.617,-.235,.011]],8)
+        p.cord(trim,[[s*.052,.53,.138,.007],[s*.104,.622,.07,.009],
+          [s*.15,.632,-.054,.009],[s*.14,.57,-.17,.008],[0,.5,-.228,.008]],8)
         p.cord(ink,[[s*.069,.561,.148,.009],[s*.092,.455,.189,.007],[s*.069,.321,.189,.007]])
         p.plate(gold,[s*.069,.313,.19],[.009,.02,.009])
       }
@@ -705,16 +798,22 @@ function torso(p,k){
       p.oval(gold,fabric(a,h,.039),[.013,.012,.012],[],12)
       p.finish(.0005,.12)
     }
+    // A cinched obi follows the waist instead of boxing it in.
     p.finish(.004,.05)
-    p.profile(black,[[.034,.188,.158],[.065,.174,.152],[.096,.162,.148],
-      [.131,.16,.144],[.157,.155,.14],[.204,.148,.132]],32,
-      (q,a,h)=>{q[1]+=.012*sin(a*2);q[3]=.84+.14*cos(h*103+2*a)})
-    p.profile(0x293856,[[.117,.166,.152],[.146,.163,.149]],32,(q,a)=>{q[1]+=.021*sin(a)})
+    const obi=(u,v,raise=0)=>{
+      const a=tau*u,h=mix(.104,.236,v)
+      const q=fabric(a,h,.01+.005*sin(PI*v)+raise)
+      q[3]=.84+.14*cos(h*103+2*a)
+      return q
+    }
+    p.fill(48,6,black,(u,v)=>obi(u,v),true)
+    p.cord(0x293856,Array.from({length:49},(_,i)=>[...obi(i/48,.42+.12*sin(tau*i/48),.002).slice(0,3),.0062]),5)
     p.finish(.001,.22,'metal')
-    p.profile(gold,[[.107,.168,.154],[.115,.167,.154]],32)
-    p.plate(ink,[-.086,.116,.143],[.048,.043,.018],[0,-.37,PI/4])
-    p.plate(gold,[-.094,.116,.157],[.032,.032,.017],[0,-.37,PI/4])
-    p.plate((k.id>3?trim:0x0da39a),[-.103,.116,.171],[.019,.019,.013],[0,-.37,PI/4])
+    for(const v of [.03,.97])p.cord(gold,Array.from({length:49},(_,i)=>[...obi(i/48,v,.002).slice(0,3),.0026]),5)
+    const knot=(offset)=>fabric(-.48,.17,offset).slice(0,3)
+    p.plate(ink,knot(.024),[.04,.036,.014],[0,-.48,PI/4])
+    p.plate(gold,knot(.034),[.028,.028,.012],[0,-.48,PI/4])
+    p.plate((k.id>3?trim:0x0da39a),knot(.044),[.017,.017,.01],[0,-.48,PI/4])
   }else if(k.type==='runner'){
     p.finish(.001,.09)
     for(const s of [-1,1]){
@@ -753,14 +852,14 @@ function torso(p,k){
   if(k.gear==='scarf'||k.gear==='collar'||k.gear==='mask'){
     p.finish(.004,.042)
     for(let j=0;j<3;j++){
-      const h=.545+j*.038,r=.175-.019*j
+      const h=.548+j*.033,r=.152-.016*j
       const fold=(q,a,y)=>{
         q[1]+=.036*sin(a+j*.89)+.01*cos(a*2+j*.41)-.021*cos(a)
         q[2]+=.012*sin(4*a+13*y)
         q[3]=.68+.16*cos(5*a+17*y)-.25*clamp((h+.021-y)*48)
       }
-      p.profile(j===1?trim:jersey,[[h-.012,r-.022,.128],[h,r,.146],[h+.021,r+.007,.152],
-        [h+.039,r+.006,.149],[h+.05,r-.014,.14],[h+.052,r-.043,.093]],32,fold)
+      p.profile(j===1?trim:jersey,[[h-.01,r-.02,.114],[h,r,.13],[h+.018,r+.006,.135],
+        [h+.034,r+.005,.132],[h+.043,r-.012,.124],[h+.045,r-.038,.083]],32,fold)
     }
     if(k.gear==='scarf'){
       p.cord(trim,[[0,.594,-.114,.049],[.068,.525,-.25,.051],[.159,.325,-.325,.04],[.272,.184,-.364,.027]])
@@ -820,14 +919,14 @@ function arms(p,k,s){
     const crease=exp(-(((h+.129-.021*cos(a))/.025)**2))
     const elbow=exp(-(((h+.336)/.037)**2))
     const triceps=flex*max(0,-cos(a+.64*s))**5
-    const arm=w*(jade?.947:1)
+    const arm=w*(jade?.92:1)
     q[0]=arm*(q[0]*(1-.06*flex*cos(2*a))+s*(.013*broad+.005*flex+.007*triceps))
     q[2]=arm*(q[2]+.019*flex*max(0,cos(a))**5-.014*triceps-.005*elbow)
     q[3]=.96+.066*sin(3*a+17*h)-.14*broad*max(0,-s*sin(a))-.19*crease-.13*elbow
     if((jade||specs)&&h>-.176)q[4]=jersey
   })
   if(specs||jade){
-    const loose=jade ? .115:.095
+    const loose=jade ? .103:.095
     const sleeve=(q,a,h)=>{
       const pleats=.004*cos(8*a+12*h)+.0022*sin(11*a-26*h)
         +.006*pleat(h+.126-.026*sin(a*2),.021)
@@ -843,10 +942,10 @@ function arms(p,k,s){
       [-.008,.103,.114],[.018,.096,.108],[.048,.082,.091],[.073,.059,.066],[.091,.01]],32,sleeve)
     if(jade){
       p.finish(.001,.094)
-      p.profile(black,[[-.222,.118,.127],[-.199,.118,.126],[-.177,.114,.122]],32,sleeve)
-      p.profile(trim,[[-.222,.12,.129],[-.211,.12,.129]],32,sleeve)
+      p.profile(black,[[-.222,.106,.115],[-.199,.106,.114],[-.177,.102,.11]],32,sleeve)
+      p.profile(trim,[[-.222,.108,.117],[-.211,.108,.117]],32,sleeve)
       p.finish(.001,.29,'metal')
-      p.profile(gold,[[-.189,.118,.126],[-.184,.117,.125]],32,sleeve)
+      p.profile(gold,[[-.189,.106,.114],[-.184,.105,.113]],32,sleeve)
     }else{
       p.finish(.0006,.031)
       p.profile(ink,[[-.216,.096,.106],[-.209,.096,.106]],32,sleeve)
@@ -1113,10 +1212,10 @@ function makeActor(root,id,lighting){
   const face=headModel(p,k,core.body)
   const sides=[-1,1].map(s=>({...arms(p,k,s),...legs(p,k,s),anchor:vec()}))
   const mesh=p.mesh(root,fighterSurface(lighting),'Fighter '+id)
-  face.head.position.set(0,.782,.02)
+  face.head.position.set(0,k.jade?.77:.774,.02)
   face.head.scale.setScalar(k.specs?1.098:k.iron?1.055:1)
   face.eyes.position.set(0,0,0)
-  face.mouth.position.set(0,-.089,.118)
+  face.mouth.position.set(0,face.mouthHeight,.118)
   if(face.tail)face.tail.position.set(0,.15,-.153)
   const targets={fist:vec(),foot:vec(),body:vec(),face:vec(),front:vec(),back:vec()}
   return {
@@ -1174,6 +1273,12 @@ function pose(actor,p,index,g,t,dt,light){
   const extend=attack?ease(hitFrame*(punch ? .14:kick ? .42:.64),hitFrame,u):0
   const release=attack?1-ease(hitFrame+(punch ? .14:kick ? .16:.096),.94,u):0
   const hit=extend*release
+  // Follow-through: the torso keeps travelling past the contact frame, then
+  // settles with a damped overshoot. Pure functions of the move clock, so a
+  // paused frame (dt=0) poses identically.
+  const after=attack?clamp((u-hitFrame)/max(.05,1-hitFrame)):0
+  const follow=attack&&u>hitFrame?sin(PI*min(1,after*2.4))*exp(-2.6*after):0
+  const snap=a==='hit'?sin(PI*clamp(u/.32))*(1-u):0
   const wind=attack?ease(0,hitFrame*.57,u)*(1-extend):0
   const kickPose=kick?hit:0
   const longArm=ranged?hit:0
@@ -1226,22 +1331,22 @@ function pose(actor,p,index,g,t,dt,light){
   hips.rotation.set(.041,.73+.085*moving-.29*kickPose,-.051-.12*kickPose+.82*fall,'ZYX')
   body.position.copy(hips.position)
   const turn=(iron ? .83:jade ? .55:specs ? .97:.726)+.051*sway-.083*moving
-    -.53*straight-.22*kickPose+.28*wind+.58*longArm+.19*block-.37*win
+    -.53*straight-.22*kickPose+.28*wind+.58*longArm+.19*block-.37*win-.15*follow*(punch?1:.5)
   let lean=.17+.033*breath+.11*walk*sign+.406*rush*sign+.53*low+.072*straight
-    -.317*kickPose+.23*longArm-.141*wind-.173*block-.532*damaged-.22*win
+    -.317*kickPose+.23*longArm-.141*wind-.173*block-.532*damaged-.22*win+.07*follow-.12*snap
   lean=mix(lean,-1.44+.11*win,fall)
   body.rotation.set(.047+.082*damaged+.063*low,turn,-lean,'ZYX')
   // Head counter-rotates through a shoulder turn to keep the eyes on target.
   const heightGap=roster[other.id].height+other.y-(other.crouch?.35:0)-roster[k.id].height-y
   const gaze=clamp(-heightGap/Math.max(1.45,abs(x-other.x)),-.19,.22)
-  const lift=.036+gaze-.24*low-.31*damaged-.112*win+.131*wind+.033*sway
-  const angle=1.037+.08*straight-.12*damaged-.387*win+.023*breath
+  const lift=.036+gaze-.24*low-.31*damaged-.112*win+.131*wind+.033*sway-.2*snap+.05*follow
+  const angle=1.037+.08*straight-.12*damaged-.387*win+.023*breath+.12*snap
   headOrientation.setFromEuler(euler.set(lift,angle,-.043+.108*moving+.119*wind+1.317*fall,'ZYX'))
   head.quaternion.copy(body.quaternion).invert().multiply(headOrientation)
   const blink=clamp(1-abs((now+index*.83)%3.71-.084)/.061)
   eyes.scale.y=1-.84*max(blink,damaged,fall)
   mouth.scale.y=1+2.55*hit+.74*wind+2.27*damaged+.93*win
-  mouth.position.y=-.089-.01*hit
+  mouth.position.y=actor.mouthHeight-.01*hit
   if(hairBone){
     actor.hair=damp(actor.hair,.153*sign*rush+.135*hit-.14*damaged+.017*p.vy,14,dt)
     hairBone.rotation.x=actor.hair
@@ -1319,7 +1424,11 @@ function pose(actor,p,index,g,t,dt,light){
     shoe.position.copy(ankle)
     shoe.rotation.set(tip,yaw,.088*air*s,'YXZ')
 
-    shoulder.set(s*.232*k.build,.518,0).applyQuaternion(body.quaternion).add(body.position)
+    // Clavicle: the striking shoulder lifts and protracts into the blow and
+    // pulls back in the wind-up; the guard shrugs and a hit hunches both.
+    const reach=(lead?straight+.55*longArm:.4*longArm)+.35*(lead?follow:0)
+    shoulder.set(s*.232*k.build*(1-.05*reach),.518+.024*reach+.016*block+.022*damaged-.01*wind,
+      .045*reach-.028*wind*(lead?1:.4)+.014*block).applyQuaternion(body.quaternion).add(body.position)
     // Each fighter has a different idle silhouette and rhythm. The visible
     // hand stays below the chin, the leading hand projects into open space.
     const bob=.025*sin(beat+.37*s)+scatter
@@ -1397,24 +1506,58 @@ function pose(actor,p,index,g,t,dt,light){
   out.body.set(0,.318,.033).applyMatrix4(body.matrixWorld)
 }
 
+// Charging fists and live projectiles light both fighters in their colour.
+// Module scratch state keeps this per-frame pass free of closures.
+const charges=roster.map(f=>new T.Color(f.palette[1]))
+let lit=null,brightest=0
+function consider(chest,x,y,z,id,power){
+  const weight=power/(.5+(x-chest.x)**2+(y-chest.y)**2+(z-chest.z)**2)
+  if(weight<=brightest)return
+  brightest=weight
+  lit.glowSource.value.set(x,y,z+.12)
+  lit.glow.value.copy(charges[id]).multiplyScalar(power)
+}
+function energy(actor,g,actors){
+  lit=actor.mesh.material.uniforms
+  brightest=0
+  lit.glow.value.setRGB(0,0,0)
+  const chest=actor.targets.body
+  for(let j=0;j<g.players.length;j++){
+    const p=g.players[j],fist=actors[j]?.targets.fist
+    if(!fist||(p.action!=='special'&&p.action!=='super')||p.frame>=p.startup+5)continue
+    consider(chest,fist.x,fist.y,fist.z,p.id,(p.action==='super'?2.1:1.25)*clamp(p.frame/max(1,p.startup)))
+  }
+  for(const shot of g.projectiles){
+    const owner=g.players[shot.owner]
+    if(owner)consider(chest,shot.x,shot.y,0,owner.id,shot.kind==='super'?2.6:1.5)
+  }
+}
+
 export function createFighters(scene,lighting){
   const root=new T.Group(), actors=[]
+  let light=null
   root.name='Fighters'
   scene.add(root)
   return {
     root,
-    getTarget(index,bone){
-      return actors[index]?.targets[bone]?.clone()??vec()
+    getTarget(index,bone,out=vec()){
+      const v=actors[index]?.targets[bone]
+      out.x=v?v.x:0
+      out.y=v?v.y:0
+      out.z=v?v.z:0
+      return out
     },
     update(g,t=g.frame/60,dt=1/60){
-      const light=scene.children.find(node=>node.isPointLight)
-      g.players.forEach((p,i)=>{
+      light??=scene.children.find(node=>node.isPointLight)
+      for(let i=0;i<g.players.length;i++){
+        const p=g.players[i]
         if(actors[i]?.k.id!==p.id){
           actors[i]?.dispose()
           actors[i]=makeActor(root,p.id,lighting)
         }
         pose(actors[i],p,i,g,t,clamp(dt,0,.08),light)
-      })
+      }
+      for(let i=0;i<actors.length;i++)energy(actors[i],g,actors)
     },
     dispose(){
       for(const actor of actors)actor.dispose()

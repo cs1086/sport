@@ -101,15 +101,19 @@ export function crest(c, x, y, r) {
   c.restore()
 }
 
-function boards(c, rand) {
-  // Long, staggered maple strips. Grain follows each individual board.
+function boards(c, rand, gloss) {
+  // Long, staggered maple strips. Grain follows each individual board, and
+  // every board keeps its own varnish sheen in a parallel gloss canvas.
   const step = .108
   for (let x = -10; x < 10; x += step) {
     for (let z = -4 - rand() * 1.9; z < 16;) {
       const len = .84 + rand() * 1.95
       const tone = Math.floor((rand() + rand() - 1) * 22)
       const tint = Math.round(rand() * 7)
-      stripe(c, `rgb(${216+tone} ${171+tone+tint} ${118+tone+tint})`, x, z, step+.012, len+.012)
+      stripe(c, `rgb(${214+tone} ${166+tone+tint} ${109+tone+tint})`, x, z, step+.012, len+.012)
+      const shine = Math.round(150 + rand() * 105)
+      stripe(gloss, `rgb(${shine} ${shine} ${shine})`, x, z, step+.012, len+.012)
+      stripe(gloss, '#5a5a5a', x, z, .006, len)
       const drift = (rand()-.5)*.03
       for (let g = 0; g < 7; g++) {
         const a = x + .006 + rand() * (step-.012)
@@ -130,13 +134,19 @@ function boards(c, rand) {
 
 function courtPaint(c, w, h) {
   const rand = randomSequence()
+  const sheen = document.createElement('canvas')
+  sheen.width = w / 4
+  sheen.height = h / 4
+  const gloss = sheen.getContext('2d', { willReadFrequently: true })
+  gloss.scale(w / 80, h / 80)
+  gloss.translate(10, 4)
   c.save()
   c.scale(w / 20, h / 20)
   c.translate(10, 4)
-  boards(c, rand)
+  boards(c, rand, gloss)
   // Dark apron around the playing area, slightly stained three-point wings.
-  for (const s of [-1, 1]) stripe(c, '#061226fb', s*7.5, -4, s*2.5, 20)
-  stripe(c, '#061226fc', -7.5, -4, 15, 4)
+  for (const s of [-1, 1]) stripe(c, '#0a1b38fb', s*7.5, -4, s*2.5, 20)
+  stripe(c, '#0a1b38fc', -7.5, -4, 15, 4)
   stripe(c, '#97501220', -7.5, 0, 15, 16)
 
   const rim = 1.575, radius = 6.75
@@ -158,7 +168,7 @@ function courtPaint(c, w, h) {
     c.lineWidth = width
     c.stroke()
   }
-  stripe(c, '#091a31f5', -2.45, 0, 4.9, 5.8)
+  stripe(c, '#11295af2', -2.45, 0, 4.9, 5.8)
   c.strokeStyle = gold
   c.lineWidth = .072
   c.strokeRect(-2.45, 0, 4.9, 5.8)
@@ -209,15 +219,18 @@ function courtPaint(c, w, h) {
   }
   c.restore()
 
-  // Alpha stores small waviness in the varnish, independent of painted color.
+  // Alpha stores each board's varnish gloss (200..240) plus fine waviness.
+  // The shader reads it as roughness and as a tiny reflection offset.
   const pixels = c.getImageData(0, 0, w, h)
+  const shine = gloss.getImageData(0, 0, w / 4, h / 4).data
   const data = pixels.data
   for (let i = 0; i < data.length; i += 4) {
     const noise = (rand() - .5) * 9
+    const p = i / 4, x = (p % w) >> 2, y = (p / w) >> 2
     data[i] += noise
     data[i+1] += noise
     data[i+2] += noise
-    data[i+3] = 236 + noise * 4
+    data[i+3] = 200 + shine[(y * w / 4 + x) * 4] * .157 + noise * .45
   }
   c.putImageData(pixels, 0, 0)
 }
@@ -268,11 +281,11 @@ const varnish = /* glsl */ `
   float tz = (16. + p.z) / max(-ray.z, .01);
   vec3 hit = p + min(tx, tz) * ray;
   float across = tx < tz ? hit.z : hit.x;
-  float ripple = (diffuseColor.a - .925) + .022 * sin(58.18 * p.x);
+  float ripple = (boardAlpha - .9) * .45 + .022 * sin(58.18 * p.x);
   vec2 wall = vec2(across, hit.y + ripple * 4.) / vec2(48., 24.) + vec2(.5, 0.);
   vec3 reflection = texture2D(arenaCard, clamp(wall, .001, .999)).rgb;
   float grazing = 1. - normalize(ray).y;
-  float intensity = .12 + .29 * grazing * grazing;
+  float intensity = (.085 + .27 * grazing * grazing) * mix(.62, 1.18, boardGloss);
   outgoingLight += reflection * intensity * (1. + 2.4 * ripple);
 
   // Courtside signs are much closer than the spectator tiers. Bias the mip
@@ -283,7 +296,7 @@ const varnish = /* glsl */ `
   vec2 led = vec2((tx < tz ? nearHit.z : nearHit.x) / 9. + .5, nearHit.y + ripple);
   float mask = smoothstep(-.15, .17, led.y) * (1. - smoothstep(.7, 1.12, led.y));
   vec3 signReflection = texture2D(ledMap, vec2(fract(led.x), clamp(led.y, .0, 1.)), 2.4).rgb;
-  outgoingLight += signReflection * (.042 + .14 * grazing) * mask;
+  outgoingLight += signReflection * (.036 + .13 * grazing) * mask * mix(.7, 1.15, boardGloss);
   vec2 radius = (p.xz - vec2(.0, 5.4)) / vec2(11.2, 13.5);
   outgoingLight *= 1.045 - .21 * smoothstep(.15, .86, length(radius))
     - .42 * smoothstep(.8, 1.3, length(radius));
@@ -304,8 +317,21 @@ const playerImage = /* glsl */ `
   outgoingLight += (people.rgb - people.a * outgoingLight) * (.1 + .08*grazing) * edge.x * edge.y;
 `
 
+// Varnished maple: each board's gloss (texture alpha) drives roughness, so the
+// back light leaves a broken, board-by-board sheen instead of a flat sheet.
+const glossyBoards = /* glsl */ `
+  #include <roughnessmap_fragment>
+  float boardAlpha = diffuseColor.a;
+  float boardGloss = clamp((boardAlpha * 255. - 214.) / 26., 0., 1.);
+  roughnessFactor = mix(.5, .2, boardGloss);
+`
+
 export function hardwood(scene, ledMap, reflection) {
-  const surface = new T.MeshLambertMaterial({ map: paint(2048, 2048, courtPaint) })
+  const map = paint(2048, 2048, courtPaint)
+  map.userData.sharp = true
+  const surface = new T.MeshStandardMaterial({ map, roughness: .32, metalness: 0 })
+  // The floor has its own reflection model below. Keep the athletes' IBL off it.
+  surface.userData.ibl = 0
   // Retain the texture on the material so the arena's disposer owns it.
   surface.lightCard = paint(1024, 512, lightingCard)
   surface.onBeforeCompile = shader => {
@@ -321,10 +347,14 @@ export function hardwood(scene, ledMap, reflection) {
       shader.uniforms.mirrorMatrix = { value: reflection.matrix }
     }
     const finish = varnish + (reflection ? playerImage : '')
-    shader.fragmentShader = uniforms + shader.fragmentShader.replace(
-      '#include <opaque_fragment>', finish + '\n#include <opaque_fragment>')
+    // Direct lights only leave a soft board-by-board sheen. The light card
+    // and mirror pass below carry the sharp reflections of the roof rigs.
+    shader.fragmentShader = uniforms + shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>', glossyBoards)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular *= .2 + .22 * boardGloss;')
+      .replace('#include <opaque_fragment>', finish + '\n#include <opaque_fragment>')
   }
-  surface.customProgramCacheKey = () => reflection ? 'maple-mirrored' : 'maple-varnish'
+  surface.customProgramCacheKey = () => reflection ? 'maple-gloss-mirrored' : 'maple-gloss'
   const court = new T.Mesh(new T.PlaneGeometry(20, 20), surface)
   court.name = 'hardwood'
   court.receiveShadow = true

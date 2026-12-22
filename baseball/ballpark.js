@@ -1,15 +1,15 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport28';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport28';
-import {jerseyFor} from './career.mjs?v=sport28';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport28';
-import {onClay} from './physics.mjs?v=sport28';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport28';
-import {createBroadcast} from './broadcast.js?v=sport28';
-import {createLights} from './lighting.js?v=sport28';
-import {buildStadium} from './stadium.js?v=sport28';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport28';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport28';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport29';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport29';
+import {jerseyFor} from './career.mjs?v=sport29';
+import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport29';
+import {onClay} from './physics.mjs?v=sport29';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport29';
+import {createBroadcast} from './broadcast.js?v=sport29';
+import {createLights} from './lighting.js?v=sport29';
+import {buildStadium} from './stadium.js?v=sport29';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport29';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport29';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -20,7 +20,9 @@ const camera=new T.PerspectiveCamera(45,1,.08,900);
 const scene=new T.Scene();
 const portrait=new T.Scene();
 const faceCam=new T.OrthographicCamera(-1,1,1,-1,.1,10);
-const look=vec(),goal=vec(),center=vec();
+const look=vec(),goal=vec(),center=vec(),spot=vec(),heading=vec();
+// Fielders' eyes follow the ball; between plays they watch the plate.
+const gaze=vec(0,1,0),plate=vec(0,1,0);
 let width,height,renderer,cardRenderer,park,defaultPositions,portraitModel;
 const portraits=new Map();
 let game,localId,selected='SS',side=1,lastPaint=0,prevSwing=0,lastMode='',view=0;
@@ -116,12 +118,25 @@ export let timeOfDay=['day','sunset','night'].find(x=>x===storage('maogeTime','d
 const defaultQuality=matchMedia('(pointer:coarse)').matches?'lite':'high';
 export let quality=storage('maogeQuality',defaultQuality)==='lite'?'lite':'high';
 let lights,broadcast;
+const coarse=matchMedia('(pointer:coarse)').matches;
+// Pixel budget for high quality. Desktop starts Retina-sharp; if play keeps
+// missing 60 Hz frames on this GPU it steps down, never below the old budget.
+const floorBudget=2.45e6;
+let budget=coarse?2.2e6:4.2e6,paced=0,late=0;
 function applyRatio(){
-  const high=quality==='high';
-  const pixels=high?2450000:1152000;
-  const cap=high?1.65:Math.min(1.25,1280/width);
-  const ratio=Math.min(devicePixelRatio,cap,Math.sqrt(pixels/(width*height)));
+  // Lite keeps the old phone budget.
+  const ratio=quality==='high'
+    ?Math.min(devicePixelRatio,coarse?1.85:2,Math.sqrt(budget/(width*height)))
+    :Math.min(devicePixelRatio,1.25,1280/width,Math.sqrt(1152000/(width*height)));
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+}
+function pace(ms){
+  // Tab switches and stalls longer than a quarter second are not GPU load.
+  if(quality!=='high'||budget<=floorBudget||ms>250)return;
+  paced++;if(ms>20)late++;
+  if(paced<120)return;
+  if(late>15){budget=Math.max(floorBudget,budget*.75);resize();}
+  paced=late=0;
 }
 export function setVisuals(time,level){
   const refresh=quality!==level;
@@ -314,6 +329,10 @@ export function movement(x,y){
 function followThrough(g){
   return g.phase==='play'&&g.ballPath?.kind!=='wild'&&g.elapsed<(g.bunted?.15:.19)&&(g.swung||g.bunted);
 }
+// The umpire's report arrives with the ruling; the batted ball is earlier.
+function touchedBall(g){
+  return !!g.batContact||g.phase==='play'&&g.ballPath?.kind!=='wild'||g.contactReport?.quality>-14;
+}
 function inPlay(g){
   return ['play','throw','pickoff','held'].includes(g.phase);
 }
@@ -450,7 +469,7 @@ function track(g,me,dt,pull=0){
   camera.position.lerp(goal,alpha);look.lerp(center,alpha);
   camera.fov=fov;
   camera.lookAt(look);camera.updateProjectionMatrix();camera.updateMatrixWorld();
-  const dir=camera.getWorldDirection(vec());dir.y=0;dir.normalize();
+  const dir=camera.getWorldDirection(heading);dir.y=0;dir.normalize();
   directions.up=[dir.x,-dir.z];
   directions.right=[-dir.z,-dir.x];
   if(batMode&&!reel){
@@ -568,6 +587,11 @@ function coverOffset(g,p) {
   }
   return null;
 }
+// Full face detail only when the head covers about 24px or more on screen.
+function nearCamera(obj){
+  const d=Math.max(.1,camera.position.distanceTo(obj.position));
+  return .25*obj.scale.y*height/(2*d*Math.tan(camera.fov*Math.PI/360))>24;
+}
 function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}){
   const obj=player.root;
   const ox=obj.position.x,oy=-obj.position.z;
@@ -578,7 +602,7 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
   player.phase=phase;
   const elev=fieldHeight(x,y);
   const blend=reset?1:1-Math.exp(-dt*27);
-  obj.position.lerp(vec(x,elev,-y),blend);
+  obj.position.lerp(spot.set(x,elev,-y),blend);
   obj.visible=true;
 
   // Measure rendered travel, independently of the glove, ball and throwing
@@ -597,6 +621,8 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
   if(reset||pose==='batter'||pose==='swing'||pose==='pitch')obj.rotation.y=facing;
   else obj.rotation.y+=Math.atan2(Math.sin(facing-obj.rotation.y),Math.cos(facing-obj.rotation.y))*(1-Math.exp(-dt*(pose==='throw'?38:22)));
   motion.reset=reset;
+  motion.gaze=phase==='lobby'?null:gaze;
+  player.detail(nearCamera(obj));
   player.update(pose,t,progress,attack,player.gait,player.stride,player.batAim,motion);
 }
 let pausedAt=null,reel=null;
@@ -649,6 +675,7 @@ function draw(now,force=false){
 function renderScene(now,force,game){
   const dt=clamp((now-lastPaint)/1000,0,.1);
   if(!game&&!force&&dt<.055)return;
+  if(game&&!force&&!reel)pace(now-lastPaint);
   lastPaint=now;
   const t=now/1000;
   for(const p of models.values())p.root.visible=false;
@@ -781,6 +808,7 @@ function renderScene(now,force,game){
         if(walk)motion.lowerBat=ease((walk.elapsed-.1)/.445);
         yaw=0;
         pose='batter';
+        model.trail=0;
         if(dodge){
           motion.avoid=dodge.avoid;
           motion.withdraw=dodge.withdraw;
@@ -796,6 +824,8 @@ function renderScene(now,force,game){
           if(g.bunted)progress=clamp(g.elapsed/.12,0,1);
         }else if(g.swung){
           const elapsed=swingAge;
+          // A clean miss leaves only a faint sweep; contact lights it up.
+          model.trail=reduced.matches?0:touchedBall(g)?1:.4;
           const touched=foul||followThrough(g);
           model.batAim=(touched||g.batContact)&&g.pitch?g.pitch.aim:g.swingAim;
           const normal=(1-SWING_POINT)*g.pitch.duration;
@@ -1030,6 +1060,7 @@ function renderScene(now,force,game){
       if(hint.textContent!==message)hint.textContent=message;
     }
   }
+  gaze.copy(ball.visible?ball.position:plate);
   effects(!reduced.matches&&game?.phase==='result'&&lastMode==='homer'?game.elapsed:0);
   if(!reduced.matches){
     const cheer=game&&(game.phase==='result'&&/安打|全壘打|三振|接殺|得分|盜壘成功/.test(game.message)?1:
@@ -1062,17 +1093,26 @@ export function init(positions){
   defaultPositions=positions;
   umpires??=makeCrew(scene,bag);
   renderer=new T.WebGLRenderer({canvas:dom,antialias:true,alpha:false,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));
+  renderer.outputColorSpace=T.SRGBColorSpace;
+  // The neutral curve keeps both kits, the clay and every skin tone true to
+  // their painted colours and only rolls off the highlights.
+  renderer.toneMapping=T.NeutralToneMapping;
   renderer.shadowMap.enabled=true;
+  // r183 folds PCFSoftShadowMap into PCFShadowMap: a rotated Vogel disk of
+  // hardware-filtered taps, softened by shadow.radius in lighting.js.
   renderer.shadowMap.type=T.PCFShadowMap;
+  setAnisotropy(renderer.capabilities.getMaxAnisotropy());
 
   broadcast=createBroadcast(renderer);
-  park=buildStadium(scene);
-  lights=createLights(scene,portrait,renderer,park);
+  park=buildStadium(scene,renderer.capabilities.getMaxAnisotropy());
+  cardRenderer=new T.WebGLRenderer({alpha:true,antialias:true});
+  cardRenderer.setPixelRatio(Math.max(2,Math.min(devicePixelRatio,3)));
+  cardRenderer.outputColorSpace=T.SRGBColorSpace;
+  cardRenderer.toneMapping=T.NeutralToneMapping;
+  cardRenderer.toneMappingExposure=1;
+  lights=createLights(scene,portrait,renderer,park,cardRenderer);
   lights.setQuality(quality==='high');
   lights.setTime(timeOfDay);
-  cardRenderer=new T.WebGLRenderer({alpha:true,antialias:true});
-  cardRenderer.setPixelRatio(2);
   $('#portrait').append(cardRenderer.domElement);
   new ResizeObserver(()=>{if(!game)updateCard()}).observe($('#portrait'));
   loadPlayerMaps(()=>{if(!game)updateCard()});

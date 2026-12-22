@@ -1,7 +1,7 @@
-import { roster } from './roster.js?v=6'
-import {unlock,play,setSound} from './sound.js?v=6'
-import {$,square,icon,toast} from './ui.js?v=6'
-import {connectRoom,roomCode} from './online.js?v=6'
+import { roster } from './roster.js?v=8'
+import {unlock,play,setSound} from './sound.js?v=8'
+import {$,square,icon,toast} from './ui.js?v=8'
+import {connectRoom,roomCode} from './online.js?v=8'
 
 let mode='cpu',side=0,level=1,sound=true
 let connection,room,session
@@ -15,10 +15,19 @@ if(invited && roomCode.test(invited)){
   joinCode.value=invited
 }
 // Keep the menu responsive while the browser downloads the WebGL engine.
-const arenaModule=import('./play.js?v=6').catch(error=>({error}))
+const arenaModule=import('./play.js?v=8').catch(error=>({error}))
+// 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時照常對戰。
+const closet=import('../closet/reward.js?v=1').catch(()=>null)
+let matchKey='',shop=null,chip=null
+const look=()=>shop?.look()
 try{sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off'}catch{}
 if(!sound)setSound(false)
 const tag=i=>i===0?'P1':mode==='cpu'?'CPU':'P2'
+// Quick-read meters from the roster numbers, one to five pips each.
+const meter=(v,lo,hi)=>Math.max(1,Math.min(5,Math.round(1+4*(v-lo)/(hi-lo))))
+const stats=({damage:d,walk,jump,shot})=>[['力量',meter((d.punch+d.kick+d.special)/3,650,1000)],
+  ['速度',meter(walk,2.3,3.8)],['跳躍',meter(jump,7.85,9.6)],['遠攻',meter(shot,6.9,10.5)]]
+  .map(([name,v])=>`<i style="--v:${v}">${name}</i>`).join('')
 const names=()=>ids.map(id=>roster[id].name)
 const fighters=[...document.querySelectorAll('[data-side]')]
 $('#choosing span').dataset.count=roster.length
@@ -30,9 +39,20 @@ $('#copyInvite').insertAdjacentHTML('afterbegin',icon('copy'))
 function tools(){
   $('nav').innerHTML=square('help','操作說明')+square('sound',sound?'關閉音效':'開啟音效',sound?'sound':'mute')+
     (document.fullscreenEnabled?square('full',document.fullscreenElement?'離開全螢幕':'全螢幕',document.fullscreenElement?'small':'full'):'')
+  if(chip)$('nav').prepend(chip)
 }
 document.addEventListener('fullscreenchange',tools)
 tools()
+// 角色小卡：頭像和貓幣，點了進商城。連線房間會互相看到造型和稱號。
+closet.then(m=>{
+  if(!m)return
+  shop=m
+  chip=document.createElement('span')
+  chip.className='me'
+  m.mountChip(chip,{compact:true})
+  tools()
+  render()
+})
 function render(){
   const online=mode==='online',pending=connection&&!room
   const ready=!!room?.slots[side].ready
@@ -49,15 +69,17 @@ function render(){
       return
     }
     const {name,skill,style,description,palette}=roster[ids[i]]
+    const badge=online&&slot?.look&&shop?shop.badge(slot.look):''
     button.dataset.flip=Boolean(i)!==(ids[i]===3)
     button.style.setProperty('--color',palette[1])
     const state=slot?.ready?'已準備':'選角中'
     const identity=online?`<small>${i===side?'你':'對手'} · ${state}</small>`:icon('edit')
     button.setAttribute('aria-label',online?`${tag(i)} ${i===side?'你':'對手'} ${name} ${state}`:`選擇 ${tag(i)} 角色，目前為${name}`)
-    button.innerHTML=`<img src="./${ids[i]}.webp" alt=""><span class="tag${slot?.ready?' locked':''}">${tag(i)} ${identity}</span>
+    button.innerHTML=`<img src="./${ids[i]}.webp" alt=""><span class="tag${slot?.ready?' locked':''}">${tag(i)} ${identity}</span>${badge&&`<span class="look">${badge}</span>`}
       <span class="bio"><strong>${name}</strong>
       <span class="skill">${style}　/　${skill}</span>
-      <span class="intro">${description}</span></span>`
+      <span class="intro">${description}</span>
+      <span class="stats" aria-hidden="true">${stats(roster[ids[i]])}</span></span>`
   })
   for(const button of document.querySelectorAll('[data-id]')){
     const id=Number(button.dataset.id)
@@ -90,7 +112,7 @@ function render(){
 function choose(id){
   if(connection){
     if(!room || room.slots[side].ready || room.slots[1-side]?.character===id)return
-    connection.send({type:'profile',character:id,ready:false})
+    connection.send({type:'profile',character:id,ready:false,look:look()})
   }else{
     if(ids[1-side]===id)ids[1-side]=ids[side]
     ids[side]=id
@@ -169,14 +191,14 @@ function connect(code){
   if(connection)return
   const character=ids[side]
   $('#connecting').textContent=code?'正在尋找房間…':'正在建立房間…'
-  connection=connectRoom(code?{type:'join',code,character}:{type:'create',character},receive,leaveRoom)
+  connection=connectRoom(code?{type:'join',code,character,look:look()}:{type:'create',character,look:look()},receive,leaveRoom)
   render()
 }
 function toggleReady(){
   if(!room || session)return
   sheet.close()
   const {character,ready}=room.slots[side]
-  connection.send({type:'profile',character,ready:!ready})
+  connection.send({type:'profile',character,ready:!ready,look:look()})
 }
 async function copyInvite(){
   const code=room.code
@@ -209,14 +231,26 @@ window.addEventListener('pagehide',()=>{if(connection)leaveRoom()})
 $('#cancelStart').onclick=()=>leaveRoom()
 
 function finish(winner,game){
+  const me=mode==='online'?side:0
+  const won=winner===me
+  const key=matchKey
   menu()
+  const {skill,palette}=roster[ids[winner]]
+  const entry=i=>`<span${i===winner?' class="won"':''}><small>${tag(i)}</small>${names()[i]}</span>`
   show(`${tag(winner)}　${names()[winner]}勝出`,`
-    <div class="result"><span>${names()[0]}</span><strong>${game.score.join(' – ')}</strong><span>${names()[1]}</span></div>
+    <div class="result" style="--color:${palette[1]}">
+      <figure class="victor"><img src="./${ids[winner]}.webp" alt=""><figcaption><b>WINNER</b>${skill}</figcaption></figure>
+      <div class="tally">${entry(0)}<strong>${game.score.join(' – ')}</strong>${entry(1)}</div>
+      <div class="mg-slot"></div>
+    </div>
     <button class="again">再戰一場</button><button data-action="close">${room?'返回房間':'返回選角'}</button>`)
+  const perf=won?(game.score[1-me]?.65:1):(game.score[me]?.35:.1)
+  closet.then(m=>m?.settle(sheet.querySelector('.mg-slot'),{game:'格鬥',key,won,perf,mode:mode==='versus'?'local':mode,level}))
 }
 async function battle(state){
   if(session || !boot.hidden || mode==='online'&&!state)return
   const ticket=session={state}
+  matchKey='fight-'+Date.now().toString(36)
   sheet.close()
   boot.querySelector('span').textContent='準備上場…'
   $('#cancelStart').hidden=!room

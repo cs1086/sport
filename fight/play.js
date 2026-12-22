@@ -1,7 +1,7 @@
-import { roster, isFighter } from './roster.js?v=6'
-import { createGame, step, MAX_HP, MAX_METER } from './sim.js?v=6'
-import { createArena } from './arena.js?v=6'
-import { play, unlock, setSound, setMatchMusic } from './sound.js?v=6'
+import { roster, isFighter } from './roster.js?v=8'
+import { createGame, step, MAX_HP, MAX_METER } from './sim.js?v=8'
+import { createArena } from './arena.js?v=8'
+import { play, unlock, setSound, setMatchMusic } from './sound.js?v=8'
 
 const names=roster.map(f=>f.name)
 const finishers=roster.map(f=>f.skill)
@@ -377,7 +377,7 @@ export function startFight(root,{p1,p2,mode,difficulty,online,onExit,onFinish}) 
   const dialog=$('.hold')
   const arena=createArena(stage)
   let update=display(root,ids)
-  let frame, stopped=false,paused=false,last=0,accum=0,serial=0
+  let frame, stopped=false,paused=false,hold=false,last=0,accum=0,serial=0
   let previous,receivedAt=0,blendMs=0,lastInput,sentAt=0
   // Send edges immediately, including taps between display frames.
   function sendInput(state){
@@ -463,7 +463,7 @@ export function startFight(root,{p1,p2,mode,difficulty,online,onExit,onFinish}) 
   }
   function animate(now) {
     if(stopped)return
-    if(!paused){
+    if(!paused&&!hold){
       const dt=last?Math.min(.1,(now-last)/1000):0
       last=now
       if(remote){
@@ -492,6 +492,46 @@ export function startFight(root,{p1,p2,mode,difficulty,online,onExit,onFinish}) 
     frame=requestAnimationFrame(animate)
   }
   root.dataset.paused='false'
+  if(new URLSearchParams(location.search).get('qa')==='1'&&!remote)inspect()
   animate(0)
   return {dispose,receive}
+  // Dev-only screenshot harness: hold the loop, script inputs or poses and
+  // frame fixed cameras. Normal play never installs it.
+  function inspect(){
+    const draw=(events,dt)=>{
+      update(g,events,dt)
+      arena.update(g,dt,events,cinematic())
+    }
+    window.__FIGHT_QA__={
+      get state(){return g},
+      hold(on=true){hold=on;last=0},
+      hud(on=true){root.dataset.hud=on?'on':'off'},
+      reset(p1,p2,gap=1.7){
+        g=createGame({characters:[p1,p2],bots:[false,false],seed:7})
+        while(g.phase!=='play')step(g,[{},{}])
+        g.players[0].x=-gap/2
+        g.players[1].x=gap/2
+        serial=g.serial
+        accum=0
+      },
+      run(n=1,inputs=[{},{}],dt=1/60){
+        for(let f=0;f<n;f++){
+          step(g,inputs)
+          const events=g.events.filter(e=>e.id>serial)
+          serial=g.serial
+          draw(events,dt)
+        }
+      },
+      pose(i,patch){Object.assign(g.players[i],patch)},
+      render(n=1,dt=1/60){for(let f=0;f<n;f++)draw([],dt)},
+      view:preset=>arena.view(preset),
+      time:t=>arena.time(t),
+      info:()=>arena.info(),
+      bench(n=90){
+        const start=performance.now()
+        for(let f=0;f<n;f++){arena.update(g,1/60,[],cinematic());arena.sync()}
+        return (performance.now()-start)/n
+      },
+    }
+  }
 }

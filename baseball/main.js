@@ -1,18 +1,18 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport28';
-import * as field from './ballpark.js?v=sport28';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport28';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport28';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport28';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport28';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport28';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport28';
-import {leaderboard} from './rankings.js?v=sport28';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport28';
-import { receiveFrames, streamVersion } from './stream.js?v=sport28';
-import { installReplay } from './replay.js?v=sport28';
-import { createHighlights } from './highlights.js?v=sport28';
-import { gameSlots } from './season-game.mjs?v=sport28';
-import { localGameSocket } from './local-game.js?v=sport28';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport29';
+import * as field from './ballpark.js?v=sport29';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport29';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport29';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport29';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport29';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport29';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport29';
+import {leaderboard} from './rankings.js?v=sport29';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport29';
+import { receiveFrames, streamVersion } from './stream.js?v=sport29';
+import { installReplay } from './replay.js?v=sport29';
+import { createHighlights } from './highlights.js?v=sport29';
+import { gameSlots } from './season-game.mjs?v=sport29';
+import { localGameSocket } from './local-game.js?v=sport29';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -43,10 +43,20 @@ const pages=document.documentElement.hasAttribute('data-pages');
 let offline,peer,busy=false;
 let ws,id,room,team=1,pos='SS',innings=3,ready=false,sound=true,music=true,snapshot=null,timer;
 const stadium={voice:true,umpire:true,crowd:true};
-let storage,initialName;
-try{storage=window.localStorage;initialName=storage.getItem('sunportName')}catch{}
+let storage,initialName,renamed;
+try{
+  storage=window.localStorage;
+  // 在商城改名後，生涯才跟著換名字。其他球類留下的暱稱只給第一次來的新球員。
+  renamed=cleanName(storage.getItem('sport.renamed.baseball')||'');
+  initialName=renamed||storage.getItem('sunportName')||storage.getItem('sport.nickname');
+}catch{}
 const career=careerStore(storage,initialName);
+if(renamed){
+  if(renamed!==career.current.name)career.update(c=>{c.name=renamed});
+  try{storage.removeItem('sport.renamed.baseball')}catch{}
+}
 nickname.value=career.current.name;
+const shareName=()=>{try{storage.setItem('sunportName',nickname.value);storage.setItem('sport.nickname',nickname.value)}catch{}};
 let seasonKey=null,award=null,history=[],lastPitchNumber=-1,pace=false,soloPause=false;
 let finishedKey=null,returnTab=null;
 const query=new URLSearchParams(location.search);
@@ -61,6 +71,20 @@ const setTempo=v=>{
   if(room?.solo)send({type:'tempo',fast:v});
 };
 $('#tempo').onclick=()=>setTempo(!pace);
+// 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
+const closet=document.querySelector('link[href*=home-link]')?import('../closet/reward.js?v=1').catch(()=>null):Promise.resolve(null);
+let shop=null;
+const myLook=()=>shop?.look();
+// 角色小卡：頭像和貓幣，點了進商城；比賽中隱藏。連線房間會互相看到稱號。
+closet.then(m=>{
+  if(!m)return;
+  shop=m;
+  if(room&&!room.started)renderSeats();
+  const chip=document.createElement('span');
+  chip.className='me';
+  document.querySelector('nav').prepend(chip);
+  m.mountChip(chip,{compact:true});
+});
 const playerName=()=>nickname.value.trim()||'小海';
 const say=text=>{clearTimeout(timer);$('#toast').hidden=false;$('#toast').textContent=text;timer=setTimeout(()=>$('#toast').hidden=true,2600)};
 function send(m){
@@ -95,6 +119,7 @@ const show=(k,title,body)=>{
   modal.classList.toggle('postgame',k.startsWith('FINAL')||k.startsWith('REPORT'));
   modal.classList.toggle('match-book',k.startsWith('BOX'));
   modal.scrollTop=0;
+  delete modal.dataset.result;
   $('#content').innerHTML='<div class="eyebrow">'+k+'</div><h2>'+title+'</h2>'+body;
   if(!modal.open)modal.showModal();
 };
@@ -347,6 +372,13 @@ function renderLineup(players){
     el.title=player?label+'　LV. '+(player.level||1):label;
     el.querySelector('.occupant').textContent=player?player.name:'AI';
     el.querySelector('.status').textContent=player?status:'';
+    const rank=player?.look&&shop?.rankOf(player.look);
+    el.querySelector('.rank')?.remove();
+    if(rank){
+      const tag=document.createElement('em');
+      tag.className='rank';tag.textContent=rank.name;tag.style.setProperty('--mg-rank',rank.color);
+      el.querySelector('.occupant').after(tag);
+    }
     el.querySelector('i').innerHTML=icon(mine?'check':player?'lock':'plus');
   }
   $('#blueCount').textContent=players.filter(p=>p.team===1).length+' / 9';
@@ -392,7 +424,7 @@ function renderSeats(){
 }
 function pick(t,p){
   if(room?.players.some(o=>o.team===t&&o.pos===p&&o.id!==id))return;
-  if(room)send({type:'seat',team:t,pos:p,name:playerName()});
+  if(room)send({type:'seat',team:t,pos:p,name:playerName(),look:myLook()});
   else {team=t;pos=p;renderSeats();}
 }
 for(const p of labels){
@@ -418,13 +450,13 @@ setLength(innings);
 all('[data-inn]').forEach(el=>el.onclick=()=>setLength(+el.dataset.inn));
 nickname.onchange=()=>{
   nickname.value=cleanName(playerName())||'小海';
-  try{storage.setItem('sunportName',playerName())}catch{}
+  shareName();
   career.update(c=>{c.name=nickname.value});
   if(room)pick(team,pos)
 };
 const ranks=leaderboard({store:career,storage});
 const clubhouse=careerPanel({store:career,ranks,inform:say,slots,storage,library,showClip:films.open,roles:names,portrait:field.careerPortrait,getLength:()=>innings,setLength,
-  profileChanged:c=>{nickname.value=c.name;pick(team,c.position)},
+  profileChanged:c=>{nickname.value=c.name;shareName();pick(team,c.position)},
   enter:game=>{
     setLength(game.innings);
     enter('solo',undefined,game)
@@ -471,7 +503,7 @@ async function enter(type,code,custom){
     pending(true);
     const active=peer=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
     const expand=receiveFrames();
-    active.onopen=()=>{if(active===peer)send({type,code,build,stream:streamVersion,team:type==='join'?undefined:team,pos,name:playerName(),innings})};
+    active.onopen=()=>{if(active===peer)send({type,code,build,stream:streamVersion,team:type==='join'?undefined:team,pos,name:playerName(),innings,look:myLook()})};
     active.onmessage=e=>{
       if(active!==peer)return;
       const msg=expand(JSON.parse(e.data));
@@ -491,7 +523,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport28');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport29');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -512,7 +544,7 @@ async function enter(type,code,custom){
       return;
     }
   }
-  send({type,code,build,team:type==='join'?undefined:team,pos,name:playerName(),innings});
+  send({type,code,build,team:type==='join'?undefined:team,pos,name:playerName(),innings,look:myLook()});
 }
 function openDrills(){
   if(snapshot||room||busy)return;
@@ -580,7 +612,8 @@ function renderMembers(){
   $('#roster').replaceChildren();
   for(const p of room.players){
     const el=document.createElement('div');el.className='entry';
-    el.textContent=teamNames[p.team]+'　'+names[p.pos][0]+'　LV. '+(p.level||1)+'　'+p.name+(p.id===id?'（你）':'')+(p.id===room.host?'（房主）':'');
+    const rank=p.look&&shop?.rankOf(p.look);
+    el.textContent=teamNames[p.team]+'　'+names[p.pos][0]+'　LV. '+(p.level||1)+'　'+p.name+(p.id===id?'（你）':'')+(p.id===room.host?'（房主）':'')+(rank?'　'+rank.name:'');
     $('#roster').append(el);
   }
 }
@@ -655,14 +688,17 @@ function finish(g){
     }
   }
   const host=room.host===id;
-  const result=g.score[team]===g.score[1-team]?'平手':g.score[team]>g.score[1-team]?'你贏了！':'惜敗';
-  show('FINAL  /  '+g.inning+(g.inning===1?' INNING':' INNINGS'),result,finalReport(g,id,award,career.temporary)+'<div class="result-status"><div id="savedPlays" role="status"></div><div id="rankSync" role="status"></div></div>'+
+  const outcome=g.score[team]===g.score[1-team]?'tie':g.score[team]>g.score[1-team]?'win':'loss';
+  const result={tie:'平手',win:'你贏了！',loss:'惜敗'}[outcome];
+  // #resultExtra 放賽後貓幣面板，空的時候隱藏。
+  show('FINAL  /  '+g.inning+(g.inning===1?' INNING':' INNINGS'),result,finalReport(g,id,award,career.temporary)+'<div id="resultExtra" class="mg-slot"></div><div class="result-status"><div id="savedPlays" role="status"></div><div id="rankSync" role="status"></div></div>'+
     '<div class="result-actions"><button id="rankNow" class="recap-button">'+symbol('trophy')+' 全服排行榜</button>'+
     '<button id="scoreCard" class="recap-button">'+symbol('shield')+' 儲存賽果圖卡</button>'+reviewButton()+
     (room.solo&&award?'<button id="shopNow" class="recap-button">球種商城 <small>'+career.current.coins.toLocaleString('en-US')+' 球幣</small></button>':'')+
     (room.solo&&award?.after.points?'<button id="upgradeNow" class="recap-button">分配 '+award.after.points+' 點技能</button>':'')+'</div>'+
     '<div class="result-footer">'+(host?'<button class="primary" id="replay">'+(g.league?'返回球季':'再打一場')+'</button>':'<p>等待房主決定下一場</p>')+
     '<button id="home" class="link">回到選位</button></div>');
+  modal.dataset.result=outcome;
   enableReview();
   if(g.rankingSeason)ranks.status()
   else {$('#rankSync').dataset.legacy='true';$('#rankSync').textContent='改版前開始的比賽只計入個人生涯。'}
@@ -676,6 +712,10 @@ function finish(g){
     else enter('start');
   };
   $('#home').onclick=()=>send({type:host&&!room.solo?'lobby':'leave'});
+  // 每場比賽有固定編號，續打、重看賽果或再開一次紀錄都只發一次貓幣。
+  const st=g.stats[id]||{},count=v=>Number.isFinite(v)?v:0,lead=g.score[team]-g.score[1-team];
+  const perf=count(st.h)*.15+count(st.r)*.1+count(st.rbi)*.12+count(st.so)*.05+(count(st.putouts)+count(st.assists))*.04+lead*.04;
+  closet.then(m=>m?.settle(modal.querySelector('.mg-slot'),{game:'棒球',key:'baseball-'+g.matchId,won:outcome==='win',draw:outcome==='tie',perf,mode:room?.solo?'cpu':'online'}));
 }
 function back(){
   clubhouse.closeResult();

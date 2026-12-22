@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport5'
-import { SHOOT_HOLD, FAKE_DURATION } from './sim.js?v=sport5'
+import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport8'
+import { SHOOT_HOLD, FAKE_DURATION } from './sim.js?v=sport8'
 
 const { sin, cos, PI, min, max, abs, sqrt, atan2, exp } = Math
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
@@ -51,6 +51,83 @@ function shadow(scene,map,width,depth) {
   return plane
 }
 
+// A screen-facing ribbon behind the reaching hand on dunks and blocks. All
+// buffers are allocated once; samples are stamped with simulation time, so
+// a paused frame (dt=0) neither adds samples nor changes their fade.
+const trailLength=18, trailLife=.24
+function handTrail(scene) {
+  const ring=new Float32Array(trailLength*3), times=new Float32Array(trailLength).fill(-1)
+  const position=new Float32Array(trailLength*6), heading=new Float32Array(trailLength*6)
+  const side=new Float32Array(trailLength*2), fade=new Float32Array(trailLength*2)
+  const index=[]
+  for(let i=0;i<trailLength;i++) { side[2*i]=-1; side[2*i+1]=1 }
+  for(let i=0;i<trailLength-1;i++) index.push(2*i,2*i+1,2*i+2,2*i+1,2*i+3,2*i+2)
+  const geometry=new T.BufferGeometry()
+  const dynamic=(array,size)=>new T.BufferAttribute(array,size).setUsage(T.DynamicDrawUsage)
+  geometry.setAttribute('position',dynamic(position,3))
+  geometry.setAttribute('heading',dynamic(heading,3))
+  geometry.setAttribute('side',new T.BufferAttribute(side,1))
+  geometry.setAttribute('fade',dynamic(fade,1))
+  geometry.setIndex(index)
+  const material=new T.ShaderMaterial({
+    uniforms:{tint:{value:new T.Color()}},
+    vertexShader:`attribute vec3 heading; attribute float side, fade; varying float vFade, vSide;
+      void main(){
+        vec4 view=modelViewMatrix*vec4(position,1.);
+        vec3 along=(modelViewMatrix*vec4(heading,0.)).xyz;
+        vec3 across=cross(along,normalize(-view.xyz));
+        float span=length(across);
+        view.xyz+=(span>1e-6 ? across/span : vec3(0.,1.,0.))*side*.075*fade;
+        vFade=fade;
+        vSide=side;
+        gl_Position=projectionMatrix*view;
+      }`,
+    // Bright core, soft edges: the ribbon reads as a light streak, not a band.
+    fragmentShader:`uniform vec3 tint; varying float vFade, vSide;
+      void main(){ gl_FragColor=vec4(tint*vFade*(1.-vSide*vSide)*1.35,1.); }`,
+    transparent:true, depthWrite:false, blending:T.AdditiveBlending, side:T.DoubleSide, toneMapped:false
+  })
+  const mesh=new T.Mesh(geometry,material)
+  mesh.frustumCulled=false
+  mesh.visible=false
+  mesh.renderOrder=2
+  scene.add(mesh)
+  let head=0, count=0
+  const at=k=>(head-k+trailLength)%trailLength
+  return {
+    tint:material.uniforms.tint.value,
+    clear(){ count=0; times.fill(-1); mesh.visible=false },
+    push(x,y,z,t){
+      head=(head+1)%trailLength
+      times[head]=t
+      ring[3*head]=x; ring[3*head+1]=y; ring[3*head+2]=z
+      count=Math.min(trailLength,count+1)
+    },
+    // Unroll the ring from the newest sample to the oldest.
+    draw(t){
+      let live=false
+      for(let k=0;k<trailLength;k++) {
+        const i=at(k), age=t-times[i]
+        const f=k<count && times[i]>=0 && age>=0 && age<=trailLife ? (1-age/trailLife)*(1-k/trailLength) : 0
+        if(f>0) live=true
+        const newer=at(max(0,k-1)), older=at(min(count-1,k+1))
+        for(let v=2*k;v<2*k+2;v++) {
+          for(let c=0;c<3;c++) {
+            position[3*v+c]=ring[3*i+c]
+            heading[3*v+c]=ring[3*newer+c]-ring[3*older+c]
+          }
+          fade[v]=f
+        }
+      }
+      mesh.visible=live
+      if(!live) return
+      geometry.attributes.position.needsUpdate=true
+      geometry.attributes.heading.needsUpdate=true
+      geometry.attributes.fade.needsUpdate=true
+    }
+  }
+}
+
 function animateAthlete(actor,index,scene,shadowMap) {
   const {root,style,pelvis,body,head,sides}=actor
   const scale=style.height
@@ -62,7 +139,7 @@ function animateAthlete(actor,index,scene,shadowMap) {
   }
   const ankle=vec(), hip=vec(), pole=vec(), shoulder=vec(), wrist=vec(), localBall=vec()
   const normal=vec(), fingers=vec(), handX=vec(), basis=new T.Matrix4(), gripQ=new T.Quaternion()
-  const tmp=vec(), pocket=vec()
+  const tmp=vec(), pocket=vec(), trail=handTrail(scene)
   let stride=index*.137, bounce=0, dribbleHand=-1, previousAction, yaw, run=0
   let lean=0, tilt=0, chest=0, height=.9, lastTime, lastX, lastZ, catchAge=0
   let lagX=0, lagZ=0, brace=0, hairLag=0, hairSwing=0, wasAirborne=false, landing=0
@@ -94,6 +171,7 @@ function animateAthlete(actor,index,scene,shadowMap) {
       landing=0
       crouch=guarding?1:0
       hairSwing=hairLag=brace=0
+      trail.clear()
     }
     const held=fake?FAKE_DURATION-remain:SHOOT_HOLD-remain
     crouch=damp(crouch,guarding?1:0,24,dt)
@@ -156,7 +234,7 @@ function animateAthlete(actor,index,scene,shadowMap) {
     const guardShift=sin(2.47*t+index*1.48)*guard
     const impact=sin(PI*landing/.18)
     const neutral=.929-.114*guard-.074*run-.09*steal-.07*impact-.034*abs(brace)
-    const loaded=neutral-.091*dip-.073*active-.064*(dash?1:0)
+    const loaded=neutral-.112*dip-.073*active-.064*(dash?1:0)
     const stance=loaded+.017*run*cos(2*phase)+.58*shift
     height=mix(height,mix(stance,.975,air),adjust)
     const forwardLean=.145+.165*run*forward+.16*accel+.274*steal+.111*guard+.055*impact
@@ -168,12 +246,17 @@ function animateAthlete(actor,index,scene,shadowMap) {
     chest=mix(chest,twist-.391*steal+.294*contest+(.31*stretch-.42*cock)*air,adjust)
     pelvis.position.set(-.032*sway-.043*brace+(.026+.05*active)*guardShift,height,.082*steal)
     pelvis.rotation.set(.066,-.083*sway*forward,.021*sway)
+    // Breathing depends on the simulation clock alone, so a paused frame
+    // (dt=0) poses exactly as before. It fades out with effort and flight.
+    const rest=(1-run)*(1-air)
+    const breath=sin(2.3*t+1.7*index)*rest
     body.position.copy(pelvis.position)
-    body.rotation.set(lean,chest,tilt,'YXZ')
+    body.position.y+=.004*breath
+    body.rotation.set(lean-.014*breath,chest,tilt,'YXZ')
     const look=has||shot||dunk ? atan2(-x,1.575-z) : atan2(b.x-x,b.z-z)
     const lookY=clamp(turn(look-yaw),-.51,.51)
     const eyeLift=has ? -.097 : clamp((1.22-b.y)*.118,-.48,.127)
-    head.rotation.set(-lean*.82+eyeLift-.152*gather,-chest*.7+lookY,-tilt*.71)
+    head.rotation.set(-lean*.82+eyeLift-.152*gather+.012*breath,-chest*.7+lookY,-tilt*.71)
     const blink=(t+.731*index)%3.84
     head.eyes.scale.y=1-.94*clamp(1-abs(blink-.079)/.061)
     if(head.braid) {
@@ -285,8 +368,8 @@ function animateAthlete(actor,index,scene,shadowMap) {
       if(steal && s===1) shoulder.z+=.048*steal
       const armCycle=legMove*forward
       const lead=s*guardShift
-      wrist.set(s*(.333+.341*guard-.058*lead),height+.049+.231*guard+shift*s+.146*lead,
-        .204+.116*guard+.125*lead)
+      wrist.set(s*(mix(.262,.674,guard)-.058*lead),height+mix(-.012+.006*breath,.28,guard)+shift*s+.146*lead,
+        mix(.105,.32,guard)+.125*lead)
       const shuffleArm=abs(lateral)*guard
       wrist.lerp(tmp.set(s*(.291+shuffleArm*.551),height+.287-.219*armCycle,
         .148-.374*armCycle+.292*shuffleArm),run)
@@ -426,6 +509,11 @@ function animateAthlete(actor,index,scene,shadowMap) {
       if(stunned)wrist.lerp(tmp.set(.642*s,1.283,-.324),stunned)
       l.grip.lerp(wrist,jump||has||reset?1:adjust)
       wrist.copy(l.grip)
+      // Clavicle: the shoulder girdle elevates and protracts towards a hand
+      // raised overhead, so the arm is not hinged from a fixed socket.
+      const overhead=smooth((wrist.y-shoulder.y+.12)/.5)
+      shoulder.y+=.021*overhead+.003*breath
+      shoulder.z+=.012*overhead*clamp((wrist.z-shoulder.z)*3,-1,1)
       const reach=wrist.distanceTo(shoulder)
       const followShoulder=has && jump ? min(.039,max(0,reach-.649)) : 0
       if(followShoulder)shoulder.lerp(wrist,followShoulder/reach)
@@ -446,6 +534,14 @@ function animateAthlete(actor,index,scene,shadowMap) {
       l.orientation.slerp(gripQ,reset||has?1:1-exp(-dt*27))
       hand.quaternion.copy(l.orientation)
     }
+    // Streak the reaching hand through the top of a dunk or a block.
+    const reach=sides[0].hand.position
+    if(dt>0 && (dunk||block) && air>.08) {
+      if(dunk) trail.tint.setRGB(1,.6,.2)
+      else trail.tint.setRGB(.42,.74,1)
+      trail.push(x+scale*(reach.x*cz+reach.z*sx),y+scale*reach.y,z+scale*(reach.z*cz-reach.x*sx),t)
+    }
+    trail.draw(t)
     previousAction=action
   }
 }

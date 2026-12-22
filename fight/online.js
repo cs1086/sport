@@ -1,5 +1,5 @@
 // The Pages host and the local WebSocket service speak the same room protocol.
-import { isFighter } from './roster.js?v=6'
+import { isFighter } from './roster.js?v=8'
 let pages
 export const roomCode = /^[A-Z2-9]{5}$/
 
@@ -77,7 +77,7 @@ export function connectRoom(request, receive, disconnected) {
   // A cancelled attempt must never take a seat after the module loads.
   async function open() {
     if (document.documentElement.hasAttribute('data-pages')) {
-      const { pagesChannel } = await import('./peer.js?v=6')
+      const { pagesChannel } = await import('./peer.js?v=8')
       if (!active) return
       socket = pages ??= pagesChannel('fight-cs1086-v1-')
     } else {

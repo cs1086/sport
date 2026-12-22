@@ -1,9 +1,9 @@
-import {createArena} from './arena.js?v=5'
-import {config as c} from './config.js?v=5'
-import {controls} from './input.js?v=5'
-import {play} from './sound.js?v=5'
-import {icon,escape,$} from './ui.js?v=5'
-import * as engine from './sim.js?v=5'
+import {createArena} from './arena.js?v=8'
+import {config as c} from './config.js?v=8'
+import {controls} from './input.js?v=8'
+import {play} from './sound.js?v=8'
+import {icon,escape,$} from './ui.js?v=8'
+import * as engine from './sim.js?v=8'
 
 const soccer=c.id==='soccer'
 let arena
@@ -50,7 +50,8 @@ export function startMatch({g,team,index,network,send,bindings,pause,finish}){
   const touch=matchMedia('(pointer:coarse)').matches
   dash.querySelector('b').textContent=soccer?'衝刺':'撲救'
   $('#pause').onclick=pause
-  let last=0,raf,t=0,prev=g,frameAt=0,acc=0,paused=false,done=false,input={},events=[],lastId=0,hideAt=0
+  const qa=new URLSearchParams(location.search).get('qa')==='1'
+  let last=0,raf,t=0,prev=g,frameAt=0,acc=0,paused=false,frozen=qa,done=false,input={},events=[],lastId=0,hideAt=0
   const handler=controls(root,bindings,values=>{
     if(done)return
     if(network)send('input',values)
@@ -120,7 +121,7 @@ export function startMatch({g,team,index,network,send,bindings,pause,finish}){
     if(done)return
     const dt=last?Math.min(.1,(now-last)/1000):0
     last=now
-    if(!paused){
+    if(!paused&&!frozen){
       t+=dt
       if(!network){
         acc+=dt
@@ -143,6 +144,28 @@ export function startMatch({g,team,index,network,send,bindings,pause,finish}){
     raf=requestAnimationFrame(loop)
   }
   raf=requestAnimationFrame(loop)
+  // Dev-only visual QA hook (?qa=1): freeze the loop, then step or pose the
+  // match frame by frame at a fixed 60 Hz so captures are reproducible.
+  if(qa)window.__SCENE_QA__={
+    get g(){return g},index,
+    freeze(value=true){frozen=value;last=0},
+    restart(seed){
+      g=prev=engine.createGame({characters:g.players.map(p=>p.character),bots:g.bots,seed})
+      arena.reset()
+    },
+    step(frames=1,values={}){
+      for(let n=0;n<frames&&g.phase!=='over';n++){
+        const inputs=[]
+        inputs[index]=input=values
+        engine.step(g,inputs)
+        t+=1/60
+        hud(g,1/60)
+      }
+    },
+    render(frames=1,dt=1/60){for(let n=0;n<frames;n++){t+=dt;hud(g,dt)}},
+    view:next=>arena.view(next),
+    info:()=>arena.info()
+  }
   return {
     update(next){prev=g;g=next;frameAt=performance.now()},
     setPaused(value){

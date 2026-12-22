@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport28'
-import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport28'
+import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport29'
+import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport29'
 
 const { PI, sin, cos, hypot } = Math
 const CREAM = 0xfff3d7
@@ -147,7 +147,7 @@ function boundary() {
   return path
 }
 
-function ground(group,outline,rand) {
+function ground(group,outline,rand,anisotropy) {
   const loader = new THREE.TextureLoader()
   // Keep the painted field usable until all four asynchronous textures arrive.
   const detail = { value: 0 }
@@ -157,7 +157,7 @@ function ground(group,outline,rand) {
       if (++loaded===4) detail.value=1
     })
     map.wrapS=map.wrapT=THREE.RepeatWrapping
-    map.anisotropy=4
+    map.anisotropy=anisotropy
     if(color)map.colorSpace=THREE.SRGBColorSpace
     return map
   }
@@ -172,8 +172,10 @@ function ground(group,outline,rand) {
     ground.receiveShadow = true
     group.add(ground)
   }
-  patch('Diamond',new THREE.PlaneGeometry(160,160),fieldMap(outline,rand),160,30,0)
-  patch('Batter boxes',new THREE.CircleGeometry(4,80),plateMap(rand),8,0,.004)
+  const field=fieldMap(outline,rand), plate=plateMap(rand)
+  field.anisotropy=plate.anisotropy=anisotropy
+  patch('Diamond',new THREE.PlaneGeometry(160,160),field,160,30,0)
+  patch('Batter boxes',new THREE.CircleGeometry(4,80),plate,8,0,.004)
   const hill = new THREE.RingGeometry(0,2.84,64,6)
   const v = hill.attributes.position
   for(let i=0;i<v.count;i++) {
@@ -660,13 +662,13 @@ function harbor(group,rand,lights) {
   lights.windows=windows.finish(group,'Lighthouse and port windows',false,true).material
 }
 
-export function buildStadium(scene) {
+export function buildStadium(scene,anisotropy=8) {
   let seed=15939
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const park=new THREE.Group()
   park.name='Sunport Park'
   const outline=boundary()
-  ground(park,outline,rand)
+  ground(park,outline,rand,Math.min(16,anisotropy))
   const lights={}
   stands(park,outline,rand,lights)
   const m=new Scenery(), lamps=new Scenery(), glows=new Cards()

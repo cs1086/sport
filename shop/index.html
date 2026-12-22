@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#120e19">
+  <title>貓哥商城｜貓哥體育</title>
+  <meta property="og:site_name" content="貓哥體育">
+  <meta property="og:title" content="貓哥商城｜貓哥體育">
+  <meta name="description" content="用比賽贏來的貓幣買下帽子、飾品、上衣、下衣、襪子、鞋子、手套、球棒和整套服裝，打扮你的紙娃娃球員。">
+  <link rel="icon" href="../art/cat.svg">
+  <link rel="stylesheet" href="../fonts/tc.css">
+  <link rel="stylesheet" href="./shop.css?v=1">
+  <script type="module" src="./shop.js?v=1"></script>
+</head>
+<body>
+  <header>
+    <a class="back" href="../" aria-label="返回運動大廳" title="返回貓哥體育">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+    </a>
+    <div class="brand">貓哥商城<span lang="en">MAO GE SHOP</span></div>
+    <button class="sound" id="sound" type="button" aria-label="關閉音效" title="關閉音效">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path class="waves" d="M16 8.5q3 3.5 0 7M19 5.5q5.5 6.5 0 13"/><path class="muted" d="m16 9 6 6m0-6-6 6"/></svg>
+    </button>
+    <button class="wallet" id="wallet" type="button" aria-label="貓幣收支" title="貓幣收支"><span class="coin" aria-hidden="true"></span><b id="coins">0</b></button>
+  </header>
+  <main>
+    <section class="stage" aria-label="角色預覽">
+      <div class="spot" aria-hidden="true"></div>
+      <div class="doll-box" id="doll"></div>
+      <div class="id-card">
+        <div class="who"><b id="name">小貓</b><button class="rank" id="rank" type="button" aria-haspopup="dialog"></button></div>
+        <div class="worth"><span>身價</span><b id="worth">0</b></div>
+        <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+        <p class="next" id="next"></p>
+        <div class="try" id="try" hidden></div>
+        <div class="stage-tools">
+          <button id="brag" type="button">炫耀卡</button>
+          <button id="ranks" type="button" aria-haspopup="dialog">稱號一覽</button>
+        </div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="tabs" role="tablist" aria-label="商城分頁">
+        <button role="tab" id="tab-shop" aria-controls="shop" aria-selected="true">商城</button>
+        <button role="tab" id="tab-closet" aria-controls="closet" aria-selected="false" tabindex="-1">我的衣櫃</button>
+        <button role="tab" id="tab-me" aria-controls="me" aria-selected="false" tabindex="-1">角色設定</button>
+      </div>
+      <div class="tab" id="shop" role="tabpanel" aria-labelledby="tab-shop"></div>
+      <div class="tab" id="closet" role="tabpanel" aria-labelledby="tab-closet" hidden></div>
+      <div class="tab" id="me" role="tabpanel" aria-labelledby="tab-me" hidden></div>
+    </section>
+  </main>
+  <aside class="detail" id="detail" aria-live="polite" hidden></aside>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

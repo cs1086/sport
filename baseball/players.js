@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport28'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport28'
+import {rosters} from './rosters.js?v=sport29'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport29'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math
@@ -19,10 +19,59 @@ const teams = [
   { main:0x8746cb, dark:0x462279, light:0xffcc77, letter:'T', name:'THUNDER' }
 ]
 for(const [i,team] of teams.entries())team.roster=rosters[i]
-const uniform = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.77 })
-const gloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 })
-const hide = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.52 })
+// Shared look controls. The lighting rig sets the rim colour per time of day.
+export const playerLook = { rimColor: { value: new THREE.Color(0xe8f3ff).multiplyScalar(.6) } }
+let anisotropy = 4
+const noiseGLSL = `
+  float mgHash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+  float mgNoise(vec3 x){
+    vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+    return mix(mix(mix(mgHash(i),mgHash(i+vec3(1,0,0)),f.x),mix(mgHash(i+vec3(0,1,0)),mgHash(i+vec3(1,1,0)),f.x),f.y),
+      mix(mix(mgHash(i+vec3(0,0,1)),mgHash(i+vec3(1,0,1)),f.x),mix(mgHash(i+vec3(0,1,1)),mgHash(i+vec3(1,1,1)),f.x),f.y),f.z);
+  }`
+// Every kit material gets object-space roughness breakup (it rides with the
+// limb, so it never swims) and a camera-relative backlight that separates the
+// players from the turf. Skin adds a warm scatter band along the terminator.
+// Material.clone() drops shader hooks, so dress each clone again.
+function dress(material, { grain = .14, scale = 46, skin = false } = {}) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.rimColor = playerLook.rimColor
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLocal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLocal=position;')
+    const scatter = skin ? `
+      #if NUM_DIR_LIGHTS > 0
+        float ndl=dot(normal,directionalLights[0].direction);
+        float band=exp(-ndl*ndl*4.8)*(.48+.52*smoothstep(-.48,.38,ndl));
+        outgoingLight+=diffuseColor.rgb*vec3(.34,.12,.07)*band*directionalLights[0].color*.3;
+      #endif
+      outgoingLight+=diffuseColor.rgb*vec3(.05,.012,.006)*(1.-facing);` : ''
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;\nvarying vec3 vLocal;\n' + noiseGLSL)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float wear=mgNoise(vLocal*${scale.toFixed(1)})*.62+mgNoise(vLocal*${(scale * 4.3).toFixed(1)})*.38;
+        roughnessFactor=clamp(roughnessFactor+(wear-.5)*${grain.toFixed(3)},.04,1.);`)
+      .replace('#include <opaque_fragment>', `
+        float facing=1.-saturate(dot(normal,normalize(vViewPosition)));
+        float behind=saturate(dot(normal,normalize(vec3(.34,.46,-1.)))*.75+.25);
+        float edge=smoothstep(.5,1.,facing);
+        outgoingLight+=rimColor*mix(vec3(1.),diffuseColor.rgb,.45)*edge*edge*behind;
+        ${scatter}
+        #include <opaque_fragment>`)
+  }
+  material.customProgramCacheKey = () => 'mg-kit-' + grain + '-' + scale + (skin ? '-skin' : '')
+  return material
+}
+const uniform = dress(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .8, sheen: .1, sheenColor: 0xc9ced8, sheenRoughness: .72 }), { grain: .16 })
+const gloss = dress(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .42, clearcoat: .55, clearcoatRoughness: .26 }), { grain: .2, scale: 30 })
+const hide = dress(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, clearcoat: .18, clearcoatRoughness: .5, sheen: .2, sheenColor: 0xffe2c4, sheenRoughness: .6 }), { grain: .24, scale: 70 })
+const metal = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .55 }), { grain: .12 })
+const palms = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .56 }), { grain: .1, scale: 140, skin: true })
 const library = new Map(), prints = new Map()
+export function setAnisotropy(n) {
+  anisotropy = max(1, min(16, n || 4))
+  for (const m of [complexion, ...complexions, cloth, ...prints.values()]) if (m.map) { m.map.anisotropy = anisotropy; m.map.needsUpdate = true }
+}
 
 // Each ring runs from the right seam through the front, left and back.
 // Positions are in metres. A warp can sculpt the silhouette and bake soft
@@ -101,14 +150,18 @@ class Part {
   }
 }
 
-function attach(parent,key,build,material=uniform) {
+function bake(key,build) {
   if(!library.has(key)) {
     const p=new Part()
     build(p)
     library.set(key,mergeGeometries(p.pieces))
   }
-  const mesh=new THREE.Mesh(library.get(key),material)
-  mesh.castShadow=mesh.receiveShadow=true
+  return library.get(key)
+}
+function attach(parent,key,build,material=uniform,shadow=true) {
+  const mesh=new THREE.Mesh(bake(key,build),material)
+  mesh.castShadow=shadow
+  mesh.receiveShadow=true
   parent.add(mesh)
   return mesh
 }
@@ -185,11 +238,11 @@ function printedKit(team,id,label='',rosterId=id) {
   }
   const map=new THREE.CanvasTexture(canvas)
   map.colorSpace=THREE.SRGBColorSpace
-  map.anisotropy=4
+  map.anisotropy=anisotropy
   if(!cap)weave(map)
-  const material=textile.clone()
+  const material=dress(textile.clone(),{ grain:cap?.12:.16 })
   material.map=map
-  material.roughness=cap?.65:.85
+  material.roughness=cap?.66:.84
   if(label)material.userData.lettering=id+':'+label
   prints.set(key,material)
   return material
@@ -198,16 +251,25 @@ function printedKit(team,id,label='',rosterId=id) {
 // Facial landmarks are measured in the 1254px contact sheet. The left
 // and right sides share a continuous surface from the brow to the chin.
 const faces = [
-  {cx:326,eye:235,span:96,nose:355,mouth:444,chin:583,tone:0xc68b6c,width:1.01},
-  {cx:950,eye:240,span:98,nose:342,mouth:433,chin:597,tone:0x925d42,width:1.04},
-  {cx:326,eye:864,span:98,nose:977,mouth:1079,chin:1233,tone:0xb87a57,width:.98},
-  {cx:958,eye:870,span:95,nose:1008,mouth:1096,chin:1230,tone:0xcf9575,width:.96}
+  {cx:326,eye:235,span:96,nose:355,mouth:444,chin:583,tone:0xc08b71,width:1.01},
+  {cx:950,eye:240,span:98,nose:342,mouth:433,chin:597,tone:0x93613f,width:1.04},
+  {cx:326,eye:864,span:98,nose:977,mouth:1079,chin:1233,tone:0xbc856a,width:.98},
+  {cx:958,eye:870,span:95,nose:1008,mouth:1096,chin:1230,tone:0xba876b,width:.96}
 ]
-const complexion = new THREE.MeshStandardMaterial({ color:0xc38a66, vertexColors:true, roughness:.71 })
+const skinDress = { grain:.16, scale:190, skin:true }
+const complexion = dress(new THREE.MeshStandardMaterial({ color:0xc38a66, vertexColors:true, roughness:.62 }), skinDress)
+// Corneas add only their reflections. The vertex colour marks a fixed
+// catchlight so the eyes stay alive under a cap brim.
+const cornea = new THREE.MeshStandardMaterial({ vertexColors:true, color:0x000000, roughness:.05, envMapIntensity:2.2,
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending })
+cornea.onBeforeCompile = shader => {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*1.25;')
+}
+cornea.customProgramCacheKey = () => 'mg-cornea'
 const textile = new THREE.MeshPhysicalMaterial({
-  vertexColors:true, roughness:.83, sheen:.28, sheenColor:0xa8afba, sheenRoughness:.79
+  vertexColors:true, roughness:.83, sheen:.24, sheenColor:0xc4cad6, sheenRoughness:.74
 })
-const cloth=uniform.clone()
+const cloth=dress(uniform.clone(),{ grain:.16 })
 let folds
 function weave(map) {
   if(!folds)return
@@ -226,7 +288,7 @@ function weave(map) {
 // Keep the officials' portrait material separate. Club sheets are shared
 // by the live nine, career portraits, lobby and replay. Load a reserve
 // club only when one of its players is actually built.
-const complexions=teams.map(()=>complexion.clone())
+const complexions=teams.map(()=>dress(complexion.clone(),skinDress))
 let repaint
 function loadFaces(name,material) {
   if(!repaint||material.userData.requested)return
@@ -242,7 +304,7 @@ function loadFaces(name,material) {
     c.drawImage(portraits,0,0,1254,1254)
     const map=new THREE.CanvasTexture(sheet)
     map.colorSpace=THREE.SRGBColorSpace
-    map.anisotropy=4
+    map.anisotropy=anisotropy
     material.color.set(0xffffff)
     material.map=map
     material.needsUpdate=true
@@ -273,7 +335,7 @@ export function loadPlayerMaps(redraw) {
     c.drawImage(swatch,0,0,730,768)
     cloth.map=new THREE.CanvasTexture(sheet)
     cloth.map.colorSpace=THREE.SRGBColorSpace
-    cloth.map.anisotropy=4
+    cloth.map.anisotropy=anisotropy
     cloth.needsUpdate=true
     for(const {map} of prints.values())if(map?.image.height===512)weave(map)
     redraw()
@@ -281,7 +343,13 @@ export function loadPlayerMaps(redraw) {
   swatch.src=new URL('./venue/knit.webp',import.meta.url).href
 }
 
-function head(p,profile,hair,id) {
+// Photo landmarks map to x=±.033 at the pupils and y=0 on the eye line.
+function eyeSurface(width) {
+  const c=sqrt(max(0,1-(.033/(.082*width))**2))
+  return .105*c-.008+.0022*c
+}
+// A low variant keeps the same photo mapping for players far from the camera.
+function head(p,profile,hair,id,low=false) {
   const {tone:skin,width,cx,span,eye,nose,mouth,chin}=profile
   const shade=tint(skin,.61)
   const athlete=!!profile.name
@@ -294,12 +362,12 @@ function head(p,profile,hair,id) {
   ]
   const rings=[]
   for(let j=1;j<shape.length;j++){
-    const a=shape[j-1],b=shape[j],n=Math.ceil((b[0]-a[0])/(a[0]>.023?.01:.0035))
+    const a=shape[j-1],b=shape[j],n=Math.ceil((b[0]-a[0])/(a[0]>.023?.01:.0035)/(low?2.4:1))
     for(let k=0;k<n;k++)rings.push(a.map((v,i)=>v+(b[i]-v)*k/n))
   }
   rings.push(shape.at(-1))
   const uv=[]
-  const g=loft(rings,88,(v,a)=>{
+  const g=loft(rings,low?36:88,(v,a)=>{
     v.x*=width*(athlete?1+.094*exp(-(((v.y+.093)/.025)**2)):1)
     const x=abs(v.x),y=v.y,w=max(0,cos(a))
     const mound=(cx,cy,rx,ry)=>exp(-(((x-cx)/rx)**2+((y-cy)/ry)**2))
@@ -331,22 +399,34 @@ function head(p,profile,hair,id) {
     p.cord(tint(skin,1.11),.0028,[[s*.092,.003,.003],[s*.094,.009,-.009],[s*.094,-.001,-.02],[s*.093,-.022,-.017]])
     p.oval(hair,s*.076,.022,.023,.011,.048,.029,.24,0,-s*.12)
     p.oval(hair,s*.078,-.012,.018,.007,.021,.01)
-    if(id%3!==1){
+    if(id%3!==1&&!low){
       for(let j=0;j<3;j++)p.cord(0x2a2021,.0017,[[s*.026,-.021-.0025*j,.104],[s*.041,-.023-.0025*j,.1],[s*.053,-.022-.0025*j,.094],[s*(.062+j*.001),-.02-.002*j,.086]])
     }
   }
   const length=id%3===1?.018:.005
   const scalp=loft([[-.064-length,.048,.045,-.024],[-.045,.078,.081,-.021],
-    [-.022,.085,.096,-.016],[.022,.089,.108,-.012],[.05,.083,.109,-.012]],48,(v,a)=>{
+    [-.022,.085,.096,-.016],[.022,.089,.108,-.012],[.05,.083,.109,-.012]],low?24:48,(v,a)=>{
     v.y+=min(.113*max(0,cos(a)+.11),.061-v.y*.45)
     v.z+=.002*sin(a*21)
     return .73+.27*sin(15*a+v.y*11)
   })
   p.add(hair,scalp)
-  for(let i=-23;i<=23;i++){
+  for(let i=-23;i<=23;i+=low?4:1){
     const a=i*.06,x=.079*sin(a),z=-.097*cos(a)-.011
     const end=-.06-.006*sin(i*13)+.03*abs(a)-length
-    p.cord(tint(hair,.75+.33*cos(i*5)),.0036,[[x,.005,z],[x-.002,-.025,z+.001],[.95*x-.004,end,z+.013]])
+    p.cord(tint(hair,.75+.33*cos(i*5)),low?.0085:.0036,[[x,.005,z],[x-.002,-.025,z+.001],[.95*x-.004,end,z+.013]])
+  }
+}
+
+// Specular corneas over the photographed irises, with a fixed catchlight.
+function corneas(p,width) {
+  const z=eyeSurface(width)
+  for(const s of [-1,1]){
+    const dome=new THREE.SphereGeometry(.0105,20,6,0,2*PI,0,.62)
+    dome.rotateX(PI/2)
+    p.add(0x000000,dome,s*.033,.0004,z+.0013-.0105)
+    p.add(0xffffff,new THREE.CircleGeometry(.00125,10),s*.033-.0029,.0031,z+.0011)
+    p.add(0x9aa6b8,new THREE.CircleGeometry(.0007,8),s*.033+.0024,-.0024,z+.0010)
   }
 }
 
@@ -670,6 +750,7 @@ function shadow() {
 
 const contact = shadow()
 const axis = new V(), bend = new V(), joint = new V(), delta = new V()
+const wrapAngle = a => Math.atan2(sin(a), cos(a))
 
 function aim(mesh, start, end, length) {
   delta.subVectors(end, start)
@@ -774,14 +855,14 @@ function pitchingGrip(root,skin,wrist){
         [x+.009,-.006-i*.012,-.014+i*.012],[x+.008,-.006-i*.016,.006]])
       p.oval(skin,x+.008,-.006-i*.016,.006,.0095,.0095,.01)
     }
-  })
+  },palms)
   const tips=attach(hand,'pitchFingers'+skin,p=>{
     for(const x of [-.014,.007]){
       const d=x<0?-.002:0
       p.cord(skin,.0096,[[x,0,0],[x,.028,-.009+d],[x,.053,-.005+d],[x,.068,.011]])
       p.oval(skin,x,.068,.011,.0097,.0097,.01)
     }
-  })
+  },palms,false)
   tips.position.set(0,-.034,-.034)
   const dir=new V(),rot=new THREE.Quaternion()
   function show(action,elbow,centre){
@@ -802,6 +883,108 @@ function pitchingGrip(root,skin,wrist){
   return {hand,show}
 }
 
+// One swing phase fully determines the body and the club. The pose and the
+// swept barrel trail both sample it, so the trail never depends on frame rate.
+const swingState={yaw:0,hipYaw:0,look:0,nod:0,lean:0,roll:0,x:0,y:0,z:0}, swingShape={}, lane=new V()
+function swingFrame(swing,shape,out,pos,dir) {
+  const {id,time,pulse,mirror,batAim,compact,flared,kick,style,motion,avoid,withdraw}=shape
+  let yaw,hipYaw,look,nod,lean,roll,x,y,z
+  // Shift over the trailing leg, stride and open the pelvis before
+  // turning the shoulders. Lead with the hands through the hitting zone.
+  // Vary the ready stance by hitter. Settle the waggle during the
+  // stride so the barrel still crosses the exact aimed point at impact.
+  const ready=1-smooth(swing,0,.18)+smooth(swing,.86,1)
+  const gather=1-smooth(swing,.105,.285)+smooth(swing,compact?.918:.85,1)
+  const waggle=(compact?.42:1)*ready*(.076*sin(time*4.21+id)+.029*sin(time*6.78+id*.5))
+  const open=style?0:ready*((id%3)-1)
+  const flare=flared?gather:0
+  const turn=smooth(swing,.19,.52)
+  const touch=smooth(swing,.213,.441)
+  const follow=smooth(swing,.43,.8)
+  // As the back heel pivots, finish through the front shoulder. Wind
+  // down the torso and the rigid bat together before returning to set.
+  const wrap=smooth(swing,.53,.785)-smooth(swing,.82,1)
+  const load=sin(PI*smooth(swing,0,.37))
+  const legs=smooth(swing,.132,.435)
+  const reset=smooth(swing,.82,1)
+  const plane=smooth(swing,.31,.43)-smooth(swing,.43,.681)
+  const across=mirror*plane*min(1,max(-1,batAim?.[0]||0))
+  const high=plane*min(1,max(-1,batAim?.[1]||0))
+  const low=max(0,-high)
+  yaw=1.61-.203*load+.77*turn+.99*follow+.34*wrap-1.76*reset+.012*pulse-.085*open+.12*waggle+.145*flare
+  hipYaw=1.74+.97*legs+.316*follow+.23*wrap-1.286*reset-.12*open+.009*ready*pulse+.193*flare
+  look=2.91-.215*touch+.41*follow-.195*reset-.16*across
+  nod=.09+.23*touch-.26*follow+.03*reset-.142*high-.055*(motion?.trackY||0)*(1-touch)
+  lean=.183+.018*load-.044*touch-.015*follow+.045*wrap+.059*reset+.065*across+.103*low
+  roll=-.063-.064*load+.142*touch+.024*follow+.068*wrap-.166*reset-.09*across-.20*low
+  y=.827+.003*pulse-.035*load+.009*touch-.012*follow+.003*reset-.11*low-(compact?.046:0)*gather
+  z=.032+.073*load-.114*legs-.017*follow+.131*reset+.022*across
+  x=.119*across+.008*pulse*ready-.043*flare
+
+  // The handle and barrel share a single rigid frame. For an outside
+  // pitch reach across the plate; on a low pitch bend at the hips too.
+  const side=-.234-.023*touch+.484*follow+.078*wrap-.461*reset+(flared?.047:kick?-.036:0)*gather
+  const extend=smooth(swing,.43,.53)-smooth(swing,.53,.704)
+  const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.025*wrap+.226*reset*(1-reset)+.044*reset+.15*waggle+(compact?.013*gather:0)
+    +extend*(.222-.162*low-.081*max(0,high))
+  pos.set(cos(yaw)*side+sin(yaw)*front+.165*across,
+    y+.56-.403*touch+.418*follow+.038*wrap-.015*reset+.28*high+.156*low+(compact?-.074:kick?.036:0)*gather,
+    z-sin(yaw)*side+cos(yaw)*front-.022*across)
+  const sweep=smooth(swing,.2,.66)
+  const a=PI/2-.104+.098*open+waggle+.024*across+4.95*(sweep-.5)+1.03*follow+1.06*wrap+(2*PI-5.98)*reset
+  const level=1.13+.018*pulse-.062*open+waggle*.62-1.226*touch+1.07*follow-.42*wrap+.156*reset+.44*sin(PI*reset)+(compact?-.34:kick?.255:flared?-.16:0)*gather
+  const rise=-.052+.14*high-.046*low, run=.518+.135*across
+  const elevation=level+Math.atan2(rise,run)-Math.atan2(-.052,.518)
+  dir.set(sin(a)*cos(elevation),sin(elevation),cos(a)*cos(elevation))
+  if(motion?.lowerBat){
+    const u=motion.lowerBat
+    y+=.052*u
+    lean-=.11*u
+    nod-=.1*u
+    look-=.52*u
+    pos.lerp(lane.set(.215,1.005,.51),u)
+    if(motion.retired)dir.lerp(lane.set(-.56,-.817,.126),u).normalize()
+    else dir.lerp(lane.set(-.71,.12,.704),u).normalize()
+  }
+  if(avoid){
+    // Get the hands, knob and chin out of the lane as one motion.
+    // The lead shoulder turns toward the pitch while the hips pull back.
+    x-=withdraw
+    y-=.086*avoid
+    z+=.066*avoid
+    lean+=.18*avoid
+    yaw-=.99*avoid
+    hipYaw-=.52*avoid
+    roll+=.11*avoid
+    look-=1.31*avoid
+    nod+=.39*avoid
+    pos.lerp(lane.set(.045,y+.49,z+.41),avoid)
+    pos.x-=withdraw
+    dir.lerp(lane.set(-.58,.787,.21),avoid).normalize()
+  }
+  out.yaw=yaw;out.hipYaw=hipYaw;out.look=look;out.nod=nod;out.lean=lean;out.roll=roll
+  out.x=x;out.y=y;out.z=z
+}
+
+// A short additive ribbon swept by the barrel through the hitting zone.
+const TRAIL=14, trailState={...swingState}, trailBase=new V(), trailDir=new V()
+function sweptTrail() {
+  const position=new THREE.BufferAttribute(new Float32Array(TRAIL*6),3).setUsage(THREE.DynamicDrawUsage)
+  const color=new THREE.BufferAttribute(new Float32Array(TRAIL*6),3).setUsage(THREE.DynamicDrawUsage)
+  const g=new THREE.BufferGeometry()
+  g.setAttribute('position',position)
+  g.setAttribute('color',color)
+  const index=[]
+  for(let i=1;i<TRAIL;i++){const a=2*i-2;index.push(a,a+1,a+2,a+1,a+3,a+2)}
+  g.setIndex(index)
+  const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false,
+    blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false}))
+  mesh.frustumCulled=false
+  mesh.visible=false
+  mesh.renderOrder=2
+  return mesh
+}
+
 function makeSide(root,side,team,skin,wrapped) {
   const key=team.letter
   const armKey=key+(wrapped?'cloth':skin)
@@ -811,8 +994,8 @@ function makeSide(root,side,team,skin,wrapped) {
     side,underfoot,
     upper:attach(root,'sleeve'+armKey,p=>sleeve(p,team,skin,wrapped),cloth),
     lower:attach(root,'wrist'+armKey,p=>wrist(p,team,skin,wrapped),cloth),
-    hand:side<0 ? attach(root,'hand'+skin,p=>fingers(p,skin,null,side)) : null,
-    battingGlove:attach(root,'battingGlove'+key+side,p=>fingers(p,white,team,side),hide),
+    hand:side<0 ? attach(root,'hand'+skin,p=>fingers(p,skin,null,side),palms,false) : null,
+    battingGlove:attach(root,'battingGlove'+key+side,p=>fingers(p,white,team,side),hide,false),
     thigh:attach(root,'thigh'+key+side,p=>thigh(p,team,side),cloth),
     shin:attach(root,'shin'+key,p=>shin(p,team),cloth),
     foot:attach(root,'cleat'+key,p=>cleat(p,team),hide),
@@ -835,20 +1018,24 @@ export function makePlayer(team,number) {
     body.material=tag?printedKit(style,number,name,id):standardKit
   }
   const chestPad=attach(body,'chest',padding)
-  const face=attach(root,'face'+style.letter+id,p=>head(p,profile,hair,id),clubFaces(team))
+  const faceKey='face'+style.letter+id
+  const face=attach(root,faceKey,p=>head(p,profile,hair,id),clubFaces(team))
+  const eyes=attach(face,'eyes'+profile.width,p=>corneas(p,profile.width),cornea,false)
+  const nearFace=face.geometry
+  let farFace
   const crest=printedKit(style)
   const hat=attach(face,'cap'+team,p=>cap(p,style,false),crest)
   const helmetKey='helmet'+team
   if(!prints.has(helmetKey)) {
-    const material=crest.clone()
-    material.roughness=.31
+    const material=dress(crest.clone(),{ grain:.1, scale:24 })
+    material.roughness=.36
     material.sheen=0
-    material.clearcoat=.88
-    material.clearcoatRoughness=.21
+    material.clearcoat=1
+    material.clearcoatRoughness=.12
     prints.set(helmetKey,material)
   }
   const helmet=attach(face,helmetKey,p=>cap(p,style,true),prints.get(helmetKey))
-  const cage=attach(face,'cage',mask)
+  const cage=attach(face,'cage',mask,metal,false)
   const glove=attach(root,'mitt',mitt,hide)
   const club=attach(root,'bat',bat,gloss)
   const shade=contact.clone()
@@ -877,6 +1064,8 @@ export function makePlayer(team,number) {
   const delivery=createDelivery()
   const leadElbow=new V()
   root.add(releasePoint)
+  const ribbon=sweptTrail()
+  root.add(ribbon)
 
   // Crossfade the targets BEFORE solving the limbs. Interpolating meshes
   // separately would leave elbows and wrists detached during an exchange.
@@ -960,79 +1149,9 @@ export function makePlayer(team,number) {
       l.copy(club.position).addScaledVector(barrel,-.046)
       r.copy(club.position).addScaledVector(barrel,.251)
     } else if(batting) {
-      // Shift over the trailing leg, stride and open the pelvis before
-      // turning the shoulders. Lead with the hands through the hitting zone.
-      // Vary the ready stance by hitter. Settle the waggle during the
-      // stride so the barrel still crosses the exact aimed point at impact.
-      const ready=1-smooth(swing,0,.18)+smooth(swing,.86,1)
-      const gather=1-smooth(swing,.105,.285)+smooth(swing,compact?.918:.85,1)
-      const waggle=(compact?.42:1)*ready*(.076*sin(time*4.21+id)+.029*sin(time*6.78+id*.5))
-      const open=style?0:ready*((id%3)-1)
-      const flare=flared?gather:0
-      const turn=smooth(swing,.19,.52)
-      const touch=smooth(swing,.213,.441)
-      const follow=smooth(swing,.43,.8)
-      // As the back heel pivots, finish through the front shoulder. Wind
-      // down the torso and the rigid bat together before returning to set.
-      const wrap=smooth(swing,.53,.785)-smooth(swing,.82,1)
-      const load=sin(PI*smooth(swing,0,.37))
-      const legs=smooth(swing,.132,.435)
-      const reset=smooth(swing,.82,1)
-      const plane=smooth(swing,.31,.43)-smooth(swing,.43,.681)
-      const across=mirror*plane*min(1,max(-1,batAim?.[0]||0))
-      const high=plane*min(1,max(-1,batAim?.[1]||0))
-      const low=max(0,-high)
-      yaw=1.61-.203*load+.77*turn+.99*follow+.34*wrap-1.76*reset+.012*pulse-.085*open+.12*waggle+.145*flare
-      hipYaw=1.74+.97*legs+.316*follow+.23*wrap-1.286*reset-.12*open+.009*ready*pulse+.193*flare
-      look=2.91-.215*touch+.41*follow-.195*reset-.16*across
-      nod=.09+.23*touch-.26*follow+.03*reset-.142*high-.055*(motion?.trackY||0)*(1-touch)
-      lean=.183+.018*load-.044*touch-.015*follow+.045*wrap+.059*reset+.065*across+.103*low
-      roll=-.063-.064*load+.142*touch+.024*follow+.068*wrap-.166*reset-.09*across-.20*low
-      y=.827+.003*pulse-.035*load+.009*touch-.012*follow+.003*reset-.11*low-(compact?.046:0)*gather
-      z=.032+.073*load-.114*legs-.017*follow+.131*reset+.022*across
-      x=.119*across+.008*pulse*ready-.043*flare
-
-      // The handle and barrel share a single rigid frame. For an outside
-      // pitch reach across the plate; on a low pitch bend at the hips too.
-      const side=-.234-.023*touch+.484*follow+.078*wrap-.461*reset+(flared?.047:kick?-.036:0)*gather
-      const extend=smooth(swing,.43,.53)-smooth(swing,.53,.704)
-      const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.025*wrap+.226*reset*(1-reset)+.044*reset+.15*waggle+(compact?.013*gather:0)
-        +extend*(.222-.162*low-.081*max(0,high))
-      club.position.set(cos(yaw)*side+sin(yaw)*front+.165*across,
-        y+.56-.403*touch+.418*follow+.038*wrap-.015*reset+.28*high+.156*low+(compact?-.074:kick?.036:0)*gather,
-        z-sin(yaw)*side+cos(yaw)*front-.022*across)
-      const sweep=smooth(swing,.2,.66)
-      const a=PI/2-.104+.098*open+waggle+.024*across+4.95*(sweep-.5)+1.03*follow+1.06*wrap+(2*PI-5.98)*reset
-      const level=1.13+.018*pulse-.062*open+waggle*.62-1.226*touch+1.07*follow-.42*wrap+.156*reset+.44*sin(PI*reset)+(compact?-.34:kick?.255:flared?-.16:0)*gather
-      const rise=-.052+.14*high-.046*low, run=.518+.135*across
-      const elevation=level+Math.atan2(rise,run)-Math.atan2(-.052,.518)
-      barrel.set(sin(a)*cos(elevation),sin(elevation),cos(a)*cos(elevation))
-      if(motion?.lowerBat){
-        const u=motion.lowerBat
-        y+=.052*u
-        lean-=.11*u
-        nod-=.1*u
-        look-=.52*u
-        club.position.lerp(origin.set(.215,1.005,.51),u)
-        if(motion.retired)barrel.lerp(origin.set(-.56,-.817,.126),u).normalize()
-        else barrel.lerp(origin.set(-.71,.12,.704),u).normalize()
-      }
-      if(avoid){
-        // Get the hands, knob and chin out of the lane as one motion.
-        // The lead shoulder turns toward the pitch while the hips pull back.
-        x-=withdraw
-        y-=.086*avoid
-        z+=.066*avoid
-        lean+=.18*avoid
-        yaw-=.99*avoid
-        hipYaw-=.52*avoid
-        roll+=.11*avoid
-        look-=1.31*avoid
-        nod+=.39*avoid
-        club.position.lerp(origin.set(.045,y+.49,z+.41),avoid)
-        club.position.x-=withdraw
-        barrel.lerp(origin.set(-.58,.787,.21),avoid).normalize()
-      }
+      Object.assign(swingShape,{id,time,pulse,mirror,batAim,compact,flared,kick,style,motion,avoid,withdraw})
+      swingFrame(swing,swingShape,swingState,club.position,barrel)
+      ;({yaw,hipYaw,look,nod,lean,roll,x,y,z}=swingState)
       club.quaternion.setFromUnitVectors(up,barrel)
       l.copy(club.position).addScaledVector(barrel,-.046)
       r.copy(club.position).addScaledVector(barrel,.046)
@@ -1198,6 +1317,8 @@ export function makePlayer(team,number) {
     hips.rotation.set(lean*(.31+.69*dive),hipYaw,roll*.26,'YXZ')
     body.position.copy(hips.position)
     body.rotation.set(lean,yaw,roll,'YXZ')
+    const breath=sin(1.85*time+id*.9)*(1-gait)*(batting||pitching||throwing?.4:1)
+    body.scale.set(mirror*build*(1+.006*breath),1,(1+(build-1)*.82)*(1+.011*breath))
     if(transition) {
       body.position.lerp(transition.hip,weight)
       hips.position.copy(body.position)
@@ -1224,6 +1345,18 @@ export function makePlayer(team,number) {
     if(action&&!grip)grip=pitchingGrip(root,skin,right.lower)
     grip?.show(action,leadElbow,r)
     face.position.set(0,.749,.037).applyQuaternion(body.quaternion).add(body.position)
+    // Fielders, runners and the catcher track the ball within the neck's range.
+    const gaze=motion?.gaze
+    const watch=!gaze?0:pose==='ready'||catching||catcher?1:pose==='idle'?(1-.65*gait)*(1-plant):0
+    if(watch) {
+      const c=cos(root.rotation.y),n=sin(root.rotation.y),k=1/root.scale.y
+      const wx=gaze.x-root.position.x,wz=gaze.z-root.position.z
+      const dx=mirror*(c*wx-n*wz)*k-face.position.x,dz=(n*wx+c*wz)*k-face.position.z
+      const dy=(gaze.y-root.position.y)*k-face.position.y
+      const turn=yaw+min(1.05,max(-1.05,wrapAngle(Math.atan2(dx,dz)-yaw)))
+      look+=watch*wrapAngle(turn-look)
+      nod+=watch*min(.4,max(-.45,-Math.atan2(dy,Math.hypot(dx,dz))-nod))
+    }
     face.rotation.set(nod,look,roll*.41,'YXZ')
     if(transition)face.quaternion.slerp(transition.facing,weight)
     shade.scale.set(sliding?.44:.47,1,sliding?.96:.32+.77*dive)
@@ -1378,9 +1511,31 @@ export function makePlayer(team,number) {
     }
     glove.position.copy(l)
     releasePoint.position.copy(fieldDive?l:r)
+
+    // The barrel sweeps a short additive ribbon through the hitting zone.
+    const sweep=pose==='swing'&&api.trail>0&&!avoid?smooth(p,.27,.36)*(1-smooth(p,.58,.72)):0
+    ribbon.visible=sweep>.01
+    if(ribbon.visible) {
+      const {position:at,color}=ribbon.geometry.attributes
+      for(let i=0;i<TRAIL;i++) {
+        const f=i/(TRAIL-1), fade=(1-f)**2*sweep*api.trail*.5
+        swingFrame(max(0,p-.07*f),swingShape,trailState,trailBase,trailDir)
+        at.setXYZ(2*i,trailBase.x+trailDir.x*.5,trailBase.y+trailDir.y*.5,trailBase.z+trailDir.z*.5)
+        at.setXYZ(2*i+1,trailBase.x+trailDir.x*.765,trailBase.y+trailDir.y*.765,trailBase.z+trailDir.z*.765)
+        color.setXYZ(2*i,fade*.08,fade*.07,fade*.05)
+        color.setXYZ(2*i+1,fade,fade*.9,fade*.7)
+      }
+      at.needsUpdate=color.needsUpdate=true
+    }
   }
+  // Full face detail only where it can be seen (about 24px of head or more).
+  function detail(near) {
+    face.geometry=near?nearFace:farFace??=bake(faceKey+'-far',p=>head(p,profile,hair,id,true))
+    eyes.visible=near
+  }
+  const api={root,update,uniformFor,releasePoint,body,face,club,glove,sides,trail:0,detail,get grip(){return grip?.hand}}
   update()
-  return {root,update,uniformFor,releasePoint,body,face,club,glove,sides,get grip(){return grip?.hand}}
+  return api
 }
 
 // Umpires have their own kit and skeleton. Sharing the construction tools
@@ -1443,7 +1598,7 @@ export function makeUmpire(base){
   const body=attach(root,'official'+base,p=>polo(p,skin,plate),cloth)
   const face=attach(root,'umpireHead'+base,p=>head(p,profile,0x221a1b,base),complexion)
   attach(face,'umpCap',p=>cap(p,umpireKit,false),printedKit(umpireKit))
-  const cage=plate?attach(face,'cage',mask):null
+  const cage=plate?attach(face,'cage',mask,metal,false):null
   const shade=contact.clone()
   shade.position.y=.017
   root.add(shade)
@@ -1451,7 +1606,7 @@ export function makeUmpire(base){
     side,palm:new V(),
     upper:attach(root,'umpSleeve'+skin,p=>umpireArm(p,skin,true)),
     lower:attach(root,'umpArm'+skin,p=>umpireArm(p,skin,false)),
-    hand:attach(root,'umpPalm'+skin+side,p=>fingers(p,skin,null,side),complexion),
+    hand:attach(root,'umpPalm'+skin+side,p=>fingers(p,skin,null,side),palms,false),
     thigh:attach(root,'umpThigh',p=>trousers(p,true),cloth),
     shin:attach(root,'umpShin',p=>trousers(p,false),cloth),
     foot:attach(root,'umpShoe',p=>cleat(p,umpireKit),hide),

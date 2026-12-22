@@ -1,84 +1,172 @@
-import * as T from 'three';
+import * as T from 'three'
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
+import {playerLook} from './players.js?v=sport29'
 
-// All hues are specified in display sRGB. Shader math and light mixing stay linear.
+// All hues are specified in display sRGB. Shader math and light mixing stay
+// linear and the renderer applies one tone curve. Warm key against a cool fill at
+// roughly 3:1, with a camera-relative rim on the players only.
 const times={
   day:{
-    key:[0xffebca,3.6, -61,62,23],hemi:[0xe3efff,0x998675,.93],edge:[0xd3edff,1.14,1,.64,-1.25],
-    fog:[0xc1d4df,65,357],air:0xb9d9ec,env:.58
+    key:[0xffe6c2,3.45,-61,62,23],hemi:[0xaecdff,0x8a7650,.6],fill:[0x9fc4ff,.4,52,30,-40],
+    fog:[0xb3cbe3,80,400],air:0x9fc1e8,env:.6,exposure:1.06,sky:.95,
+    rim:[0xfff3e0,.55],zenith:[.28,.5,1.15],horizon:[.92,1.02,1.18],ground:[.13,.2,.07],
+    sun:[60,52,40],stands:[.11,.13,.16]
   },
   sunset:{
-    key:[0xffb365,3.45,-51,26,-47],hemi:[0xffe7dc,0x997874,1.07],edge:[0xa7c3ff,.85,1,1,1],
-    fog:[0xeba88c,85,333],air:0xf8ac76,env:.40
+    key:[0xffbe82,3.35,-51,26,-47],hemi:[0xeadfe2,0x96785e,.95],fill:[0xa9bbff,.3,48,24,40],
+    fog:[0xe0a386,90,345],air:0xf0a678,env:.45,exposure:1,sky:.98,
+    rim:[0xffcb96,.8],zenith:[.22,.26,.62],horizon:[1.35,.66,.36],ground:[.12,.1,.06],
+    sun:[70,32,12],stands:[.12,.09,.09]
   },
   night:{
-    key:[0xd3e6ff,2.46,38,66,36],hemi:[0x93b5f6,0x797a8b,.69],edge:[0xe5f4ff,1.52,-1,1,-1],
-    fog:[0x18243f,70,277],air:0x101935,env:.26
+    key:[0xe6efff,2.6,38,66,36],hemi:[0x9bb6ee,0x6d6f7a,.78],fill:[0xaecdff,.55,-44,40,-30],
+    fog:[0x16213a,80,290],air:0x0e1730,env:.42,exposure:1.04,sky:1,
+    rim:[0xd4e6ff,.7],zenith:[.008,.014,.04],horizon:[.05,.06,.11],ground:[.05,.07,.04],
+    sun:[0,0,0],stands:[.04,.045,.07]
   }
 }
-export function createLights(scene,portrait,renderer,park){
-  const hemi=new T.HemisphereLight(),key=new T.DirectionalLight(),edge=new T.DirectionalLight()
-  const sky=new T.Mesh(new T.SphereGeometry(650,40,20),new T.ShaderMaterial({
-    uniforms:{world:{value:null},period:{value:0}},
-    side:T.BackSide,depthTest:true,depthWrite:false,
+const order=['day','sunset','night']
+
+// The sky dome and the reflection probe share one tint so helmets, bats and
+// the fog line read as the same afternoon.
+const tintSky=`
+  vec3 skyTint(vec3 v,vec3 c,int period){
+    if(period==0){
+      c*=vec3(.6,.86,1.24);
+      c=mix(c,vec3(.46,.66,.95),.22*(1.-smoothstep(.0,.25,v.y)));
+      c=mix(c,c*vec3(.72,.86,1.12),smoothstep(.12,.7,v.y));
+      c+=vec3(.0,.04,.14)*smoothstep(.02,.3,v.y);
+    } else if(period==1){
+      float halo=pow(max(0.,dot(normalize(vec3(-.73,.32,-.66)),v)),15.);
+      c*=mix(vec3(1.42,.7,.5),vec3(.6,.52,.8),smoothstep(.15,.46,v.y));
+      c+=halo*vec3(.75,.24,.04);
+    } else {
+      c*=vec3(.07,.12,.3);
+      c+=vec3(.004,.01,.03);
+    }
+    return c;
+  }
+  vec3 skyAt(sampler2D world,vec3 v,int period){
+    float a=atan(v.x,-v.z)*0.15915494;
+    float h=asin(clamp(v.y,-1.,1.))*0.31830989;
+    float u=a+(period==0?.775:.73);
+    float t=h-(period==1?.057:.0);
+    return skyTint(v,texture2D(world,vec2(fract(u),clamp(.5+t,.002,.998))).rgb,period);
+  }`
+
+export function createLights(scene,portrait,renderer,park,cardRenderer){
+  const hemi=new T.HemisphereLight(),key=new T.DirectionalLight(),fill=new T.DirectionalLight()
+  const sky=new T.Mesh(new T.SphereGeometry(650,48,24),new T.ShaderMaterial({
+    uniforms:{world:{value:null},period:{value:0},gain:{value:1}},
+    side:T.BackSide,depthTest:true,depthWrite:false,fog:false,
     vertexShader:`varying vec3 dir;
       void main(){dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 dir;
     uniform sampler2D world;
     uniform int period;
+    uniform float gain;
+    ${tintSky}
     void main(){
       vec3 v=normalize(dir);
-      float a=atan(v.x,-v.z)*0.15915494;
-      float h=asin(v.y)*0.31830989;
-      float u=a+(period==0?.775:.73);
-      float t=h-(period==1?.057:.0);
-      vec3 c=texture2D(world,vec2(fract(u),clamp(.5+t,.002,.998))).rgb;
-      if(period==0){
-        c*=vec3(.73,.94,1.16);
-        c=mix(c,vec3(.48,.67,.93),.15*(1.-smoothstep(.0,.22,v.y)));
-        c+=vec3(.00,.061,.14)*smoothstep(.02,.27,v.y);
-      } else if(period==1){
-        float halo=pow(max(0.,dot(normalize(vec3(-.73,.32,-.66)),v)),15.);
-        c*=mix(vec3(1.44,.68,.46),vec3(.58,.51,.76),smoothstep(.15,.46,v.y));
-        c+=halo*vec3(.68,.19,.025);
-      } else {
-        c*=vec3(.065,.112,.29);
-        c+=vec3(.003,.009,.028);
-      }
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(skyAt(world,v,period)*gain,1.);
+      #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
   }))
   sky.renderOrder=10
   sky.visible=false
-  scene.add(hemi,key,edge,key.target,sky)
+  scene.add(hemi,key,fill,key.target,fill.target,sky)
   const camera=key.shadow.camera
   key.shadow.mapSize.set(2048,2048)
-  key.shadow.radius=1.2
-  key.shadow.normalBias=.014
-  key.shadow.bias=-.0001
-  key.shadow.intensity=.87
+  key.shadow.radius=2.4
+  key.shadow.normalBias=.016
+  key.shadow.bias=-.00018
+  key.shadow.intensity=.94
   const origin=new T.Vector3()
-  const fill=new T.HemisphereLight(0xfff8ef,0x9e8390,1.34)
-  const studio=new T.DirectionalLight(0xffeddb,2.8)
-  studio.position.set(-1,1,1.3)
-  const kicker=new T.DirectionalLight(0xb8d7ff,3.4)
-  kicker.position.set(1,1,-1)
-  portrait.add(fill,studio,kicker)
-  let environment,previous,request=0,cachedTime
+
+  // Reflection probe: the visible panorama above, a dark ring of stands at
+  // the horizon and the infield below. An analytic sun gives glossy helmets
+  // a real highlight. Rebuilt only when the time of day changes.
+  const probe=new T.Scene()
+  const probeUniforms={world:{value:null},period:{value:0},zenith:{value:new T.Vector3()},horizon:{value:new T.Vector3()},
+    ground:{value:new T.Vector3()},stands:{value:new T.Vector3()},sunDir:{value:new T.Vector3()},sun:{value:new T.Vector3()},hasSky:{value:0}}
+  probe.add(new T.Mesh(new T.SphereGeometry(10,64,32),new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,uniforms:probeUniforms,
+    vertexShader:`varying vec3 dir; void main(){dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 dir;
+      uniform sampler2D world; uniform int period; uniform float hasSky;
+      uniform vec3 zenith,horizon,ground,stands,sunDir,sun;
+      ${tintSky}
+      void main(){
+        vec3 v=normalize(dir);
+        vec3 grad=mix(horizon,zenith,smoothstep(.0,.65,v.y));
+        vec3 c=hasSky>.5?mix(grad,skyAt(world,v,period)*1.15,.72):grad;
+        c=mix(c,stands,smoothstep(.2,.0,v.y)*(1.-smoothstep(-.02,-.09,v.y)));
+        c=mix(c,ground,smoothstep(-.02,-.12,v.y));
+        c+=sun*pow(max(dot(v,sunDir),0.),900.)+sun*.012*pow(max(dot(v,sunDir),0.),24.);
+        // Banks of floodlights ring the bowl at night.
+        if(period==2){
+          float bank=smoothstep(.985,.998,cos(6.*atan(v.x,-v.z)))*smoothstep(.18,.26,v.y)*(1.-smoothstep(.34,.42,v.y));
+          c+=vec3(9.,9.6,10.5)*bank;
+        }
+        gl_FragColor=vec4(c,1.);
+      }`
+  })))
+  const pmrem=new T.PMREMGenerator(renderer)
+  let probeTarget=null
+  function bakeProbe(){
+    const next=pmrem.fromScene(probe,.012,.1,40)
+    probeTarget?.dispose()
+    probeTarget=next
+    scene.environment=next.texture
+  }
+
+  // Portrait studio for the lineup card: warm 3/4 key, cool sky fill and a
+  // golden rim from behind, over a neutral room probe.
+  const studioKey=new T.DirectionalLight(0xffe1be,2.6)
+  studioKey.position.set(-1.1,1.25,1.5)
+  const studioFill=new T.HemisphereLight(0x9cc0ee,0x6d5a52,.75)
+  const studioRim=new T.DirectionalLight(0xffcc82,3.4)
+  studioRim.position.set(1.3,.9,-1.2)
+  const studioKick=new T.DirectionalLight(0xb8d7ff,1.6)
+  studioKick.position.set(-1.4,.4,-1)
+  portrait.add(studioKey,studioFill,studioRim,studioKick)
+  if(cardRenderer){
+    const cardProbe=new T.PMREMGenerator(cardRenderer)
+    const room=new RoomEnvironment()
+    portrait.environment=cardProbe.fromScene(room,.04).texture
+    portrait.environmentIntensity=.55
+    room.dispose?.()
+    cardProbe.dispose()
+  }
+
+  let previous,request=0,cachedTime
   const loader=new T.TextureLoader()
   function setTime(time){
     if(time===cachedTime)return
     cachedTime=time
     const cfg=times[time]||times.day
     const {air,fog,env}=cfg
+    const period=Math.max(0,order.indexOf(time))
     scene.background=new T.Color(air)
     scene.fog=new T.Fog(...fog)
     hemi.color.set(cfg.hemi[0]);hemi.groundColor.set(cfg.hemi[1]);hemi.intensity=cfg.hemi[2]
     key.color.set(cfg.key[0]);key.intensity=cfg.key[1];origin.fromArray(cfg.key,2)
-    edge.color.set(cfg.edge[0]);edge.intensity=cfg.edge[1];edge.position.fromArray(cfg.edge,2)
+    fill.color.set(cfg.fill[0]);fill.intensity=cfg.fill[1];fill.position.fromArray(cfg.fill,2)
+    renderer.toneMappingExposure=cfg.exposure
+    playerLook.rimColor.value.set(cfg.rim[0]).multiplyScalar(cfg.rim[1])
     park.userData.setTime?.(time)
     scene.environmentIntensity=env
-    portrait.environmentIntensity=.72
+    sky.material.uniforms.gain.value=cfg.sky
+    probeUniforms.period.value=period
+    probeUniforms.zenith.value.fromArray(cfg.zenith)
+    probeUniforms.horizon.value.fromArray(cfg.horizon)
+    probeUniforms.ground.value.fromArray(cfg.ground)
+    probeUniforms.stands.value.fromArray(cfg.stands)
+    probeUniforms.sun.value.fromArray(cfg.sun)
+    probeUniforms.sunDir.value.fromArray(cfg.key,2).normalize()
+    probeUniforms.hasSky.value=0
+    bakeProbe()
     const ticket=++request
     const url=new URL('./venue/'+time+'.webp',import.meta.url).href
     loader.load(url,tex=>{
@@ -87,20 +175,15 @@ export function createLights(scene,portrait,renderer,park){
       tex.wrapS=T.RepeatWrapping
       tex.minFilter=T.LinearFilter
       tex.generateMipmaps=false
+      tex.anisotropy=renderer.capabilities.getMaxAnisotropy()
       sky.material.uniforms.world.value=tex
-      sky.material.uniforms.period.value=['day','sunset','night'].indexOf(time)
+      sky.material.uniforms.period.value=period
       sky.visible=true
+      probeUniforms.world.value=tex
+      probeUniforms.hasSky.value=1
+      bakeProbe()
       previous?.dispose()
       previous=tex
-      // Only prefilter a 512px version for the leather, helmet and chrome.
-      const sample=document.createElement('canvas')
-      sample.width=512;sample.height=256
-      sample.getContext('2d').drawImage(tex.image,0,0,512,256)
-      const map=new T.CanvasTexture(sample)
-      map.mapping=T.EquirectangularReflectionMapping
-      map.colorSpace=T.SRGBColorSpace
-      environment?.dispose()
-      scene.environment=portrait.environment=environment=map
     },undefined,()=>{if(request===ticket)sky.visible=false})
   }
   function setQuality(high){
@@ -120,10 +203,12 @@ export function createLights(scene,portrait,renderer,park){
     const z=wide?-37:plate?-9:Math.round(target.z/2)*2
     key.target.position.set(x,0,z)
     key.position.copy(origin).add(key.target.position)
+    fill.target.position.copy(key.target.position)
     if(camera.right!==extent){
       Object.assign(camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.1,far:205})
       camera.updateProjectionMatrix()
-      key.shadow.normalBias=wide?.052:close?.003:plate?.006:.022
+      key.shadow.normalBias=wide?.05:close?.006:plate?.015:.024
+      key.shadow.radius=wide?1.4:1.2
     }
   }
   return {setTime,setQuality,follow}

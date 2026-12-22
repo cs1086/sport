@@ -63,7 +63,7 @@ export function fieldMap(outline, rand) {
       c.rotate(PI/4*flip)
       for(let i=-12;i<=12;i++) {
         const x = i*7.86-3.93
-        c.fillStyle = i%2 ? 'rgba(11,59,29,.134)' : 'rgba(167,209,125,.059)'
+        c.fillStyle = i%2 ? 'rgba(11,59,29,.104)' : 'rgba(167,209,125,.047)'
         c.fillRect(x,-130,7.86,260)
         c.fillStyle = 'rgba(19,48,19,.09)'
         c.fillRect(x,-130,.095,260)

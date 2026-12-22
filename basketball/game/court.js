@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { crest, hardwood, lettering, paint } from './timber.js?v=sport5'
-import { buildStands, ledArtwork } from './stands.js?v=sport5'
+import { crest, hardwood, lettering, paint } from './timber.js?v=sport8'
+import { buildStands, ledArtwork } from './stands.js?v=sport8'
 
 const tau = Math.PI * 2
 const ink = '#091326'
@@ -61,7 +61,7 @@ function fixtures(parent, crowdMotion) {
       metal: new T.MeshPhongMaterial({specular:0x616568, shininess:32}),
       pad: new T.MeshPhongMaterial({specular:0x21252e, shininess:17}),
       light: new T.MeshBasicMaterial(),
-      fan: new T.MeshLambertMaterial({color:0x606477}),
+      fan: new T.MeshLambertMaterial({color:0x737a90}),
       net: new T.MeshLambertMaterial({emissive:0x70747c})
     }
     if (crowdMotion) {
@@ -82,20 +82,41 @@ function fixtures(parent, crowdMotion) {
   return {box,rod,oval,panel,finish}
 }
 
+// Fit an orthographic shadow frustum around the playable volume only, so the
+// 2048 map spends its texels on players, rim and stanchion.
+function fitShadow(light, min, max) {
+  const view = new T.Matrix4().lookAt(light.position, light.target.position, new T.Vector3(0,1,0))
+  view.setPosition(light.position).invert()
+  const lo = new T.Vector3(Infinity,Infinity,Infinity), hi = lo.clone().negate()
+  const corner = new T.Vector3()
+  for (let i=0;i<8;i++) {
+    corner.set(i&1?max.x:min.x, i&2?max.y:min.y, i&4?max.z:min.z).applyMatrix4(view)
+    lo.min(corner)
+    hi.max(corner)
+  }
+  Object.assign(light.shadow.camera,{left:lo.x,right:hi.x,bottom:lo.y,top:hi.y,near:-hi.z-1,far:-lo.z+1})
+  light.shadow.camera.updateProjectionMatrix()
+}
+
+// Warm broadcast key with a cool back light from the basket end. The camera
+// faces the basket, so the back light separates shoulders and hair from the
+// maple. A low warm kicker models faces turned toward the sideline.
 function lights(scene) {
-  const key = new T.DirectionalLight(0xfff6e8, 2.12)
-  key.position.set(-6,12,12)
+  const key = new T.DirectionalLight(0xffe4c4, 2.3)
+  key.position.set(-5.5,14,12.5)
   key.target.position.set(0,0,6)
   key.castShadow = true
   key.shadow.mapSize.set(2048,2048)
-  Object.assign(key.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:.1,far:34})
-  key.shadow.normalBias = .014
-  key.shadow.bias = -.00016
-  key.shadow.radius = 2.2
-  const rim = new T.DirectionalLight(0xd6e8ff, 1.45)
-  rim.position.set(6,7,-10)
-  scene.add(key, key.target, rim, new T.HemisphereLight(0xe3ebff,0xe4cfb6,.98))
-  scene.background = new T.Color(0x050910)
+  key.shadow.radius = 3.2
+  key.shadow.bias = -.00042
+  key.shadow.normalBias = .021
+  fitShadow(key, new T.Vector3(-8.2,0,-2.4), new T.Vector3(8.2,4.6,14))
+  const rim = new T.DirectionalLight(0xb3cdff, 2.1)
+  rim.position.set(4.5,9,-11)
+  const kicker = new T.DirectionalLight(0xffcf9e, .62)
+  kicker.position.set(10,3.4,8)
+  scene.add(key, key.target, rim, kicker, new T.HemisphereLight(0xaebfde,0x6a4628,.62))
+  scene.background = new T.Color(0x04070d)
 }
 
 // A wheeled, counterweighted pro stanchion. Leave both sides of the glass
