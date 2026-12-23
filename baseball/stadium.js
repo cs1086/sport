@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport29'
-import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport29'
+import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport30'
+import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport30'
 
 const { PI, sin, cos, hypot } = Math
 const CREAM = 0xfff3d7

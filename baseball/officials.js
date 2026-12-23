@@ -1,4 +1,4 @@
-import {makeUmpire} from './players.js?v=sport29'
+import {makeUmpire} from './players.js?v=sport30'
 
 // Strike three can also start a live steal. Only leave the wide shot
 // when the pitch ended the play here, including a two-strike foul bunt.

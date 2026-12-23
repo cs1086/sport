@@ -1,8 +1,8 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {newInventory,readInventory} from './capsule.mjs?v=sport29'
-import {claimsOf} from './campaigns.mjs?v=sport29'
-import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport29'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport29'
+import {newInventory,readInventory} from './capsule.mjs?v=sport30'
+import {claimsOf} from './campaigns.mjs?v=sport30'
+import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport30'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport30'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -39,6 +39,7 @@ export const SKILLS = {
   velocity: ['球威', '投球', '出手球速', 1, ' km/h'],
   break: ['變化幅度', '投球', '變化球位移', 1.25, '%'],
   stamina: ['續航力', '投球', '投手耐力', 2, '%'],
+  control: ['控球', '投球', '控球區間寬度', 5, '%'],
   power: ['打擊力道', '打擊', '擊球初速', .625, '%'],
   vision: ['打擊框', '打擊', '瞄準容許範圍', 1.25, '%'],
   speed: ['腳程', '跑壘', '跑壘及追球速度', .6, '%'],
@@ -82,7 +83,7 @@ export function traitsFor(s) {
   const ratio=k=>1+effect(k)/100
   return {run:+(7.7*ratio('speed')).toFixed(3),field:+(9.4*ratio('speed')).toFixed(3),
     reach:+(3.5+effect('glove')/100).toFixed(2),velocity:effect('velocity'),spin:ratio('break'),ride:s.break/SKILL_CAP,
-    endurance:ratio('stamina'),power:ratio('power'),vision:ratio('vision'),arm:ratio('arm')}
+    endurance:ratio('stamina'),control:ratio('control'),power:ratio('power'),vision:ratio('vision'),arm:ratio('arm')}
 }
 // The last km/h requires the player's own final training point, even
 // in a club with a fully upgraded pitching lab.
@@ -140,7 +141,7 @@ export function train(c,key,n=1) {
 }
 export const BUILDS={
   hitter:['強打者',['power','vision','power','speed','vision']],
-  pitcher:['王牌投手',['velocity','break','stamina','velocity','break']],
+  pitcher:['王牌投手',['velocity','control','break','stamina','velocity','control']],
   defender:['快腿守備',['speed','glove','arm','speed','vision']],
 }
 export function trainBuild(c,selection){
@@ -266,8 +267,10 @@ export function readCareer(raw) {
       available-=c.skills[k]
     }
   }else{
+    const requiredSkills=Object.keys(SKILLS).filter(k=>k!=='control')
     if(!validAmount(v.coins)||!validAmount(v.boughtPoints,MAX_BOUGHT)||!validRepertoire(v.pitches)||
-      Object.keys(SKILLS).some(k=>!validAmount(v.skills[k],SKILL_CAP)))invalid()
+      requiredSkills.some(k=>!validAmount(v.skills[k],SKILL_CAP))||
+      (v.skills.control!==undefined&&!validAmount(v.skills.control,SKILL_CAP)))invalid()
     c.inventory=readInventory(v.inventory)
     c.linked=claimsOf(v.linked)
     c.coins=v.coins;c.boughtPoints=v.boughtPoints;c.pitches=repertoire(v.pitches)

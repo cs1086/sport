@@ -95,12 +95,13 @@ export function celebration(scene){
     depthWrite:false,vertexColors:true,fog:false}))
   sparks.frustumCulled=false;sparks.visible=false;scene.add(sparks)
   return time=>{
-    sparks.visible=time>0&&time<1.85
+    sparks.visible=time>0&&time<5.6
     if(!sparks.visible)return
-    sparks.material.opacity=Math.min(1,(1.85-time)*2)
+    const wave=time%1.9
+    sparks.material.opacity=Math.min(1,(5.6-time)*1.4,Math.min(1,(1.9-wave)*1.9))
     for(let i=0;i<count;i++){
       const side=i%2?1:-1,delay=i%4<2?0:.35
-      const t=Math.max(0,time-delay-(i%11)*.021)
+      const t=Math.max(0,wave-delay-(i%11)*.021)
       const speed=35+((i*37)%18)
       const dir=side*(i%4<2?1:-1)
       pos.setXYZ(i,side*(i%4<2?35:22)+t*dir*(12+Math.sin(i*2.4)*4),

@@ -370,7 +370,7 @@ nav,#view{position:absolute;top:var(--top);right:var(--right);gap:8px}
   animation:banner-in .22s both cubic-bezier(.24,.84,.35,1)
 }
 #banner.hr{
-  color:#17130a;top:25%;padding:10px 40px 13px;
+  color:#17130a;top:calc(var(--top) + 10px);padding:8px 36px 11px;
   background:linear-gradient(120deg,#ffffff59 8%,transparent 8.2% 89%,#fff9 89.1%),linear-gradient(180deg,#ffe066,var(--gold) 70%,#f6b900);
   border:solid var(--paper);border-width:3px 0;box-shadow:0 6px 36px #ffce2378,0 4px var(--press)
 }

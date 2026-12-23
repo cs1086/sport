@@ -1,15 +1,15 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport29';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport29';
-import {jerseyFor} from './career.mjs?v=sport29';
-import {RELEASE_POINT, RELEASE_WINDOW} from './drills.mjs?v=sport29';
-import {onClay} from './physics.mjs?v=sport29';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport29';
-import {createBroadcast} from './broadcast.js?v=sport29';
-import {createLights} from './lighting.js?v=sport29';
-import {buildStadium} from './stadium.js?v=sport29';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport29';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport29';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport30';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport30';
+import {jerseyFor} from './career.mjs?v=sport30';
+import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport30';
+import {onClay} from './physics.mjs?v=sport30';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport30';
+import {createBroadcast} from './broadcast.js?v=sport30';
+import {createLights} from './lighting.js?v=sport30';
+import {buildStadium} from './stadium.js?v=sport30';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport30';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport30';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -26,6 +26,7 @@ const gaze=vec(0,1,0),plate=vec(0,1,0);
 let width,height,renderer,cardRenderer,park,defaultPositions,portraitModel;
 const portraits=new Map();
 let game,localId,selected='SS',side=1,lastPaint=0,prevSwing=0,lastMode='',view=0;
+let fieldYaw=0,fieldPitch=0,fieldSpin=0;
 const models=new Map(),dots=[];
 let umpires;
 let batMode=false;
@@ -46,11 +47,30 @@ function presentBall(now,game){
   const path=game.ballPath;
   const elapsed=reel?game.elapsed:shownTime=Math.max(shownTime,game.elapsed,Math.min(game.elapsed+.067,(now-phaseStart)/1000));
   const time=game.time+elapsed-game.elapsed;
-  if(game.meter&&!reel){
+  if((game.meter||game.pressed)&&!reel){
     const cue=$('#releaseCue');
-    const delta=game.duration-elapsed-game.windup*(1-RELEASE_POINT);
-    cue.style.setProperty('--pulse',String(clamp(1+delta*3.9,.27,3.3)));
-    cue.classList.toggle('inside',Math.abs(delta)<=RELEASE_WINDOW);
+    const windup=game.windup||1.28;
+    const u=game.pressed&&game.meterLock!=null?game.meterLock:clamp(1-(game.duration-elapsed)/windup,0,1);
+    const {pos,dir}=meterCursor(u);
+    const zone=game.meterZone||meterZone({control:game.pitcherControl??1});
+    const inGood=dir==='back'&&Math.abs(pos-zone.targetPos)<=zone.goodHalfPos;
+    const inPerfect=dir==='back'&&Math.abs(pos-zone.targetPos)<=zone.perfectHalfPos;
+    cue.style.setProperty('--needle',(pos*100).toFixed(2)+'%');
+    cue.style.setProperty('--zone-left',((zone.targetPos-zone.goodHalfPos)*100).toFixed(2)+'%');
+    cue.style.setProperty('--zone-width',(zone.goodHalfPos*200).toFixed(2)+'%');
+    cue.style.setProperty('--perfect-left',((zone.targetPos-zone.perfectHalfPos)*100).toFixed(2)+'%');
+    cue.style.setProperty('--perfect-width',(zone.perfectHalfPos*200).toFixed(2)+'%');
+    cue.dataset.dir=dir;
+    cue.dataset.locked=game.pressed?'true':'false';
+    cue.classList.toggle('inside',inGood);
+    cue.classList.toggle('perfect',inPerfect);
+    cue.classList.toggle('peak',!game.pressed&&Math.abs(u-METER_PEAK)<.055);
+    const tag=cue.querySelector('.meter-tag');
+    if(tag){
+      const label=game.pressed?(inPerfect?'完美控球！':inGood?'精準控球':dir==='up'?'太早出手':pos>zone.targetPos?'偏早出手':'偏晚出手'):
+        dir==='up'?'蓄力中 →':inPerfect?'完美！出手！':inGood?'區間內！按出手':'◀ 折返進區間出手';
+      if(tag.textContent!==label)tag.textContent=label;
+    }
   }
   if(game.phase==='result'&&game.pitch?.bodyHit)
     return {...game,elapsed,time,ball:deflectedPitch(game.pitch,elapsed)};
@@ -321,7 +341,33 @@ export function choose(team,pos){
   if(changed||portraitModel!==portraits.get(side+selected))updateCard();
   placeLobby();draw(performance.now(),true);
 }
-export function switchCamera(){view=(view+1)%2;lastMode='';return view;}
+export function switchCamera(){
+  view=(view+1)%2;
+  if(view===0){fieldYaw=0;fieldPitch=0;}
+  lastMode='';
+  return view;
+}
+export function rotateFieldCamera(dYaw,dPitch=0){
+  fieldYaw+=dYaw;
+  fieldPitch=clamp(fieldPitch+dPitch,-.22,.35);
+}
+export function setFieldSpin(dir){fieldSpin=dir;}
+export function resetFieldCamera(towardBall=false){
+  if(towardBall&&game&&inPlay(game)){
+    const me=game.players.find(p=>p.id===localId);
+    if(me&&defaultPositions){
+      const base=defaultPositions[me.pos];
+      const baseToward=me.pos==='C'?Math.PI:Math.atan2(base[0],base[1]);
+      const targetToward=Math.atan2(me.x-game.ball.x,me.y-game.ball.y);
+      const diff=Math.atan2(Math.sin(targetToward-(baseToward+fieldYaw)),Math.cos(targetToward-(baseToward+fieldYaw)));
+      fieldYaw+=diff;
+      fieldPitch=0;
+      return;
+    }
+  }
+  fieldYaw=0;fieldPitch=0;
+}
+export const fieldCameraAngle=()=>fieldYaw;
 export const reversed=()=>lastMode==='mound'||lastMode==='strikeout'&&!view&&game?.pitcher===localId;
 export function movement(x,y){
   return [x*directions.right[0]+y*directions.up[0],x*directions.right[1]+y*directions.up[1]];
@@ -408,7 +454,7 @@ function track(g,me,dt,pull=0){
     center.set(b.x,Math.max(.83,b.z),-b.y);
     const distance=goal.distanceTo(center);
     fov=clamp(2*Math.atan((span*.50*widen)/distance)*180/Math.PI,9,68);
-  }else if(mode==='field'&&me.id===g.pitcher&&live&&!g.pitch){
+  }else if(mode==='field'&&me.id===g.pitcher&&live&&!g.pitch&&Math.abs(fieldYaw)<.01){
     // On a pickoff, look down the throw so even a portrait screen can
     // frame the runner. Stay with the tag when the ball reaches the bag.
     const end=g.phase==='pickoff'?bag(g.throwBase):g.ball;
@@ -417,16 +463,20 @@ function track(g,me,dt,pull=0){
     goal.set(x+14*(me.x-end.x)/length,15,14*(end.y-me.y)/length-y);
     center.set(x,.8,-y);
   }else if(mode==='field'){
+    if(fieldSpin&&!reel)fieldYaw+=fieldSpin*2.4*dt;
     const deltaX=me.x,deltaY=me.y;
     const base=defaultPositions[me.pos];
-    const toward=me.pos==='C'?Math.PI:Math.atan2(base[0],base[1]);
+    const baseToward=me.pos==='C'?Math.PI:Math.atan2(base[0],base[1]);
+    const toward=baseToward+fieldYaw;
     const dx=Math.sin(toward),dy=Math.cos(toward);
-    const amount=live?Math.min(1,20/Math.max(1,Math.hypot(g.ball.x-deltaX,g.ball.y-deltaY))):0;
+    const custom=Math.abs(fieldYaw)>.01||Math.abs(fieldPitch)>.01;
+    const amount=live&&!custom?Math.min(1,20/Math.max(1,Math.hypot(g.ball.x-deltaX,g.ball.y-deltaY))):0;
     const tx=deltaX+(g.ball.x-deltaX)*amount*.34;
     const ty=deltaY+(g.ball.y-deltaY)*amount*.34;
     const dist=live?14:5.55;
-    center.set(tx-dx*(live?1:2.6),live?.8:1.0,-ty+dy*(live?1:2.6));
-    goal.set(tx+dx*dist,live?13:3.28,-ty-dy*dist);
+    const elev=clamp((live?13:3.28)+fieldPitch*(live?10:4.5),2.1,22);
+    center.set(tx-dx*(live?(custom?2.4:1):2.6),live?(custom?1.05:.8):1.0,-ty+dy*(live?(custom?2.4:1):2.6));
+    goal.set(tx+dx*dist,elev,-ty-dy*dist);
   }else if(mode==='running'){
     const r=runner;
     if(r){
@@ -464,7 +514,8 @@ function track(g,me,dt,pull=0){
     fov=mobile?78:59;
   }
   const switchBox=mode==='mound'&&camera.position.x*goal.x<0;
-  const alpha=!switchBox&&lastMode===mode&&mode!=='delivery'&&!reduced.matches?1-Math.exp(-dt*(mode==='field'?12:9)):1;
+  const customField=mode==='field'&&(Math.abs(fieldYaw)>.01||Math.abs(fieldPitch)>.01||fieldSpin!==0);
+  const alpha=!switchBox&&lastMode===mode&&mode!=='delivery'&&!reduced.matches?1-Math.exp(-dt*(customField?20:mode==='field'?12:9)):1;
   lastMode=mode;
   camera.position.lerp(goal,alpha);look.lerp(center,alpha);
   camera.fov=fov;
@@ -507,6 +558,82 @@ function awardRunner(g,id){
   const part=distance/Math.hypot(to.x-from.x,to.y-from.y);
   return {x:from.x+(to.x-from.x)*part,y:from.y+(to.y-from.y)*part,
     progress:base+part,target:forced?base+1:base};
+}
+function trotPoint(progress){
+  const p=clamp(progress,0,4);
+  const i=Math.min(3,Math.floor(p)),f=p-i;
+  const a=bag(i),b=bag(i+1);
+  // Gently bow outward between corners so runners arc realistically around the bases.
+  const midX=a.x+(b.x-a.x)*f,midY=a.y+(b.y-a.y)*f;
+  const cx=0,cy=bag(1).y;
+  const ox=midX-cx,oy=midY-cy,olen=Math.hypot(ox,oy)||1;
+  const bow=Math.sin(Math.PI*f)*.85;
+  return {x:midX+ox/olen*bow,y:midY+oy/olen*bow};
+}
+function trotRunner(g,id){
+  const list=g.homerTrot;
+  if(!list||g.phase!=='result')return null;
+  const idx=list.findIndex(r=>r.id===id);
+  if(idx<0)return null;
+  const entry=list[idx];
+  const batterEntry=list.find(r=>r.id===g.batter)||list.at(-1);
+  const hr=g.ballPath?.homeRun;
+  const delay=hr?Math.min(.85,Math.max(.25,(hr.seats-hr.wall)*.52)):.25;
+  const runSpan=Math.max(3.2,(g.duration-.85)-delay);
+  const rate=(4-batterEntry.from)/runSpan;
+  const raw=entry.from+Math.max(0,g.elapsed-delay)*rate;
+  if(raw>=4){
+    if(id===g.batter)return {x:.1,y:.25,progress:4,target:4,trot:true,cheering:true,yaw:Math.atan2(4.5,-4.65)};
+    const slot=list.filter(r=>r.id!==g.batter).findIndex(r=>r.id===id);
+    return {x:-1.4-slot*1.05,y:.5+slot*.75,progress:4,target:4,trot:true,cheering:true,yaw:Math.atan2(4.6+slot*1.05,-4.4-slot*.75)};
+  }
+  const cur=trotPoint(raw);
+  const ahead=trotPoint(Math.min(4,raw+.03));
+  return {x:cur.x,y:cur.y,progress:raw,target:4,trot:true,cheering:false,yaw:Math.atan2(ahead.x-cur.x,cur.y-ahead.y)};
+}
+function showHomer(g,dt){
+  const path=g.ballPath?.homeRun,b=g.ball;
+  const delay=path?path.seats-path.wall+.04:0;
+  const batterTrot=g.homerTrot&&(trotRunner(g,g.batter)||trotRunner(g,g.homerTrot.at(-1).id));
+  const watchEnd=path?Math.min(1.0,Math.max(.52,path.seats-path.wall+.1)):.42;
+  if(!batterTrot||g.elapsed<watchEnd){
+    const p=reduced.matches||!path?1:ease((g.elapsed-delay)/1.18);
+    const focus=1-p;
+    camera.position.set(b.x*.56*focus,6-1.7*p,5.3*p-b.y*.56*focus);
+    look.set(b.x*focus,Math.max(4.8,b.z)*focus+p*19,-95*p-b.y*focus);
+    camera.fov=(width<650||camera.aspect<1?42:24)+p*22;
+    camera.lookAt(look);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    lastMode='homer';batMode=false;
+    return;
+  }
+  const cx=0,cy=bag(1).y;
+  const plateGoalX=4.6,plateGoalY=2.35,plateGoalZ=-4.9;
+  const plateLookX=.1,plateLookY=1.22,plateLookZ=-.25;
+  if(batterTrot.cheering){
+    goal.set(plateGoalX,plateGoalY,plateGoalZ);
+    center.set(plateLookX,plateLookY,plateLookZ);
+  }else{
+    const rx=batterTrot.x,ry=batterTrot.y;
+    const aheadPt=trotPoint(Math.min(4,batterTrot.progress+.06));
+    let tx=aheadPt.x-rx,ty=aheadPt.y-ry;
+    const tlen=Math.hypot(tx,ty)||1;
+    tx/=tlen;ty/=tlen;
+    let ix=cx-rx,iy=cy-ry;
+    const ilen=Math.hypot(ix,iy)||1;
+    ix/=ilen;iy/=ilen;
+    const ox=rx+tx*6.8+ix*5.6;
+    const oy=ry+ty*6.8+iy*5.6;
+    const plateMix=ease((batterTrot.progress-3.5)/.5);
+    goal.set(ox*(1-plateMix)+plateGoalX*plateMix,2.85*(1-plateMix)+plateGoalY*plateMix,-oy*(1-plateMix)+plateGoalZ*plateMix);
+    center.set(rx*(1-plateMix)+plateLookX*plateMix,1.18*(1-plateMix)+plateLookY*plateMix,-ry*(1-plateMix)+plateLookZ*plateMix);
+  }
+  const posBlend=reduced.matches||lastMode!=='homerTrot'||dt<=.001?1:1-Math.exp(-dt*16);
+  const lookBlend=reduced.matches||lastMode!=='homerTrot'||dt<=.001?1:1-Math.exp(-dt*28);
+  camera.position.lerp(goal,posBlend);
+  look.lerp(center,lookBlend);
+  camera.fov=width<650||camera.aspect<1?50:42;
+  camera.lookAt(look);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  lastMode='homerTrot';batMode=false;
 }
 function showWalk(g){
   const runner=awardRunner(g,g.batter);
@@ -609,7 +736,11 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
   // poses. The feet advance the same distance at any display refresh rate.
   const mobile=pose==='ready'||pose==='idle'||pose==='catch'||pose==='throw';
   const distance=m*blend;
-  if(reset||!mobile){
+  if(motion.trotProgress!=null){
+    // Keep the home run trot in a crisp, rhythmic jog even across frame jumps.
+    player.gait=.86;
+    player.stride=(motion.trotProgress*18)%(2*Math.PI);
+  }else if(reset||!mobile){
     player.gait=player.stride=0;
   }else if(dt>0){
     const moving=Math.min(1,distance/(dt*2));
@@ -617,7 +748,7 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
     if(player.gait<.005)player.gait=0;
     player.stride=(player.stride+distance*1.6)%(2*Math.PI);
   }
-  const facing=player.gait>.17&&m>.001&&pose!=='throw'&&!motion.receiving?Math.atan2(x-ox,oy-y):yaw;
+  const facing=motion.trotProgress!=null?yaw:player.gait>.17&&m>.001&&pose!=='throw'&&!motion.receiving?Math.atan2(x-ox,oy-y):yaw;
   if(reset||pose==='batter'||pose==='swing'||pose==='pitch')obj.rotation.y=facing;
   else obj.rotation.y+=Math.atan2(Math.sin(facing-obj.rotation.y),Math.cos(facing-obj.rotation.y))*(1-Math.exp(-dt*(pose==='throw'?38:22)));
   motion.reset=reset;
@@ -700,19 +831,7 @@ function renderScene(now,force,game){
     if(!me)return;
     const result=g.phase==='result'||g.phase==='over';
     const homer=g.phase==='result'&&/^(場內)?全壘打/.test(g.message);
-    if(homer){
-      const path=g.ballPath?.homeRun, b=g.ball;
-      const delay=path?path.seats-path.wall+.04:0;
-      const p=reduced.matches||!path?1:ease((g.elapsed-delay)/1.18);
-      const focus=1-p;
-      // Stay on the ball as it clears the rail. Widen into the stadium
-      // celebration only after it reaches the spectator bank.
-      camera.position.set(b.x*.56*focus,6-1.7*p,5.3*p-b.y*.56*focus);
-      camera.lookAt(b.x*focus,Math.max(4.8,b.z)*focus+p*19,-95*p-b.y*focus);
-      camera.fov=(width<650||camera.aspect<1?42:24)+p*22;
-      camera.updateProjectionMatrix();camera.updateMatrixWorld();
-      lastMode='homer';
-    }
+    if(homer)showHomer(g,dt);
     const hit=inPlay(g);
     // Cut on the same authoritative tick as the HUD's pitch marker.
     const punch=strikeoutCloseup(game);
@@ -750,7 +869,7 @@ function renderScene(now,force,game){
       const settling=decision&&g.time-decision.at<(ruling?.75:.24);
       const retired=decision&&{x:decision.rx,y:decision.ry,progress:decision.progress,target:decision.base};
       const r=attack&&!(batter&&(followThrough(g)||brushback))&&
-        (walk?awardRunner(walk,p.id):g.runners.find(rr=>rr.id===p.id)||retired);
+        (walk?awardRunner(walk,p.id):g.homerTrot?trotRunner(g,p.id):g.runners.find(rr=>rr.id===p.id)||retired);
       if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul&&!walk&&!punch))continue;
       if(g.practice&&g.practice.kind!=='pitch'&&!attack&&!['P','C'].includes(p.pos))continue;
       if(!attack&&p.pos==='C'&&((batMode&&!reversed()&&lastMode!=='dugout')||homer))continue;
@@ -777,7 +896,9 @@ function renderScene(now,force,game){
         if(model.jump<.005)model.jump=0;
       }
       if(r){
-        pose=r.sliding||settling&&decision.sliding?'slide':'idle';
+        pose=r.cheering?'cheer':r.sliding||settling&&decision.sliding?'slide':'idle';
+        if(r.trot&&!r.cheering)motion.trotProgress=r.progress;
+        if(r.trot&&r.yaw!=null)yaw=r.yaw;
         const start=g.stealReport?.from;
         motion.plant=stealPlant(start,r,decision,g.time);
         if(motion.plant){
@@ -1061,7 +1182,7 @@ function renderScene(now,force,game){
     }
   }
   gaze.copy(ball.visible?ball.position:plate);
-  effects(!reduced.matches&&game?.phase==='result'&&lastMode==='homer'?game.elapsed:0);
+  effects(!reduced.matches&&game?.phase==='result'&&(lastMode==='homer'||lastMode==='homerTrot')?game.elapsed:0);
   if(!reduced.matches){
     const cheer=game&&(game.phase==='result'&&/安打|全壘打|三振|接殺|得分|盜壘成功/.test(game.message)?1:
       game.phase==='play'||game.phase==='throw'?.76:game.phase==='foul'||game.phase==='pickoff'?.34:0);
@@ -1072,9 +1193,12 @@ function renderScene(now,force,game){
 }
 export function frame(g,id) {
   if(!g){
-    game=null;lastMode='';view=0;pendingSwing=false;
+    game=null;lastMode='';view=0;fieldYaw=0;fieldPitch=0;fieldSpin=0;pendingSwing=false;
     if(renderer){resize();park.userData.setScore?.(0,0,1);}
     return;
+  }
+  if(g.phase==='ready'&&game&&(game.phase==='result'||game.phase==='over')){
+    fieldYaw=0;fieldPitch=0;
   }
   {
     const start=performance.now()-g.elapsed*1000;

@@ -1,11 +1,11 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport29'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport30'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport29'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport30'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport29'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport29'
-import {INSIDE_LIMIT,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport29'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport30'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport30'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport30'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -377,7 +377,7 @@ export class Game {
       p.control.gloveUntil = p.control.reachUntil = p.control.movingUntil = 0
     }
     this.pitch = this.landing = this.throwBase = this.play = this.foul = this.ballPath = null
-    this.delivery = this.releaseReport = null
+    this.delivery = this.releaseReport = this.homerTrot = null
     this.windup = WINDUP
     this.umpireCalls = []
     this.stealReport = this.pickup = this.impact = null
@@ -496,8 +496,18 @@ export class Game {
       const quick = !!this.runners.length && msg.quick === true
       p.activity.add(this.inning)
       this.delivery = { type: c.pitchType, aim: [...c.aim], power: c.power, quick }
-      if(this.solo&&(this.practice?.kind==='pitch'||msg.meter===true))this.delivery.meter=true
-      this.windup = quick ? SLIDE_STEP : WINDUP
+      if(this.practice?.kind==='pitch'||msg.meter===true){
+        this.delivery.meter=true
+        this.delivery.zone=meterZone({
+          control:this.pitcher.ratings.control,
+          type:c.pitchType,
+          rank:this.pitcher.pitches[c.pitchType]||1,
+          power:c.power,
+          freshness:this.condition.freshness,
+          quick,
+        })
+      }
+      this.windup = this.delivery.meter ? (quick ? METER_QUICK : METER_WINDUP) : (quick ? SLIDE_STEP : WINDUP)
       this.duration = this.elapsed + this.windup
     } else if (msg.act === 'bunt' && p === this.batter && !this.swung && typeof msg.held === 'boolean' &&
       (this.phase === 'ready' || (this.phase === 'pitch' && this.elapsed < this.pitch.duration))) {
@@ -646,7 +656,9 @@ export class Game {
           if(pending?.meter){
             const leftBox=this.batter.batHand==='L'
             const {aim,...report}=releaseAt(pending,this.windup,
-              this.practice||leftBox?-1.5:INSIDE_LIMIT,!this.practice&&leftBox?-INSIDE_LIMIT:1.5)
+              this.practice||leftBox?-1.5:INSIDE_LIMIT,!this.practice&&leftBox?-INSIDE_LIMIT:1.5,
+              {control:this.pitcher.ratings.control,rank:this.pitcher.pitches[pending.type]||1,freshness:this.condition.freshness})
+            if(!this.solo)report.boost=Math.min(0,report.boost)
             this.releaseReport=report
             this.startPitch(pending.type,aim,pending.power,pending.quick)
           }else if (pending) this.startPitch(pending.type, pending.aim, pending.power, pending.quick)
@@ -1864,6 +1876,11 @@ export class Game {
     }
     this.signal(4, 'homer')
     const scoring = [...this.play.pending, ...this.runners]
+    this.homerTrot = !this.practice ? scoring.map(r => ({
+      id: r.id,
+      from: clamp(r.progress, r.start, 3.92),
+      start: r.start,
+    })) : null
     for (const r of scoring) this.scoreRun(r)
     this.runners = []
     this.stats[this.batter.id].h++
@@ -1938,7 +1955,8 @@ export class Game {
     this.log.length = Math.min(this.log.length, 12)
     this.holder = this.throwBase = this.landing = this.play = null
     const hr=this.ballPath?.homeRun
-    this.phaseFor('result', this.walkFrom?2.48:hr?Math.max(1.85,hr.seats-hr.wall+1.15):this.practice?1.38:endAtBat || message.includes('盜壘') ? 1.85 : 0.95)
+    const hrTime=this.homerTrot?Math.max(5.8,(hr?hr.seats-hr.wall:0)+5.1):hr?Math.max(1.85,hr.seats-hr.wall+1.15):0
+    this.phaseFor('result', this.walkFrom?2.48:hrTime||(this.practice?1.38:endAtBat || message.includes('盜壘') ? 1.85 : 0.95))
   }
 
   nextPlay() {
@@ -1993,6 +2011,20 @@ export class Game {
     if(!this.solo&&mine)frame={...frame,traits:{run:mine.run,field:mine.field,reach:mine.reach}}
     if(id===this.catcher.id||id===this.pitcher.id){
       const view={...frame,pitchRanks:{...this.pitcher.pitches}}
+      if(id===this.pitcher.id){
+        view.pitcherControl=this.pitcher.ratings.control
+        if(this.delivery?.meter){
+          view.meter=this.delivery.press==null
+          view.pressed=this.delivery.press!=null
+          view.meterLock=this.delivery.press!=null?clamp(this.delivery.press/this.windup,0,1):null
+          view.meterZone=this.delivery.zone&&{
+            targetPos:this.delivery.zone.targetPos,
+            goodHalfPos:this.delivery.zone.goodHalfPos,
+            perfectHalfPos:this.delivery.zone.perfectHalfPos,
+          }
+        }
+        if(this.releaseReport)view.releaseReport={...this.releaseReport}
+      }
       if(this.canIntentionallyWalk(this.byId.get(id)))view.walkToken=this.walkToken
       if(this.phase==='ready'&&this.pitchCall)view.pitchCall={...this.pitchCall,aim:[...this.pitchCall.aim]}
       return view
@@ -2016,9 +2048,13 @@ export class Game {
       ...(this.league?{order:this.order.map(ids=>[...ids]),nextIndex:[...this.cursors]}:{}),
       matchId:this.matchId, sequence:this.sequence, difficulty:this.difficulty, autoAim:this.autoAim, rankingSeason:this.rankingSeason, clubs:[...this.clubs], league:this.league,
       ...(this.walkFrom && this.phase==='result'?{walkFrom:[...this.walkFrom]}:{}),
+      ...(this.homerTrot && this.phase==='result'?{homerTrot:this.homerTrot.map(r=>({...r}))}:{}),
       ...(this.practice?{practice:drillState(this.practice,this.phase==='over')}:{}),
-      ...(this.solo?{solo:true,meter:!!this.delivery?.meter&&this.delivery.press==null,
-        pressed:this.delivery?.press!=null,releaseReport:this.releaseReport&&{...this.releaseReport}}:{}),
+      ...(this.solo?{solo:true,pitcherControl:this.pitcher.ratings.control,meter:!!this.delivery?.meter&&this.delivery.press==null,
+        pressed:!!this.delivery?.meter&&this.delivery.press!=null,
+        meterLock:this.delivery?.meter&&this.delivery.press!=null?clamp(this.delivery.press/this.windup,0,1):null,
+        meterZone:this.delivery?.zone?{targetPos:this.delivery.zone.targetPos,goodHalfPos:this.delivery.zone.goodHalfPos,perfectHalfPos:this.delivery.zone.perfectHalfPos}:null,
+        releaseReport:this.releaseReport&&{...this.releaseReport}}:{}),
       jersey:this.jersey, ...(this.stance?{stance:this.stance}:{}), condition:{...this.condition}, vision:this.batter.ratings.vision,
       line:this.line.map(row=>[...row]), errors:[...this.errors],
       traits:ratings ? {run:ratings.run,field:ratings.field,reach:ratings.reach} : traits,

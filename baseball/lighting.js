@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {playerLook} from './players.js?v=sport29'
+import {playerLook} from './players.js?v=sport30'
 
 // All hues are specified in display sRGB. Shader math and light mixing stay
 // linear and the renderer applies one tone curve. Warm key against a cool fill at
