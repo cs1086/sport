@@ -1,11 +1,11 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport31'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport32'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport31'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport32'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport31'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport31'
-import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport31'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport32'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport32'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport32'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -73,10 +73,52 @@ const at = ([x, y], z = 0) => ({ x, y, z })
 export const bag = n => at(BAGS[n])
 const mix = (a, b, t) => a + (b - a) * t
 const infieldThrowSpeed = (range, arm = 1) => (29 + 9.8 * clamp((range - 6) / 22, 0, 1)) * arm
+// Determine whether the fielder must brake off-balance momentum ("brace")
+// and/or take a crow-hop ("hop") for a long throw before whipping the arm.
+function throwFootwork(fielder, end, range, held = 0, transfer = 0, plant = 0, quick = false, catchVel = null) {
+  if (quick || transfer || !end || range < .5) {
+    return { brace: 0, hop: 0, setup: 0, footwork: null, momentumYaw: null }
+  }
+  const dx = (end.x - fielder.x) / range, dy = (end.y - fielder.y) / range
+  const liveVx = fielder.vx || 0, liveVy = fielder.vy || 0
+  const carry = catchVel ? Math.exp(-held / .38) : 0
+  const catchVx = (catchVel?.x || 0) * carry, catchVy = (catchVel?.y || 0) * carry
+  const useLive = Math.hypot(liveVx, liveVy) >= Math.hypot(catchVx, catchVy)
+  const vx = useLive ? liveVx : catchVx, vy = useLive ? liveVy : catchVy
+  const speed = Math.hypot(vx, vy)
+  const speedNorm = clamp((speed - 1.4) / 6.0, 0, 1)
+  const align = speed > 1e-4 ? (vx * dx + vy * dy) / speed : 1
+  const wrongDir = clamp((.45 - align) / 1.45, 0, 1)
+  let brace = speedNorm * wrongDir
+  if ((fielder.jump || 0) > .05) brace = Math.max(brace, .45)
+  const momentumYaw = brace > .15 && speed > 1e-4 ? Math.atan2(vx, -vy) : null
+  const outfield = OUTFIELD.has(fielder.pos)
+  const hop = outfield
+    ? clamp((range - 16) / 34, .35, 1)
+    : clamp((range - 28) / 18, 0, 1)
+  if (outfield) {
+    const extraPlant = Math.max(plant, brace > .15 ? .14 + .32 * brace : 0)
+    const windup = Math.max(.18, .72 + extraPlant - held)
+    const setup = clamp(windup * (brace > .15 ? .58 : .48) + (extraPlant > 0 ? .06 : 0), 0, Math.max(0, windup - .14))
+    const hasBrace = brace > .15 && setup > .08
+    const hasHop = hop > .08 && windup > .22
+    const footwork = hasBrace && hasHop ? 'both' : hasBrace ? 'brace' : hasHop ? 'hop' : null
+    return { brace: hasBrace ? brace : 0, hop: hasHop ? hop : 0, setup, windup, footwork, momentumYaw }
+  }
+  const braceTime = brace > .15 ? .12 + .28 * brace : 0
+  const hopTime = hop > .05 ? .10 + .18 * hop : 0
+  const prepHeld = brace > .15 && useLive ? 0 : held
+  const setup = braceTime + Math.max(0, hopTime + plant * .35 - prepHeld * .75)
+  const hasBrace = brace > .15 && braceTime > .05
+  const hasHop = hop > .05 && setup - braceTime > .05
+  const footwork = hasBrace && hasHop ? 'both' : hasBrace ? 'brace' : hasHop ? 'hop' : null
+  return { brace: hasBrace ? brace : 0, hop: hasHop ? hop : 0, setup, prepHeld, footwork, momentumYaw }
+}
 // Count time already spent securing the ball. A late button press still
 // needs a real arm action, and every throw builds speed then slows in air.
-function throwTiming(fielder, range, held = 0, transfer = 0, plant = 0, quick = false) {
+function throwTiming(fielder, range, held = 0, transfer = 0, plant = 0, quick = false, end = null, catchVel = null) {
   const arm = fielder.ratings?.arm || 1
+  const fw = throwFootwork(fielder, end, range, held, transfer, plant, quick, catchVel)
   const build = (windup, flight, speed, accel = THROW_ACCEL) => {
     const dragRate = THROW_DRAG_COEFF * speed
     const accelTau = clamp(flight * .018, .009, .02)
@@ -87,6 +129,11 @@ function throwTiming(fielder, range, held = 0, transfer = 0, plant = 0, quick = 
       dragRate,
       accel,
       accelTau,
+      setup: fw.setup || 0,
+      brace: fw.brace || 0,
+      hop: fw.hop || 0,
+      footwork: fw.footwork || null,
+      ...(fw.momentumYaw != null && { momentumYaw: fw.momentumYaw }),
     }
   }
   if (transfer) {
@@ -102,14 +149,14 @@ function throwTiming(fielder, range, held = 0, transfer = 0, plant = 0, quick = 
     return build(windup, Math.max(.07, range / speed), speed, .42)
   }
   if (!OUTFIELD.has(fielder.pos)) {
-    // Infielders gather, plant and accelerate the arm scaled to throw distance.
-    const baseWindup = clamp(.16 + range * .0038, .16, .28) + plant * .35
-    const windup = Math.max(.11, baseWindup - held)
+    // Infielders stabilize off-balance momentum or crow-hop on long throws before the arm whip.
+    const armWindup = Math.max(.11, clamp(.16 + range * .0038, .16, .28) - (fw.prepHeld ?? held))
+    const windup = fw.setup + armWindup
     const speed = infieldThrowSpeed(range, arm)
     const flight = Math.max(.09, range / speed)
     return build(windup, flight, speed)
   }
-  const windup = Math.max(.18, .72 + plant - held)
+  const windup = fw.windup ?? Math.max(.18, .72 + plant - held)
   const speed = 28 * arm
   const flight = Math.max(.1, range / speed)
   return build(windup, flight, speed)
@@ -363,7 +410,7 @@ export class Game {
       if(BETA)for(const key of pitchTypes)activeRanks[key] ||= 1
       return {
         ratings, team, pos, level, pitches:activeRanks, activity:new Set(), bot: !human, id: human?.id ?? ('cpu-' + team + '-' + pos),
-        name: human?.name ?? CLUBS[this.clubs[team]].players[i], glove: false, jump: 0,
+        name: human?.name ?? CLUBS[this.clubs[team]].players[i], glove: false, jump: 0, vx: 0, vy: 0,
         throwHand:'R',armSlot:'overhand',batHand:'R',
         control: controls(), ...at(START[pos]),
       }
@@ -431,6 +478,8 @@ export class Game {
       p.jumpAt = -1
       p.lunge = null
       p.diveAt = -2
+      p.vx = 0
+      p.vy = 0
       p.control.gloveUntil = p.control.reachUntil = p.control.movingUntil = 0
     }
     this.pitch = this.landing = this.throwBase = this.play = this.foul = this.ballPath = null
@@ -1407,6 +1456,23 @@ export class Game {
     const target = pursuit ? this.ball : this.landing
     if (chasing && this.ballPath.launch) this.readHop()
     for (const p of this.defense) {
+      const prevX = p.x, prevY = p.y
+      this.stepDefender(p, dt, play, chasing, pursuit, chaser, away, target)
+      const ivx = (p.x - prevX) / dt, ivy = (p.y - prevY) / dt
+      if (Math.abs(ivx) > .01 || Math.abs(ivy) > .01) {
+        const alpha = Math.min(1, dt / .06)
+        p.vx += (ivx - p.vx) * alpha
+        p.vy += (ivy - p.vy) * alpha
+      } else {
+        const decay = Math.exp(-dt / .18)
+        p.vx *= decay
+        p.vy *= decay
+        if (Math.hypot(p.vx, p.vy) < .05) p.vx = p.vy = 0
+      }
+    }
+  }
+
+  stepDefender(p, dt, play, chasing, pursuit, chaser, away, target) {
       const c = p.control
       p.glove = !!p.lunge || p.jump > 0 || Math.max(c.gloveUntil, c.reachUntil) > this.time
       if (p.lunge) {
@@ -1419,47 +1485,47 @@ export class Game {
           p.y = clamp(p.y + p.lunge.dy * step, -13, 102)
           stayInside(p,1.12)
         }
-        continue
+        return
       }
       if (play?.chaseId && this.holder === p.id && p.bot) {
         const runner = this.runners.find(r => r.id === play.chaseId)
         if (runner && runner.progress !== runner.target) {
           moveTo(p, runner, FIELD_SPEED * dt)
-          continue
+          return
         }
         play.chaseId = null
       }
       if (play?.carryBase && this.holder === p.id) {
         if (p.bot || c.movingUntil <= this.time || !(c.vx || c.vy)) {
           moveTo(p, bag(play.carryBase), FIELD_SPEED * dt)
-          continue
+          return
         }
         play.carryBase = null
       }
       if (!p.bot) {
         // Plant the thrower's feet until the ball leaves the hand.
-        if (this.phase === 'throw' && p.id === play.thrower && this.elapsed < this.ballPath.windup) continue
+        if (this.phase === 'throw' && p.id === play.thrower && this.elapsed < this.ballPath.windup) return
         if (c.movingUntil > this.time && (play || (p !== this.pitcher && p !== this.catcher))) {
           p.x = clamp(p.x + c.vx * p.ratings.field * dt, -94, 94)
           p.y = clamp(p.y + c.vy * p.ratings.field * dt, -13, 102)
           stayInside(p)
         }
-        continue
+        return
       }
       if (!play) {
         const n = BASE_FOR[p.pos]
         if (n && this.runners.some(r => r.stealing ? r.target === n : this.phase === 'ready' && r.start === n)) {
           moveTo(p, bag(n), FIELD_SPEED * dt)
         }
-        continue
+        return
       }
-      if (this.holder === p.id) continue
+      if (this.holder === p.id) return
       if (this.phase === 'throw' && p.id === play.thrower) {
         if (play.rundownId) {
           const trapped = this.runners.find(r => r.id === play.rundownId)
           if (trapped && distance(p, trapped) > 2.4) moveTo(p, trapped, FIELD_SPEED * dt)
         }
-        continue
+        return
       }
       if (this.phase === 'held' && play.rundownId) {
         // The trailing glove stays on the line. The other fielder creeps
@@ -1467,9 +1533,9 @@ export class Game {
         if (p.id === play.closeId) {
           const trapped = this.runners.find(r => r.id === play.rundownId)
           if (trapped) moveTo(p, trapped, 4 * dt)
-          continue
+          return
         }
-        if (p.id === play.thrower) continue
+        if (p.id === play.thrower) return
       }
       let goal = null
       if (p === chaser || (pursuit && p === play.backup)) {
@@ -1496,7 +1562,6 @@ export class Game {
         moveTo(p, goal, speed * dt * firstStep)
         stayInside(p)
       }
-    }
   }
 
   sampleContact(play, elapsed) {
@@ -1583,6 +1648,7 @@ export class Game {
     this.pickup = { ...this.ball, at: this.time, readyAt, id: f.id, from: this.phase }
     this.holder = f.id
     this.play.plant=this.plantTime(f)
+    this.play.catchVel = { x: f.vx || 0, y: f.vy || 0 }
     this.ball = { x: f.x, y: f.y, z: 1.15 }
     this.landing = null
     this.throwBase = null
@@ -1624,14 +1690,19 @@ export class Game {
     const from = this.byId.get(this.holder)
     const range = distance(from, end)
     const quick = phase === 'pickoff' || Boolean(relay && base)
-    const timing = throwTiming(from, range, this.elapsed, this.play.transfer, this.play.plant, quick)
     const recovery = Math.max(from.diveAt + DIVE_TIME, from.jumpAt + .72) - this.time
+    const catchVel = recovery > 0 ? null : this.play.catchVel
+    const savedVx = from.vx, savedVy = from.vy
+    if (recovery > 0) { from.vx = 0; from.vy = 0 }
+    const timing = throwTiming(from, range, this.elapsed, this.play.transfer, this.play.plant, quick, end, catchVel)
     if (recovery > 0) {
+      from.vx = savedVx; from.vy = savedVy
       timing.recovery = recovery
       timing.windup += recovery
       timing.duration += recovery
     }
     this.play.transfer = 0
+    this.play.catchVel = null
     this.play.carryBase = null
     this.play.chaseId = null
     this.play.thrower = from.id
@@ -1641,8 +1712,9 @@ export class Game {
     this.holder = null
     this.throwBase = base
     this.phaseFor(phase, timing.duration)
-    this.message = relay ? '傳給' + relay.name + (base ? ' 夾殺' : ' 中繼') :
-      (phase === 'pickoff' ? '牽制' : '傳向') + BASE_NAMES[base]
+    const prep = timing.footwork === 'both' ? '穩住重心墊步' : timing.footwork === 'brace' ? '穩住重心' : timing.footwork === 'hop' ? '墊步' : ''
+    this.message = relay ? (prep ? prep + '・' : '') + '傳給' + relay.name + (base ? ' 夾殺' : ' 中繼') :
+      (phase === 'pickoff' ? '牽制' : prep ? prep + '傳向' : '傳向') + BASE_NAMES[base]
   }
 
   trackThrow() {
@@ -1718,7 +1790,7 @@ export class Game {
     const d = distance(f, end)
     const remaining = Math.abs(n - r.progress)
     const eta = remaining / this.runnerSpeed(r)
-    const { duration } = throwTiming(f, d, this.elapsed, this.play.transfer,this.play.plant)
+    const { duration } = throwTiming(f, d, this.elapsed, this.play.transfer, this.play.plant, false, end, this.play.catchVel)
     const cover = this.receiverAt(end, f)
     const gap = distance(cover, end) - (cover.bot ? FIELD_SPEED * duration : 0)
     const covered = gap <= (cover.glove ? 2 : 1.45)

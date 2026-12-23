@@ -1,15 +1,15 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport31';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport31';
-import {jerseyFor} from './career.mjs?v=sport31';
-import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport31';
-import {onClay} from './physics.mjs?v=sport31';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport31';
-import {createBroadcast} from './broadcast.js?v=sport31';
-import {createLights} from './lighting.js?v=sport31';
-import {buildStadium} from './stadium.js?v=sport31';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport31';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport31';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport32';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport32';
+import {jerseyFor} from './career.mjs?v=sport32';
+import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport32';
+import {onClay} from './physics.mjs?v=sport32';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport32';
+import {createBroadcast} from './broadcast.js?v=sport32';
+import {createLights} from './lighting.js?v=sport32';
+import {buildStadium} from './stadium.js?v=sport32';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport32';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport32';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -994,11 +994,49 @@ function renderScene(now,force,game){
         pose='throw';
         if(windup){
           const end=g.ballPath.to;
-          yaw=Math.atan2(end.x-x,y-end.y);
+          const throwYaw=Math.atan2(end.x-x,y-end.y);
+          yaw=throwYaw;
+          const setup=g.ballPath.setup||0, braceAmt=g.ballPath.brace||0, hopAmt=g.ballPath.hop||0;
+          const fw=g.ballPath.footwork, momYaw=g.ballPath.momentumYaw;
+          const yawDiff=momYaw!=null?Math.atan2(Math.sin(momYaw-throwYaw),Math.cos(momYaw-throwYaw)):0;
           if(preparing){
-            const u=clamp((g.elapsed-recovery)/Math.max(.001,windup-recovery),0,1);
-            // Smooth gather into accelerating arm whip toward release.
-            progress=THROW_RELEASE*u*(.48+.52*u);
+            const sinceRec=g.elapsed-recovery;
+            if(setup>0&&sinceRec<setup){
+              const su=clamp(sinceRec/setup,0,1);
+              if(fw==='brace'){
+                motion.brace=braceAmt*Math.sin(Math.PI*Math.min(1,su/.92));
+                motion.braceDir=Math.sin(yawDiff);
+                yaw=throwYaw+yawDiff*(1-ease(su));
+                progress=.14*ease(su);
+              }else if(fw==='hop'){
+                motion.hopPower=hopAmt;
+                motion.hopPhase=su;
+                progress=.16*ease(su);
+              }else if(fw==='both'){
+                if(su<.52){
+                  const bu=su/.52;
+                  motion.brace=braceAmt*Math.sin(Math.PI*Math.min(1,bu));
+                  motion.braceDir=Math.sin(yawDiff);
+                  yaw=throwYaw+yawDiff*(1-ease(bu));
+                }else{
+                  motion.hopPower=hopAmt;
+                  motion.hopPhase=(su-.52)/.48;
+                }
+                progress=.16*ease(su);
+              }else{
+                progress=.14*ease(su);
+              }
+            }else{
+              const au=clamp((sinceRec-setup)/Math.max(.001,windup-recovery-setup),0,1);
+              const baseP=setup>0?.16:0;
+              // Smooth gather/footwork into accelerating arm whip toward release.
+              progress=baseP+(THROW_RELEASE-baseP)*au*(.48+.52*au);
+              if(hopAmt>0&&setup>0){
+                motion.hopPower=hopAmt;
+                motion.hopPhase=1;
+                motion.hopCarry=1-ease(au);
+              }
+            }
           }else{
             const after=Math.max(0,g.elapsed-windup);
             progress=THROW_RELEASE+(1-THROW_RELEASE)*(1-Math.exp(-after*4.4));
@@ -1050,10 +1088,11 @@ function renderScene(now,force,game){
       if(result&&g.phase==='over'&&g.score[p.team]>g.score[1-p.team])pose='cheer';
       person(model,x,y,t,pose,progress,yaw,attack,dt,g.phase,motion);
       if(batter&&walk&&walk.elapsed>=leaveBox)dropBat(model.club,walk.elapsed-leaveBox,handSign(g.batHand));
-      if(!reduced.matches&&(r?.sliding||r?.diving&&model.dive>.6||p.lunge?.progress>.71)&&
-        g.time-(model.grainAt??-1)>.035){
+      const footDust=pose==='throw'&&((motion.brace||0)>.24||((motion.hopPower||0)>.25&&motion.hopPhase>=.74&&motion.hopPhase<=.92));
+      if(!reduced.matches&&(r?.sliding||r?.diving&&model.dive>.6||p.lunge?.progress>.71||footDust)&&
+        g.time-(model.grainAt??-1)>(footDust?.055:.035)){
         model.grainAt=g.time;
-        particles.emit(x,y,.065,5,onClay(x,y),.81);
+        particles.emit(x,y,.065,footDust?4:5,onClay(x,y),footDust?.68:.81);
       }
       if(idle&&p.id===g.pitcher)model.releasePoint.getWorldPosition(release);
       if(p.id===g.receiver&&Math.hypot(x-g.ballPath.to.x,y-g.ballPath.to.y)<1.52){

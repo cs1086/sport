@@ -1,4 +1,4 @@
-import { calls, plateCalls } from './calls.js?v=sport31'
+import { calls, plateCalls } from './calls.js?v=sport32'
 
 // One short field call per ruling. A steal may continue after that ruling.
 // Do not call a foul at contact, or repeat a call when the steal ends.
@@ -116,10 +116,10 @@ export function commentary(before, state, variant = false) {
 }
 
 const tracks = {
-  booth: './sound/booth.mp3?v=sport31',
-  plate: './sound/plate.mp3?v=sport31',
-  stands: './sound/stands.mp3?v=sport31',
-  bat: './sound/crack.wav?v=sport31',
+  booth: './sound/booth.mp3?v=sport32',
+  plate: './sound/plate.mp3?v=sport32',
+  stands: './sound/stands.mp3?v=sport32',
+  bat: './sound/crack.wav?v=sport32',
 }
 
 export function createBooth(context, output, musicBus) {

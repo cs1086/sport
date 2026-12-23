@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport31'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport31'
+import {rosters} from './rosters.js?v=sport32'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport32'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math
@@ -1164,23 +1164,33 @@ export function makePlayer(team,number) {
       look=-.092*smooth(phase,.04,.291)+.122*smooth(phase,.486,.71)+.086*smooth(phase,.723,.868)
       glove.rotation.set(-.14-.35*smooth(phase,.59,.81),mitt[3],mitt[4])
     } else if(throwing) {
+      const brace=motion?.brace||0, braceDir=motion?.braceDir||0
+      const hopPower=motion?.hopPower||0, hopPhase=motion?.hopPhase||0
+      const hopDip=hopPower?sin(PI*min(1,max(0,hopPhase/.32))):0
+      const hopAir=hopPower?sin(PI*min(1,max(0,(hopPhase-.28)/.5))):0
+      const hopStride=hopPower?smooth(hopPhase,.24,.82):0
+      const hopCarry=hopPower*(motion?.hopCarry||0)
+      const hopZ=(-.20+.40*hopStride)*hopPower+.20*hopCarry
+      const hopY=-.08*hopDip*hopPower+.14*hopAir*hopPower-.03*hopCarry
       const separation=smooth(p,release-.44,release-.14)
       const extend=smooth(p,release-.145,release)
       const reachBack=sin(PI*smooth(p,release-.405,release-.083))
-      yaw=-1.277*wind+1.53*drive+.72*finish
-      hipYaw=-.94*wind+1.68*smooth(p,release-.32,release-.03)+.19*finish
-      lean=.033-.094*wind+.335*drive+.516*finish
-      roll=-.064*wind+.076*drive+.172*finish
-      y=.934-.115*drive-.056*finish+.011*lift-.027*sin(PI*drive)
+      yaw=-1.277*wind+1.53*drive+.72*finish-.24*brace*braceDir
+      hipYaw=-.94*wind+1.68*smooth(p,release-.32,release-.03)+.19*finish-.36*brace*braceDir
+      lean=.033-.094*wind+.335*drive+.516*finish+.22*brace+.09*hopDip*hopPower-.05*hopAir*hopPower
+      roll=-.064*wind+.076*drive+.172*finish+.21*brace*braceDir-.05*hopAir*hopPower
+      y=.934-.115*drive-.056*finish+.011*lift-.027*sin(PI*drive)-.13*brace+hopY
       x=-.066*lift-.064*finish
-      z=.62*(-.056*wind+.343*drive+.119*finish)
+      z=.62*(-.056*wind+.343*drive+.119*finish)-.14*brace+hopZ
+      const handShiftY=-.11*brace+hopY
+      const handShiftZ=-.10*brace+hopZ
       l.set(.055+.231*wind-.04*drive+.034*finish,
-        1.324+.123*lift-.179*drive-.136*finish,
+        1.324+.123*lift-.179*drive-.136*finish+handShiftY,
         .349+.335*separation-.432*drive+z)
       r.set(-.007-.104*wind-.326*separation+.12*extend+.64*finish,
-        1.306+.126*lift-.42*reachBack+.482*separation-.049*extend-.981*finish,
-        .304-.786*separation+1.281*extend-.207*finish)
-      nod=.019-.082*wind+.096*drive+.129*finish
+        1.306+.126*lift-.42*reachBack+.482*separation-.049*extend-.981*finish+handShiftY,
+        .304-.786*separation+1.281*extend-.207*finish+handShiftZ)
+      nod=.019-.082*wind+.096*drive+.129*finish-.05*brace
       look=-.117*wind+.143*drive+.128*finish
       glove.rotation.set(-.16,-.76-.64*separation,.64*wind-1.52*drive)
     } else if(diving) {
@@ -1460,16 +1470,22 @@ export function makePlayer(team,number) {
         foot.position.set(shoe[0],.083+shoe[1],shoe[2])
         toe=shoe[3];footYaw=shoe[4]
       } else if(throwing) {
+        const brace=motion?.brace||0, braceDir=motion?.braceDir||0
+        const hopPower=motion?.hopPower||0, hopPhase=motion?.hopPhase||0
+        const hopAir=hopPower?sin(PI*min(1,max(0,(hopPhase-.28)/.5))):0
+        const hopStride=hopPower?smooth(hopPhase,.24,.82):0
+        const hopCarry=hopPower*(motion?.hopCarry||0)
         if(s>0) {
-          foot.position.x-=.237*lift
-          foot.position.y+=lift*.093
-          foot.position.z=.203*lift+drive*.373
-          toe=.31*lift
+          foot.position.x+=-.237*lift+.11*brace
+          foot.position.y+=lift*.093+.18*hopAir*hopPower
+          foot.position.z=.203*lift+drive*.373+.16*brace+(-.10+.36*hopStride)*hopPower+.18*hopCarry
+          toe=.31*lift+.18*hopAir*hopPower
         } else {
-          foot.position.y+=finish*.425
-          foot.position.z=-.123*wind+.094*finish
-          toe=.37*drive+.52*finish
-          footYaw-=.86*wind-.771*drive
+          foot.position.x+=-.11*brace+.06*hopAir*hopPower
+          foot.position.y+=finish*.425+.21*hopAir*hopPower
+          foot.position.z=-.123*wind+.094*finish-.16*brace+(-.24+.30*hopStride)*hopPower+.14*hopCarry
+          toe=.37*drive+.52*finish+.22*brace+.20*hopAir*hopPower
+          footYaw-=.86*wind-.771*drive+.26*brace*braceDir
         }
       } else if(cheering)foot.position.y+=y-.903
       if(gait) {

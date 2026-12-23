@@ -1,7 +1,7 @@
 // Shop prices are in earned game coins. The machine and the displayed
 // odds use the same integer tickets. There is no paid currency or cash-out.
 import {LEVEL_CAP,MAX_BOUGHT,PITCH_KEYS,PITCH_PRICE,POINT_PRICE,changeCoins,priceForPitch,progress,
-  validAmount,validRepertoire,xpForLevel,xpNeeded} from './economy.mjs?v=sport31'
+  validAmount,validRepertoire,xpForLevel,xpNeeded} from './economy.mjs?v=sport32'
 
 export const DRAW_PRICE=1000
 export const DRINK_PRICE=500

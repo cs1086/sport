@@ -1,7 +1,7 @@
-import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport31';
-import {beginSwing,switchCamera,movement,reversed,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport31';
-import {CLUBS} from './career.mjs?v=sport31';
-import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport31';
+import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport32';
+import {beginSwing,switchCamera,movement,reversed,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport32';
+import {CLUBS} from './career.mjs?v=sport32';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport32';
 export let precision=true;
 try{precision=localStorage.getItem('baseball.release')!=='direct'}catch{}
 export function setPrecision(value){
@@ -11,9 +11,9 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&(g?.practice?.kind==='pitch'||precision);
 }
-import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport31';
-import {insidePitch,limitAim,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport31';
-import {updateAudio,resetAudio} from './audio.js?v=sport31';
+import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport32';
+import {insidePitch,limitAim,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport32';
+import {updateAudio,resetAudio} from './audio.js?v=sport32';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -759,7 +759,9 @@ export function paint(state,id,race=null){
   const gap=runner&&Math.abs((runner.target>runner.progress?Math.min(runner.target,Math.floor(runner.progress)+1):runner.target)-runner.progress)*Math.hypot(19.4,19.4);
   const runTip=g.tagUp?'接殺後可進壘':g.flyHold&&runner&&runner.progress>=1?'等接殺後起跑':runner&&gap<7&&gap>.05?(isTouch?'可滑壘或撲壘':'R 滑壘　G 撲壘'):'按住'+(isTouch?'進壘':' W ')+'連續推進';
   const warning=insideAim()&&insidePitch(aim[0],g.batHand)&&g.phase==='ready'&&!g.winding;
-  const hint=warning?'內角貼身 · 小心觸身球':stealAlert()||{
+  const throwPrep=g.phase==='throw'&&g.thrower===player.id&&g.ballPath?.footwork&&g.elapsed<(g.ballPath.recovery||0)+(g.ballPath.setup||0)
+    ?({both:'穩住重心並墊步蓄力…',brace:'煞車穩住重心…',hop:'長傳墊步蓄力…'}[g.ballPath.footwork]||''):'';
+  const hint=warning?'內角貼身 · 小心觸身球':throwPrep||stealAlert()||{
     pitch:g.meter?'讀條滿格折返進綠區時按出手':g.pressed?'已鎖定出手':useMeter()&&g.phase==='ready'&&!g.winding?
       (drill?'採用暗號，投球後等折返進區間出手':'按投球啟動讀條，滿格折返進區間再按出手')+'　'+seconds+' 秒':g.winding?(quick?'快速投球！':'投手準備出手！'):g.phase==='ready'?(quick?'快投防盜壘 · 減速 5 km/h':g.pitchCall?.reason||'點選九宮格瞄準後投球')+'　'+seconds+' 秒':pitchLabel[g.pitch?.type]+'  ·  投球中',
     call:g.winding?'投手準備出手！':g.phase==='pitch'?'留意跑者盜壘':(g.pitchCall?.manual?'暗號已送出':'選球種和位置，送出暗號')+'　'+seconds+' 秒',
