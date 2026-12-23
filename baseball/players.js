@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport32'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport32'
+import {rosters} from './rosters.js?v=sport33'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport33'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math
@@ -433,9 +433,9 @@ function corneas(p,width) {
 function cap(p,team,helmet) {
   const {main,dark,light}=team
   const dome=loft([
-    [.024,.091,.109,-.008],[.025,.099,.121,-.007],[.036,.101,.124,-.008],
-    [.069,.1,.122,-.008],[.097,.091,.112,-.009],[.117,.072,.086,-.01],
-    [.132,.045,.056,-.012],[.139,.011,.013,-.013],[.14,0,0,-.013]
+    [.024,.086,.106,-.008],[.025,.092,.114,-.007],[.036,.093,.116,-.008],
+    [.068,.092,.114,-.008],[.094,.084,.105,-.009],[.112,.067,.082,-.01],
+    [.125,.042,.053,-.012],[.131,.011,.013,-.013],[.132,0,0,-.013]
   ],36,(v,a)=>{
     v.y+=min(0,cos(a))*max(0,.083-v.y)*(helmet?1.45:.68)
     if(helmet){v.x*=1.06;v.z*=1.04}
@@ -444,103 +444,104 @@ function cap(p,team,helmet) {
   p.add(0xffffff,dome,0,0,0,0,0,0,true)
   // Layered curved visor with a dark underside.
   for(const [color,offset] of [[ink,-.005],[light,-.002],[main,0]]){
-    const g=new THREE.SphereGeometry(1,28,8).scale(.089,.003,.081)
+    const g=new THREE.SphereGeometry(1,28,8).scale(.084,.003,.076)
     const v=g.attributes.position
     for(let i=0;i<v.count;i++)v.setY(i,v.getY(i)-2.3*v.getX(i)**2-.085*v.getZ(i))
     g.computeVertexNormals()
-    p.add(color,g,0,.039+offset,.11)
+    p.add(color,g,0,.038+offset,.104)
   }
   if(helmet) {
     for(const s of [-1,1]){
-      p.oval(main,s*.095,-.005,.001,.019,.07,.046,-.21)
-      p.oval(dark,s*.113,-.024,-.003,.004,.016,.016)
-      p.oval(ink,s*.116,-.024,-.003,.002,.01,.01)
-      for(let j=0;j<3;j++)p.oval(ink,s*(.106-j*.0017),.06,-.008-j*.018,.004,.012,.004,-.41)
-      p.cord(dark,.002,[[s*.039,.118,.054],[s*.044,.133,-.014],[s*.046,.117,-.078],[s*.046,.076,-.118]])
-      p.cord(main,.0036,[[s*.035,.123,.054],[s*.04,.135,-.014],[s*.042,.119,-.078],[s*.042,.076,-.118]])
-      p.oval(ink,s*.035,.126,-.062,.006,.003,.018,.45)
-      p.oval(ink,s*.035,.134,-.022,.006,.003,.012)
+      p.oval(main,s*.09,-.005,.001,.017,.068,.044,-.21)
+      p.oval(dark,s*.106,-.024,-.003,.004,.016,.016)
+      p.oval(ink,s*.109,-.024,-.003,.002,.01,.01)
+      for(let j=0;j<3;j++)p.oval(ink,s*(.098-j*.0017),.058,-.008-j*.018,.004,.012,.004,-.41)
+      p.cord(dark,.002,[[s*.036,.112,.05],[s*.041,.126,-.014],[s*.043,.111,-.074],[s*.043,.073,-.112]])
+      p.cord(main,.0034,[[s*.032,.116,.05],[s*.037,.128,-.014],[s*.039,.113,-.074],[s*.039,.073,-.112]])
+      p.oval(ink,s*.032,.119,-.058,.006,.003,.018,.45)
+      p.oval(ink,s*.032,.127,-.022,.006,.003,.012)
     }
-    p.bar(white,0,.019,-.137,.032,.014,.003)
-    p.bar(dark,.006,.019,-.139,.014,.01,.002)
+    p.bar(white,0,.019,-.128,.032,.014,.003)
+    p.bar(dark,.006,.019,-.13,.014,.01,.002)
   }else{
-    p.oval(main,0,.14,-.01,.01,.006,.01)
+    p.oval(main,0,.132,-.01,.009,.005,.009)
     for(const s of [-1,1]){
-      p.cord(dark,.0011,[[s*.063,.031,.087],[s*.062,.084,.082],[s*.047,.114,.056],[s*.005,.139,-.01]])
-      p.oval(dark,s*.078,.095,.048,.0038,.0038,.0038)
-      p.oval(dark,s*.078,.095,-.071,.0038,.0038,.0038)
+      p.cord(dark,.0011,[[s*.058,.031,.082],[s*.057,.08,.077],[s*.043,.108,.053],[s*.005,.131,-.01]])
+      p.oval(dark,s*.072,.09,.044,.0036,.0036,.0036)
+      p.oval(dark,s*.072,.09,-.066,.0036,.0036,.0036)
     }
   }
 }
 
 function waistband(p) {
+  // Tailored pelvis blending smoothly into both pant legs with natural seat contour.
   p.add(0xedece6,loft([
-    [-.09,.01,.036],[-.082,.045,.084],[-.067,.089,.099,-.003],[-.045,.139,.11,-.003],
-    [-.006,.166,.115,-.003],
-    [.028,.173,.116,-.003],[.079,.163,.116],[.086,.159,.111]
+    [-.084,.025,.046,-.004],[-.072,.072,.082,-.005],[-.052,.112,.094,-.006],[-.022,.138,.101,-.006],
+    [.014,.147,.103,-.005],[.046,.149,.103,-.004],[.086,.145,.101,-.002],[.096,.141,.098]
   ],24))
-  p.band(ink,.078,.168,.045,.122)
-  p.band(0x393547,.095,.17,.003,.123)
-  p.bar(0xc2b294,0,.078,.124,.058,.033,.007)
-  p.bar(ink,0,.078,.128,.046,.023,.006)
-  p.bar(0xc2b294,.014,.078,.132,.03,.004,.004)
-  p.bar(0xc2ac8c,0,.079,-.122,.044,.026,.006)
+  p.band(ink,.088,.148,.042,.106)
+  p.band(0x393547,.103,.15,.003,.107)
+  p.bar(0xc2b294,0,.088,.108,.05,.029,.007)
+  p.bar(ink,0,.088,.112,.038,.02,.006)
+  p.bar(0xc2b294,.012,.088,.115,.025,.004,.004)
+  p.bar(0xc2ac8c,0,.089,-.106,.038,.024,.006)
   for(const s of [-1,1]){
     for(const a of [.55,1.45,2.34])
-      p.bar(white,s*.169*sin(a),.079,.123*cos(a),.017,.055,.01,0,s*a)
+      p.bar(white,s*.149*sin(a),.089,.107*cos(a),.015,.05,.009,0,s*a)
   }
 }
 
 function jersey(p,team,skin) {
   const {dark,light}=team
   const fabric=loft([
-    [.073,.159,.112],[.093,.17,.128],[.107,.179,.133],[.119,.181,.136],
-    [.132,.17,.125],[.145,.176,.129],[.161,.169,.124],[.177,.166,.123],
-    [.201,.168,.125],[.226,.166,.124],[.255,.175,.126],[.283,.188,.132],
-    [.309,.202,.14],[.34,.217,.144],[.373,.232,.15],[.408,.242,.154],
-    [.432,.246,.157],[.461,.246,.156],[.483,.249,.148],[.506,.248,.138],
-    [.531,.242,.126],[.551,.227,.117],[.571,.183,.108],[.592,.138,.095],
-    [.606,.096,.082],[.612,.071,.065]
+    [.086,.141,.098],[.104,.148,.108],[.118,.152,.112],[.131,.152,.113],
+    [.146,.146,.106],[.162,.149,.108],[.181,.146,.105],[.201,.146,.105],
+    [.228,.149,.107],[.256,.153,.109],[.285,.16,.112],[.314,.169,.116],
+    [.344,.178,.12],[.376,.186,.123],[.408,.192,.125],[.436,.196,.126],
+    [.463,.199,.125],[.488,.201,.121],[.511,.199,.114],[.534,.189,.106],
+    [.555,.169,.097],[.575,.137,.087],[.592,.102,.077],[.604,.077,.067],
+    [.61,.062,.059]
   ],40,(v,a)=>{
     const y=v.y
     const edges=.23+.77*sin(a)**2
     const wrinkle=sin(11*a+7*y)+.6*cos(19*a-18*y)+.67*sin(67*y+5*a)
-    const waist=exp(-((y-.142)**2/.006))
-    const hem=exp(-((y-.115)**2/.0014))
-    const chest=exp(-((y-.435)**2/.003))
-    const amount=.0021*wrinkle*edges+.0037*waist*sin(y*81+a*6)
+    const waist=exp(-((y-.152)**2/.0055))
+    const hem=exp(-((y-.124)**2/.0014))
+    const chest=exp(-((y-.435)**2/.0032))
+    const amount=.0018*wrinkle*edges+.0032*waist*sin(y*81+a*6)
     const front=max(0,cos(a))
-    const pec=chest*front*exp(-(((abs(v.x)-.104)/.083)**2))
+    const pec=chest*front*exp(-(((abs(v.x)-.082)/.068)**2))
     const back=exp(-(((y-.422)/.114)**2))*max(0,-cos(a))
     const lat=exp(-(((y-.35)/.067)**2))*edges
-    v.z+=amount*cos(a)+.017*pec-.012*back*sin(3*a)**2
-    v.x+=amount*sin(a)+.006*lat*sin(a)
-    v.y+=.007*waist*cos(4*a+y*8)+.0019*wrinkle*edges
-    return .977+.05*wrinkle*edges-.26*hem-.16*edges*chest-.1*waist
-      -.065*front*exp(-(((y-.369)/.019)**2))+.044*pec-.058*lat
+    v.z+=amount*cos(a)+.012*pec-.009*back*sin(3*a)**2
+    v.x+=amount*sin(a)+.004*lat*sin(a)
+    v.y+=.005*waist*cos(4*a+y*8)+.0016*wrinkle*edges
+    return .977+.05*wrinkle*edges-.22*hem-.14*edges*chest-.09*waist
+      -.055*front*exp(-(((y-.369)/.019)**2))+.04*pec-.05*lat
   })
   p.add(0xffffff,fabric,0,0,0,0,0,0,true)
+  // Normal human neck diameter (~11.5–12.5 cm) rising cleanly into the jawline.
   p.add(tint(skin,.84),loft([
-    [.557,.094,.093,.007],[.597,.085,.081,.007],[.635,.074,.074,.003],
-    [.67,.07,.073],[.708,.071,.073]
+    [.565,.074,.074,.005],[.602,.065,.064,.005],[.638,.059,.06,.002],
+    [.674,.057,.06],[.71,.058,.06]
   ],22))
   p.add(dark,loft([
-    [.593,.128,.103],[.603,.112,.097],[.614,.092,.088,.003],[.617,.079,.077,.003]
+    [.592,.102,.083],[.602,.09,.079],[.612,.076,.073,.002],[.616,.067,.066,.002]
   ],28))
-  p.band(light,.61,.101,.004,.096)
+  p.band(light,.609,.083,.004,.079)
   p.add(dark,loft([
-    [.496,.003,.002,.153],[.532,.031,.008,.129],[.568,.054,.012,.107],
-    [.591,.068,.012,.092],[.605,.072,.014,.083]
+    [.496,.003,.002,.122],[.532,.026,.007,.105],[.568,.044,.01,.088],
+    [.591,.056,.011,.076],[.605,.06,.012,.07]
   ],16))
   for(const s of [-1,1]){
-    p.cord(light,.0033,[[s*.092,.608,.052],[s*.069,.592,.095],[s*.031,.532,.14],[0,.496,.154]])
-    p.cord(dark,.0026,[[s*.008,.496,.155],[s*.008,.443,.162],[s*.008,.385,.153],[s*.008,.308,.141],[s*.008,.223,.125],[s*.008,.139,.129]])
+    p.cord(light,.003,[[s*.075,.607,.044],[s*.057,.592,.078],[s*.026,.532,.113],[0,.496,.123]])
+    p.cord(dark,.0023,[[s*.007,.496,.124],[s*.007,.443,.13],[s*.007,.385,.124],[s*.007,.308,.116],[s*.007,.223,.108],[s*.007,.145,.109]])
   }
-  for(const [y,z] of [[.491,.155],[.422,.162],[.351,.15],[.267,.132],[.194,.128],[.128,.133]]) {
-    p.oval(0xf6eee3,0,y,z,.0058,.0058,.002)
+  for(const [y,z] of [[.491,.124],[.422,.13],[.351,.122],[.267,.111],[.194,.108],[.136,.111]]) {
+    p.oval(0xf6eee3,0,y,z,.005,.005,.0018)
   }
-  p.bar(white,0,.172,-.127,.049,.02,.006)
-  p.bar(team.dark,0,.172,-.131,.033,.009,.003)
+  p.bar(white,0,.176,-.109,.044,.018,.005)
+  p.bar(team.dark,0,.176,-.112,.03,.008,.003)
 }
 
 function mitt(p) {
@@ -584,138 +585,137 @@ function bat(p) {
 }
 
 function sleeve(p,team,skin,wrapped) {
-  // The short raglan sleeve follows the deltoid. Keep room at its opening
-  // for the thicker upper arm, then narrow to the joint at the elbow.
+  // Fitted baseball raglan sleeve hugging normal deltoid width and blending into the shoulder slope.
   p.add(team.main,loft([
-    [-.166,.087],[-.156,.091],[-.139,.093],[-.127,.091],[-.106,.097],
-    [-.081,.102],[-.045,.108],[-.008,.107],[.024,.102],[.048,.091],
-    [.069,.073],[.083,.047],[.088,.019],[.089,.002]
+    [-.166,.06],[-.156,.063],[-.139,.064],[-.127,.064],[-.106,.067],
+    [-.081,.069],[-.045,.072],[-.008,.071],[.022,.067],[.043,.058],
+    [.059,.044],[.069,.028],[.073,.012],[.074,.002]
   ],28,(v,a)=>{
     const fold=sin(7*a+v.y*21)+.36*cos(14*a-v.y*41)
-    v.x+=.0021*fold*sin(a)
-    v.z+=.0021*fold*cos(a)
-    return .965+fold*.061-.16*exp(-(((v.y+.121)/.012)**2))
+    v.x+=.0016*fold*sin(a)
+    v.z+=.0016*fold*cos(a)
+    return .965+fold*.055-.15*exp(-(((v.y+.121)/.012)**2))
   }),0,0,0,0,0,0,true)
   for(const side of [-1,1]){
-    p.oval(team.dark,side*.101,-.059,0,.007,.045,.042)
-    p.oval(team.light,side*.104,-.059,0,.006,.04,.037)
-    p.oval(ink,side*.106,-.059,0,.005,.036,.033)
-    const x=side*.111
-    for(const y of [-.054,-.067])p.cord(white,.0035,[[x,y,.019],[x,y-.01,0],[x,y,-.019]])
-    p.oval(team.light,x,-.042,0,.002,.006,.006)
+    p.oval(team.dark,side*.069,-.059,0,.005,.037,.034)
+    p.oval(team.light,side*.071,-.059,0,.004,.033,.03)
+    p.oval(ink,side*.073,-.059,0,.004,.029,.026)
+    const x=side*.076
+    for(const y of [-.054,-.066])p.cord(white,.0028,[[x,y,.015],[x,y-.008,0],[x,y,-.015]])
+    p.oval(team.light,x,-.044,0,.0018,.005,.005)
   }
-  p.band(team.dark,-.148,.094,.033)
-  p.band(white,-.141,.0945,.011)
-  p.band(team.light,-.158,.094,.005)
+  p.band(team.dark,-.148,.065,.028)
+  p.band(white,-.141,.0655,.009)
+  p.band(team.light,-.157,.065,.004)
   const muscle=wrapped?ink:skin
   p.add(muscle,loft([
-    [-.367,.018],[-.353,.044],[-.332,.055],[-.305,.057],[-.283,.061,.064],
-    [-.262,.068,.073],[-.237,.075,.082],[-.214,.079,.085],
-    [-.186,.079,.086],[-.167,.08,.083],[-.138,.081,.081]
+    [-.36,.018],[-.348,.038],[-.328,.044],[-.305,.045],[-.283,.047,.048],
+    [-.262,.05,.053],[-.237,.053,.057],[-.214,.055,.059],
+    [-.186,.056,.059],[-.167,.056,.058],[-.138,.058,.058]
   ],26,(v,a)=>{
     const belly=exp(-(((v.y+.209)/.05)**2))
     const line=cos(a)
-    v.z+=.005*belly*line
-    v.x+=.0025*belly*sin(3*a)
-    return .984-.122*belly*exp(-((line-.22)**2/.056))-.22*exp(-(((v.y+.151)/.017)**2))
+    v.z+=.0035*belly*line
+    v.x+=.0018*belly*sin(3*a)
+    return .984-.105*belly*exp(-((line-.22)**2/.056))-.2*exp(-(((v.y+.151)/.017)**2))
   }),0,0,0,0,0,0,wrapped)
-  p.oval(muscle,0,-.325,-.004,.056,.054,.057)
+  p.oval(muscle,0,-.325,-.002,.045,.044,.045)
   if(wrapped){
-    p.band(team.dark,-.289,.063,.011)
-    p.band(shoe,-.273,.067,.008,.071)
+    p.band(team.dark,-.289,.048,.01)
+    p.band(shoe,-.273,.051,.007,.054)
   }
 }
 
 function wrist(p,team,skin,wrapped) {
-  // Offset the flexor mass just below the elbow and taper into a flat wrist.
+  // Natural athletic forearm seamlessly meeting the elbow and tapering to the wrist.
   p.add(wrapped?ink:skin,loft([
-    [-.314,.032,.029],[-.283,.039,.033],[-.242,.043,.039],
-    [-.199,.047,.041],[-.171,.051,.044],[-.141,.057,.05],
-    [-.105,.064,.059],[-.077,.068,.062],[-.054,.065,.06],
-    [-.03,.06,.057],[0,.054,.051],[.028,.041],[.044,.025]
+    [-.314,.026,.024],[-.283,.03,.026],[-.242,.033,.03],
+    [-.199,.036,.032],[-.171,.039,.035],[-.141,.043,.039],
+    [-.105,.047,.044],[-.077,.049,.046],[-.054,.048,.046],
+    [-.03,.046,.044],[0,.044,.043],[.026,.036],[.04,.022]
   ],26,(v,a)=>{
     const muscle=exp(-(((v.y+.097)/.073)**2))
-    v.z+=.005*muscle
-    v.x+=.003*muscle*sin(2*a)
-    return .985-.09*muscle*cos(3*a)
+    v.z+=.0035*muscle
+    v.x+=.002*muscle*sin(2*a)
+    return .985-.08*muscle*cos(3*a)
   }),0,0,0,0,0,0,wrapped)
-  if(wrapped)p.band(shoe,-.133,.06,.008,.056)
-  p.band(team.dark,-.245,.048,.066,.043)
-  p.band(team.main,-.245,.049,.048,.044)
-  p.band(team.light,-.228,.0495,.006,.045)
-  p.band(white,-.263,.0495,.006,.045)
+  if(wrapped)p.band(shoe,-.133,.045,.007,.042)
+  p.band(team.dark,-.245,.037,.058,.034)
+  p.band(team.main,-.245,.038,.042,.035)
+  p.band(team.light,-.229,.0385,.005,.0355)
+  p.band(white,-.261,.0385,.005,.0355)
 }
 
 function fingers(p,color,team,s) {
   const batting=!!team
-  p.oval(color,s*.005,0,-.006,.043,.049,.038)
+  p.oval(color,s*.004,0,-.005,.036,.044,.029)
   for(let i=0;i<4;i++) {
-    const y=(1.5-i)*.021
-    p.oval(color,-s*.012,y,.018,.033,.0107,.018,0,-s*.3)
-    p.oval(color,-s*.031,y,.006,.012,.0106,.019,0,s*.26)
+    const y=(1.5-i)*.019
+    p.oval(color,-s*.011,y,.015,.029,.0092,.015,0,-s*.3)
+    p.oval(color,-s*.028,y,.005,.01,.009,.016,0,s*.26)
   }
-  p.oval(color,s*.015,.021,.022,.016,.033,.018,0,s*.2,s*.68)
+  p.oval(color,s*.013,.019,.019,.014,.029,.015,0,s*.2,s*.68)
   if(batting){
     for(let i=0;i<4;i++){
-      const y=(1.5-i)*.021
-      p.oval(0xbcc0c4,-s*.016,y,.032,.018,.007,.008,0,-s*.3)
-      p.oval(white,-s*.017,y,.034,.015,.006,.008,0,-s*.3)
+      const y=(1.5-i)*.019
+      p.oval(0xbcc0c4,-s*.014,y,.027,.015,.006,.007,0,-s*.3)
+      p.oval(white,-s*.015,y,.029,.013,.0055,.007,0,-s*.3)
     }
-    p.oval(team.dark,s*.011,0,-.038,.029,.033,.006)
-    p.bar(team.light,s*.011,.003,-.045,.03,.008,.003,0,0,.46)
-    p.bar(team.main,s*.011,-.008,-.045,.03,.007,.003,0,0,.46)
+    p.oval(team.dark,s*.009,0,-.032,.025,.029,.005)
+    p.bar(team.light,s*.009,.003,-.037,.026,.007,.003,0,0,.46)
+    p.bar(team.main,s*.009,-.007,-.037,.026,.006,.003,0,0,.46)
   }
 }
 
 function thigh(p,team,side) {
   const rows=[
-    [-.469,.036],[-.449,.067],[-.421,.073],[-.391,.073],[-.368,.075],
-    [-.343,.076],[-.329,.081],[-.303,.084,.089],[-.24,.097,.105],[-.17,.105,.116],
-    [-.118,.109,.119],[-.064,.113,.122,-.008],[-.004,.109,.12,-.007],[.041,.091],[.059,.058],[.063,0]
+    [-.469,.03],[-.449,.053],[-.421,.057],[-.391,.058],[-.368,.06],
+    [-.343,.061],[-.329,.064],[-.303,.067,.071],[-.24,.075,.081],[-.17,.082,.09],
+    [-.118,.086,.094],[-.064,.089,.097,-.006],[-.004,.089,.096,-.005],[.038,.081,.086,-.004],[.06,.054],[.066,0]
   ]
   p.add(0xf6f4ec,loft(rows,28,(v,a)=>{
     const knee=exp(-((v.y+.343)**2/.0026))
     const hip=exp(-((v.y+.079)**2/.006))
     const crease=sin(93*v.y+2.6*cos(a*2))*knee+.69*sin(67*v.y+3.4*sin(a))*hip
-    v.z+=.004*crease*cos(a)
-    v.x+=.004*crease*sin(a)
-    v.y+=.008*knee*cos(a*3)
-    return .98-.15*knee+.17*crease-.16*hip-.17*max(0,-side*sin(a))
+    v.z+=.0032*crease*cos(a)
+    v.x+=.0032*crease*sin(a)
+    v.y+=.006*knee*cos(a*3)
+    return .98-.14*knee+.15*crease-.14*hip-.15*max(0,-side*sin(a))
   }),0,0,0,0,0,0,true)
   const stripe=rows.slice(2,14).map(([y,r])=>[side*r,y,0])
-  p.cord(team.main,.006,stripe)
-  p.cord(team.dark,.0026,stripe.map(([x,y])=>[x,y,.009]))
+  p.cord(team.main,.005,stripe)
+  p.cord(team.dark,.0022,stripe.map(([x,y])=>[x,y,.007]))
 }
 
 function shin(p,team) {
-  p.add(ink,loft([[-.436,.038],[-.374,.04],[-.273,.046],[-.205,.061,.067,-.006],[-.154,.071,.074,-.009],[-.132,.071,.075,-.009],[-.02,.062]],20),0,0,0,0,0,0,true)
-  p.band(team.main,-.171,.071,.041,.081)
-  p.band(white,-.168,.072,.009,.082)
-  p.band(team.main,-.208,.064,.011,.074)
+  p.add(ink,loft([[-.436,.032],[-.374,.034],[-.273,.039],[-.205,.049,.054,-.005],[-.154,.055,.059,-.007],[-.132,.056,.06,-.007],[-.02,.05]],20),0,0,0,0,0,0,true)
+  p.band(team.main,-.171,.056,.038,.063)
+  p.band(white,-.168,.057,.008,.064)
+  p.band(team.main,-.208,.051,.01,.058)
   p.add(0xf8f5ed,loft([
-    [-.138,.059],[-.125,.071],[-.113,.074],[-.087,.08],[-.063,.075],
-    [-.044,.077],[-.012,.075],[.014,.067],[.037,.051],[.043,.031]
+    [-.138,.05],[-.125,.057],[-.113,.06],[-.087,.063],[-.063,.06],
+    [-.044,.061],[-.012,.059],[.014,.054],[.037,.043],[.043,.026]
   ],18,(v,a)=>{
     const thread=sin(55*v.y+sin(a*4))
-    v.y+=.005*cos(a*3)
-    return .91+.15*thread
+    v.y+=.004*cos(a*3)
+    return .91+.14*thread
   }),0,0,0,0,0,0,true)
 }
 
 function cleat(p,team) {
   p.add(0xd0d7d7,loft([
-    [-.069,0,0,.062],[-.068,.058,.139,.062],[-.054,.061,.146,.062]
+    [-.069,0,0,.058],[-.068,.049,.132,.058],[-.054,.051,.138,.058]
   ],16))
   p.add(shoe,loft([
-    [-.054,.061,.146,.062],[-.032,.062,.144,.062],[-.017,.062,.134,.053],
-    [-.004,.055,.109,.029],[.015,.054,.084,.01],[.051,.049,.061,-.008],[.056,.043,.046,-.009]
+    [-.054,.051,.138,.058],[-.032,.052,.136,.058],[-.017,.052,.126,.05],
+    [-.004,.047,.103,.027],[.015,.046,.079,.009],[.051,.042,.056,-.007],[.056,.037,.042,-.008]
   ],16))
   for(const s of [-1,1]){
-    p.oval(team.main,s*.054,-.02,.043,.008,.013,.067,.34)
-    p.oval(white,s*.06,-.021,.053,.004,.005,.05,.34)
-    for(const z of [-.024,.095,.149])p.bar(0x424758,s*.032,-.076,z,.013,.015,.017)
+    p.oval(team.main,s*.046,-.02,.04,.007,.012,.062,.34)
+    p.oval(white,s*.051,-.021,.049,.0035,.0045,.046,.34)
+    for(const z of [-.022,.09,.14])p.bar(0x424758,s*.027,-.076,z,.012,.015,.015)
   }
-  for(let j=0;j<5;j++)p.bar(white,0,.033-.012*j,.066+.021*j,.067,.005,.008,.52,0,.06*(j%2?1:-1))
+  for(let j=0;j<5;j++)p.bar(white,0,.032-.012*j,.063+.019*j,.056,.0045,.007,.52,0,.06*(j%2?1:-1))
 }
 
 function mask(p) {
@@ -730,9 +730,9 @@ function mask(p) {
 
 function padding(p) {
   for(let i=0;i<6;i++) {
-    p.oval(shoe,0,.14+i*.066,.132+i*.006,.149+i*.014,.044,.039)
+    p.oval(shoe,0,.15+i*.064,.106+i*.005,.128+i*.012,.04,.032)
   }
-  for(const s of [-1,1])p.oval(ink,s*.195,.518,.1,.106,.071,.086)
+  for(const s of [-1,1])p.oval(ink,s*.162,.514,.082,.082,.056,.068)
 }
 function shadow() {
   const g = new THREE.RingGeometry(0, 1, 24, 5)
@@ -1045,12 +1045,13 @@ export function makePlayer(team,number) {
   const left=makeSide(root,1,style,skin,id===1||id%3===0)
   const sides=[right,left]
   let grip
-  // Every position has an athletic silhouette. Vary breadth and muscle
-  // volume without scaling the joints, strike zone, reach or running speed.
-  const build=[1,1.02,1.075,1.09,.99,1.058,1.01,1.05,.995,1.046][id]||1
-  const shoulder=id===1?PITCHER_SHOULDER:.209+(build-1)*.115
-  body.scale.set(build,1,1+(build-1)*.82)
-  hips.scale.set(build,1,1+(build-1)*.8)
+  // Natural athletic human builds centered around realistic 181cm proportions.
+  const build=[1,.99,1.04,1.05,.96,1.02,.97,1.01,.96,1.01][id]||1
+  const shoulder=id===1?PITCHER_SHOULDER:.186+(build-1)*.085
+  const headScale=.96
+  body.scale.set(build,1,1+(build-1)*.75)
+  hips.scale.set(build,1,1+(build-1)*.72)
+  face.scale.setScalar(headScale)
   for(const side of sides){
     side.upper.scale.set(build,1,build)
     side.lower.scale.set(build,1,build)
@@ -1078,7 +1079,7 @@ export function makePlayer(team,number) {
     const mirror=motion?.left?-1:1
     root.scale.x=mirror*abs(root.scale.x)
     body.scale.x=mirror*build
-    face.scale.x=mirror
+    face.scale.set(mirror*headScale,headScale,headScale)
     if(!motion || motion.reset)transition=null
     else if(previousPose!==group) {
       const duration=pose==='throw'?min(.12,motion.windup*.49):
@@ -1274,13 +1275,13 @@ export function makePlayer(team,number) {
       r.set(.108,1.183,.247)
       glove.rotation.set(-.173,.846,.208)
     } else if(pose==='ready') {
-      stance=.328
-      y-=.143
-      lean=.41
-      z=-.073
-      nod=-.036
-      l.set(.172,y+.017,.495)
-      r.set(-.192,y+.035,.398)
+      stance=.272
+      y-=.105
+      lean=.34
+      z=-.055
+      nod=-.032
+      l.set(.158,y+.045,.475)
+      r.set(-.174,y+.06,.385)
       glove.rotation.set(.137,-.227,-2.37)
     }
     // Keep the hands together when moving with the ball. Throws retain
@@ -1328,7 +1329,7 @@ export function makePlayer(team,number) {
     body.position.copy(hips.position)
     body.rotation.set(lean,yaw,roll,'YXZ')
     const breath=sin(1.85*time+id*.9)*(1-gait)*(batting||pitching||throwing?.4:1)
-    body.scale.set(mirror*build*(1+.006*breath),1,(1+(build-1)*.82)*(1+.011*breath))
+    body.scale.set(mirror*build*(1+.006*breath),1,(1+(build-1)*.75)*(1+.011*breath))
     if(transition) {
       body.position.lerp(transition.hip,weight)
       hips.position.copy(body.position)
@@ -1560,49 +1561,49 @@ const umpireKit = { main: 0x192534, dark: 0x0c121d, light: 0x97d3e9, letter: 'U'
 const slate = 0x697282
 function polo(p,skin,plate) {
   const {main,dark,light}=umpireKit
-  p.add(slate,loft([[-.09,.07,.062],[-.055,.147,.112],[.035,.18,.133],[.084,.177,.136]],20))
-  p.band(dark,.075,.182,.049,.14)
-  p.bar(0xb8bbbf,0,.075,.143,.059,.036,.006)
-  p.bar(dark,0,.075,.147,.045,.024,.007)
+  p.add(slate,loft([[-.085,.06,.056],[-.05,.13,.098],[.035,.158,.116],[.086,.155,.118]],20))
+  p.band(dark,.082,.16,.044,.122)
+  p.bar(0xb8bbbf,0,.082,.125,.052,.032,.006)
+  p.bar(dark,0,.082,.128,.04,.021,.007)
   p.add(main,loft([
-    [.093,.172,.14],[.129,.194,.157],[.158,.187,.145],[.186,.195,.151],
-    [.29,.195,.159],[.41,.226,.155],[.49,.233,.141],[.545,.225,.123],
-    [.58,.157,.11],[.60,.09,.08],[.603,.065,.062]
-  ],24,(v,a)=>.96+.046*sin(7*a+v.y*14)+.036*cos(14*a-v.y*12)))
-  p.band(skin,.622,.069,.114)
-  p.band(dark,.588,.115,.045,.105)
-  p.band(white,.608,.11,.006,.105)
+    [.093,.152,.12],[.129,.168,.134],[.158,.163,.126],[.186,.168,.13],
+    [.29,.172,.135],[.41,.195,.132],[.49,.201,.122],[.545,.186,.106],
+    [.58,.132,.092],[.60,.076,.069],[.606,.058,.058]
+  ],24,(v,a)=>.96+.044*sin(7*a+v.y*14)+.032*cos(14*a-v.y*12)))
+  p.band(skin,.624,.058,.114)
+  p.band(dark,.592,.096,.042,.088)
+  p.band(white,.609,.092,.005,.088)
   for(const s of [-1,1]) {
-    p.bar(dark,.071*s,.54,.113,.073,.117,.022,.36,.21*s,-s*.45)
-    p.bar(light,.047*s,.535,.133,.009,.124,.008,.36,.21*s,-s*.45)
+    p.bar(dark,.06*s,.54,.096,.064,.112,.02,.36,.21*s,-s*.45)
+    p.bar(light,.04*s,.535,.114,.008,.118,.007,.36,.21*s,-s*.45)
     if(plate) {
       // Ball bags sit outside the hips, clear of the crouching knees.
-      p.bar(dark,.189*s,.008,-.035,.082,.18,.196,0,-s*.11,-s*.11)
-      p.bar(main,.191*s,.065,-.034,.09,.056,.207)
+      p.bar(dark,.168*s,.008,-.03,.072,.17,.178,0,-s*.11,-s*.11)
+      p.bar(main,.17*s,.065,-.03,.08,.052,.188)
     }
   }
-  p.bar(dark,0,.435,.154,.034,.109,.011)
-  for(const y of [.405,.452,.496])p.oval(white,0,y,.161,.006,.006,.004)
-  p.bar(white,.103,.439,.142,.068,.063,.012,0,.28)
-  p.bar(dark,.104,.439,.146,.059,.055,.013,0,.28)
-  p.bar(light,.106,.439,.155,.033,.032,.011,0,.28,.785)
+  p.bar(dark,0,.435,.131,.031,.106,.01)
+  for(const y of [.405,.452,.496])p.oval(white,0,y,.137,.005,.005,.0035)
+  p.bar(white,.088,.439,.122,.06,.056,.011,0,.28)
+  p.bar(dark,.089,.439,.125,.052,.049,.012,0,.28)
+  p.bar(light,.091,.439,.132,.029,.028,.01,0,.28,.785)
 }
 function trousers(p,upper){
   const rows=upper?
-    [[-.477,.035],[-.442,.083],[-.416,.09],[-.37,.086],[-.279,.096],[-.126,.098],[-.064,.105],[.015,.095],[.071,.042]]:
-    [[-.431,.082,.081],[-.41,.09,.098],[-.394,.083,.094],[-.364,.091,.092],[-.301,.081,.082],[-.168,.088],[-.06,.089],[.014,.082],[.046,.047]]
-  p.add(slate,loft(rows,16,(v,a)=>.93+.05*sin(7*a+v.y*23)+.04*cos(12*a-v.y*7)))
-  p.bar(0x828996,0,-.227,.089,.006,.323,.006)
+    [[-.477,.03],[-.442,.067],[-.416,.072],[-.37,.07],[-.279,.078],[-.126,.081],[-.064,.086],[.015,.079],[.071,.038]]:
+    [[-.431,.066,.066],[-.41,.072,.078],[-.394,.068,.075],[-.364,.073,.074],[-.301,.066,.067],[-.168,.071],[-.06,.072],[.014,.067],[.046,.04]]
+  p.add(slate,loft(rows,16,(v,a)=>.93+.046*sin(7*a+v.y*23)+.036*cos(12*a-v.y*7)))
+  p.bar(0x828996,0,-.227,.072,.005,.323,.005)
 }
 function umpireArm(p,skin,upper){
   if(upper){
-    p.add(umpireKit.main,loft([[-.254,.072],[-.232,.082],[-.12,.087],[.006,.091],[.059,.068],[.081,.015]],16))
-    p.band(white,-.217,.084,.019)
-    p.band(umpireKit.light,-.24,.082,.009)
-    p.add(skin,loft([[-.362,.039],[-.33,.055],[-.246,.064]],14))
+    p.add(umpireKit.main,loft([[-.254,.056],[-.232,.063],[-.12,.067],[.006,.07],[.056,.052],[.074,.013]],16))
+    p.band(white,-.217,.065,.016)
+    p.band(umpireKit.light,-.238,.063,.008)
+    p.add(skin,loft([[-.36,.033],[-.33,.043],[-.246,.05]],14))
   }else{
-    p.add(skin,loft([[-.314,.039],[-.254,.041],[-.116,.053],[-.057,.061],[.014,.052],[.042,.023]],14))
-    p.band(ink,-.262,.045,.049)
+    p.add(skin,loft([[-.314,.031],[-.254,.034],[-.116,.042],[-.057,.048],[.014,.042],[.04,.02]],14))
+    p.band(ink,-.262,.037,.044)
   }
 }
 
@@ -1613,6 +1614,7 @@ export function makeUmpire(base){
   root.name=plate?'Home plate umpire':'Base umpire '+base
   const body=attach(root,'official'+base,p=>polo(p,skin,plate),cloth)
   const face=attach(root,'umpireHead'+base,p=>head(p,profile,0x221a1b,base),complexion)
+  face.scale.setScalar(.96)
   attach(face,'umpCap',p=>cap(p,umpireKit,false),printedKit(umpireKit))
   const cage=plate?attach(face,'cage',mask,metal,false):null
   const shade=contact.clone()
@@ -1668,7 +1670,7 @@ export function makeUmpire(base){
       pole.set(s*(.7-.32*up),0,1)
       limb(thigh,shin,origin,foot.position,pole,.44)
 
-      origin.set(s*.205,.486,0).applyQuaternion(body.quaternion).add(body.position)
+      origin.set(s*.186,.486,0).applyQuaternion(body.quaternion).add(body.position)
       palm.set(x+s*(.308+.02*set),y-.113-.022*set,.104+.24*set)
       pole.set(s*.69,-.6,-.83)
       // Use the ordinary stance as both ends of the movement. Blend
@@ -1744,7 +1746,7 @@ export function makeUmpire(base){
           }
         }
       }
-      origin.set(s*.205,.486,0).applyQuaternion(body.quaternion).add(body.position)
+      origin.set(s*.186,.486,0).applyQuaternion(body.quaternion).add(body.position)
       if(origin.distanceTo(palm)>.647)palm.sub(origin).setLength(.647).add(origin)
       hand.position.copy(palm)
       hand.rotation.set(-.2,-s*.42,-s*(.13+call*1.39))

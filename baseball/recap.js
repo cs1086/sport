@@ -1,6 +1,6 @@
-import { CLUBS, battingAverage } from './career.mjs?v=sport32'
-import { PITCHES } from './game.mjs?v=sport32'
-import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport32'
+import { CLUBS, battingAverage } from './career.mjs?v=sport33'
+import { PITCHES } from './game.mjs?v=sport33'
+import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport33'
 const names=g=>(g.clubs||[0,1]).map(id=>CLUBS[id])
 const hits=(g,t)=>g.players.reduce((n,p)=>n+(p.team===t?g.stats[p.id]?.h||0:0),0)
 export function boxscore(g) {

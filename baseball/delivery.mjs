@@ -122,7 +122,7 @@ const trail=curve([
 export const ARM_SLOTS=Object.freeze({
   overhand:'上肩', threeQuarter:'四分之三', sidearm:'低肩側投', submarine:'下勾'
 })
-export const PITCHER_SHOULDER=.2113
+export const PITCHER_SHOULDER=.190
 export const handSign=hand=>hand==='L'?-1:1
 export const isHand=hand=>hand==='L'||hand==='R'
 
