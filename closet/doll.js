@@ -1,8 +1,8 @@
 // 把外觀資料畫成 SVG 紙娃娃。外觀格式：{ g, s, h, c, e, o: [商品編號] }。
-import { byId, wornItems, THEMES, SKINS, HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=2'
-import { Paint, INK, fabric, shading, sparkle, star, ellipseRot, r1 } from './paint.js?v=2'
-import { BODY, legs, torso, neck, arm, hand, head, hair } from './body.js?v=2'
-import { DRAW } from './gear.js?v=2'
+import { byId, wornItems, THEMES, SKINS, HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=3'
+import { Paint, INK, fabric, shading, sparkle, star, ellipseRot, r1 } from './paint.js?v=3'
+import { BODY, legs, torso, neck, arm, hand, head, hair } from './body.js?v=3'
+import { DRAW } from './gear.js?v=3'
 
 const ORDER = ['aura', 'back', 'hairBack', 'legSkin', 'socks', 'shoes', 'torsoSkin', 'bottom', 'armSkin', 'sleeve', 'wrist', 'top', 'neck', 'bat', 'hands', 'gloves', 'head', 'hairFront', 'face', 'hat', 'fx']
 

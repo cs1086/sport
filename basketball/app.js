@@ -1,15 +1,22 @@
-import { roster, cleanName } from './game/roster.js?v=sport8'
-import { unlock, play, setSound, setMatchMusic } from './game/sound.js?v=sport8'
-import { createGame } from './game/sim.js?v=sport8'
-import { $, icon, title, square, escape, toast } from './ui.js?v=sport8'
-import { staticSite, roomServer } from './pages.js?v=sport8'
-import { pagesChannel } from './peer.js?v=sport8'
+import { roster, cleanName } from './game/roster.js?v=sport9'
+import { unlock, play, setSound, setMatchMusic } from './game/sound.js?v=sport9'
+import { createGame } from './game/sim.js?v=sport9'
+import { $, icon, title, square, escape, toast } from './ui.js?v=sport9'
+import { staticSite, roomServer } from './pages.js?v=sport9'
+import { pagesChannel } from './peer.js?v=sport9'
 
 const main = $('main'), modal = $('dialog')
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
-const closet = document.querySelector('link[href*=home-link]') ? import('../closet/reward.js?v=2').catch(() => null) : Promise.resolve(null)
+const closet = document.querySelector('link[href*=home-link]') ? import('../closet/reward.js?v=3').catch(() => null) : Promise.resolve(null)
 let matchKey = '', matchOnline = false, shop = null, chip = null
 const look = () => shop?.look()
+// 商城買的造型穿上場：3D 紙娃娃和開賽前的上場亮相，載入失敗就用原本的球員。
+let wardrobe = null, openings = 0
+const dressing = closet.then(m => m && Promise.all(['avatar', 'entrance', 'opening'].map(name => import('../closet/' + name + '.js?v=3')))).then(parts => { if (parts) wardrobe = Object.assign({ face: shop?.face }, ...parts) }).catch(() => {})
+const entrance = () => {
+  if ((wardrobe?.entranceMode?.() ?? 'off') === 'off') return null
+  return openings++ ? 'brief' : 'full'
+}
 const invite = new URL(location.href).searchParams.get('room')?.toUpperCase()
 let profile = null, sound = true, layout = 0, sharedName = ''
 try {
@@ -184,7 +191,7 @@ function lobby(){
     <button class="cta dark" data-action="join">${icon('join')}加入房間${icon('arrow')}</button>
     <button class="practice" data-action="practice">${icon('cpu')}單人練習 <b>1 VS 1</b></button>
   </div>`)
-  import('./match.js?v=sport8').catch(()=>{})
+  import('./match.js?v=sport9').catch(()=>{})
 }
 function waitingRoom() {
   const {slots,index,host,code}=room, captain=host===index
@@ -307,6 +314,7 @@ function controls() {
 }
 function help(){
   openModal('help','操作說明',controls())
+  wardrobe?.mountSetting(modal.querySelector('.modalbody'))
 }
 let pendingMatch
 function stopMatch(){
@@ -330,10 +338,10 @@ async function begin(team,index,state,onlineGame) {
   matchKey='basketball-'+Date.now().toString(36)
   matchOnline=!!onlineGame
   try {
-    const {playMatch}=await import('./match.js?v=sport8')
+    const [{playMatch}]=await Promise.all([import('./match.js?v=sport9'),Promise.race([dressing,new Promise(done=>setTimeout(done,2500))])])
     if(pendingMatch!==ticket)return
     match=playMatch({team,index,state:ticket.state,network:onlineGame?input=>send('input',input):null,
-      pause, end, keys})
+      pause, end, keys, wardrobe, opening:onlineGame?null:entrance()})
     setMatchMusic('basketball',true)
     waiting=null
   } catch(e){
@@ -346,7 +354,7 @@ async function begin(team,index,state,onlineGame) {
 }
 function practice(){
   const other=(profile.character+1)%3
-  begin([profile,{name:art(other).toUpperCase(),character:other,bot:true}],0,createGame({characters:[profile.character,other],bot:true}),false)
+  begin([{...profile,look:look()},{name:art(other).toUpperCase(),character:other,bot:true}],0,createGame({characters:[profile.character,other],bot:true}),false)
 }
 function pause() {
   if(modal.open)return
@@ -454,7 +462,7 @@ document.addEventListener('click',async e=>{
       break
     case 'leave':send('leave');break
     case 'practice':practice();break
-    case 'start':if(!pending)pending=send('start');break
+    case 'start':if(!pending)pending=send('start',{entrance:!!wardrobe&&wardrobe.entranceMode()!=='off'});break
     case 'pause':pause();break
     case 'quit':closeModal();stopMatch();if(room)send('leave');else lobby();break
     case 'result':closeModal();stopMatch();room?waitingRoom():practice();break

@@ -1,10 +1,10 @@
-import { arena } from './arena.js?v=sport8'
-import { controls } from './input.js?v=sport8'
-import { highlights, sample } from './replay.js?v=sport8'
-import { square, icon, $, escape } from './ui.js?v=sport8'
-import { roster } from './game/roster.js?v=sport8'
-import { step, shotChance, canDunk, blockable, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport8'
-import { play } from './game/sound.js?v=sport8'
+import { arena } from './arena.js?v=sport9'
+import { controls } from './input.js?v=sport9'
+import { highlights, sample } from './replay.js?v=sport9'
+import { square, icon, $, escape } from './ui.js?v=sport9'
+import { roster } from './game/roster.js?v=sport9'
+import { step, shotChance, canDunk, blockable, receiver, DASH_COOLDOWN, STEAL_COOLDOWN } from './game/sim.js?v=sport9'
+import { play } from './game/sound.js?v=sport9'
 
 const two = n => String(n).padStart(2, '0')
 const teamClass = i => i % 2 ? 'blue' : 'gold'
@@ -25,13 +25,16 @@ const glyphs = {
 }
 const glyph = content => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + content + '</svg>'
 
-function hud(team, index) {
+// A player with a paper doll appears as that doll in the match, so the
+// score graphics show the same face.
+const portrait = (p, faces) => p.look && faces ? `<i class="avatar doll">${faces(p.look)}</i>` : `<i class="avatar ${roster[p.character].id}"></i>`
+function hud(team, index, faces) {
   const me = team[index], p = roster[me.character]
   const side = (i, name) => `<div class="score ${teamClass(i)}">
     <span>${glyph(ball)}${name}</span><strong>0</strong></div>`
   return `<div id="overlay" class="${teamClass(index)}">
     <div class="matchName">
-      <i class="avatar ${p.id}"></i>
+      ${portrait(me, faces)}
       <div><strong>${escape(me.name)}</strong>
         <span><em>${p.pos}</em> ${p.role} <b>#${p.num}</b></span>
         <div class="energy" role="meter" aria-label="衝刺體力" aria-valuemin="0" aria-valuemax="100">${icon('bolt')}<i><b></b></i></div>
@@ -62,7 +65,7 @@ function hud(team, index) {
   </div>`
 }
 
-function overlay(root, team, index) {
+function overlay(root, team, index, faces) {
   const ui = $('#overlay'), hint = $('#hint'), feedback = $('#feedback'), count = $('#count')
   const stamina = root.querySelector('.energy')
   const elapsed = $('#elapsed'), timer = $('#timer'), call = root.querySelector('.score-call')
@@ -82,7 +85,7 @@ function overlay(root, team, index) {
     if (ev.type === 'score') {
       const scorer = team[ev.player]
       call.className = 'score-call ' + color
-      call.querySelector('i').className = 'avatar ' + roster[scorer.character].id
+      call.firstElementChild.outerHTML = portrait(scorer, faces)
       call.querySelector('span').textContent = scorer.name
       call.querySelector('strong').textContent = ev.text
       call.querySelector('b').textContent = '+' + ev.points
@@ -149,7 +152,7 @@ function overlay(root, team, index) {
       setText(el, String(s.scores[i]))
       el.parentNode.classList.toggle('attack', i === s.offense)
     })
-    const countdown = s.phase === 'countdown' ? String(Math.max(1,Math.ceil(s.timer))) : s.t < 3.46 ? 'GO!' : ''
+    const countdown = s.phase === 'countdown' ? String(Math.max(1,Math.ceil(s.timer))) : s.elapsed < .46 ? 'GO!' : ''
     if (lastCount !== countdown) {
       count.hidden = !countdown
       count.textContent = countdown
@@ -193,16 +196,32 @@ function overlay(root, team, index) {
   return { draw, rename: i => { plates[i].querySelector('span').textContent = team[i].name } }
 }
 
-export function playMatch({team,index,state,network,pause,end,keys}) {
+export function playMatch({team,index,state,network,pause,end,keys,wardrobe,opening}) {
   const root = $('#match')
-  root.innerHTML = hud(team,index)
-  const view = arena(root,team,index)
-  const ui = overlay(root,team,index)
+  const faces = wardrobe?.face
+  root.innerHTML = hud(team,index,faces)
+  const view = arena(root,team,index,wardrobe)
+  const ui = overlay(root,team,index,faces)
   const tape = highlights()
   const queue = []
   let previous, received = 0, latest = { x:0, z:0 }, paused = false, finished = false
   let animation, last = performance.now(), accumulator = 0, finalTime = 0
   let lastSent = 0, dirty = false
+  // The walk-in runs before the countdown. Practice holds the clock here;
+  // a room holds it on the host, so everyone watches together.
+  let show = wardrobe && (network ? state.opening > 0 : opening) ? view.introduce({ brief:!network && opening === 'brief', still:matchMedia('(prefers-reduced-motion: reduce)').matches }) : null
+  let shown = 0
+  const plate = show && wardrobe.createStage(() => { shown = Infinity })
+  function introduce(dt) {
+    shown = network ? Math.max(shown, show.length - state.opening + Math.min(.2, (performance.now() - received) / 1000)) : shown + dt
+    const act = network && state.opening <= 0 ? view.stage(Infinity, state, dt) : view.stage(shown, state, dt)
+    root.classList.toggle('on-stage', !!act)
+    if (!act) { plate.hide(); show = null; return }
+    const side = act.side ? '藍隊' : '金隊', { members } = act, me = members.find(m => m.index === index)
+    plate.show(members.length > 1
+      ? { key:'team' + act.side, title:side + '上場', tone:act.side ? '#5d9bff' : '#ffc53d', people:members }
+      : { key:'one' + act.side, title:side + '上場　' + roster[team[members[0].index].character].role, name:members[0].name, look:members[0].look, watching:!me && !network, without:['bat','gloves'], brief:opening === 'brief' && !network })
+  }
   const inputDevice = controls(root,keys,v => {
     const edge = ['dash','pass','shoot','guard','dunk'].some(key => !!v[key] !== !!latest[key])
     const moved = latest.x !== v.x || latest.z !== v.z
@@ -219,6 +238,11 @@ export function playMatch({team,index,state,network,pause,end,keys}) {
   function render(now) {
     const dt = Math.min(.12, Math.max(0, (now - last) / 1000))
     last = now
+    if (show) {
+      if (!paused) introduce(dt)
+      animation = requestAnimationFrame(render)
+      return
+    }
     if (!paused) {
       if (!network) {
         accumulator += dt
@@ -268,11 +292,14 @@ export function playMatch({team,index,state,network,pause,end,keys}) {
     },
     setPaused(flag) {
       paused = flag && !network
+      plate?.pause(flag)
       inputDevice.reset()
       queue.length = 0
     },
     destroy() {
       cancelAnimationFrame(animation)
+      plate?.remove()
+      root.classList.remove('on-stage')
       inputDevice.dispose()
       view.dispose()
     }

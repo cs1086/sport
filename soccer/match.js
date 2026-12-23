@@ -1,9 +1,9 @@
-import {createArena} from './arena.js?v=8'
-import {config as c} from './config.js?v=8'
-import {controls} from './input.js?v=8'
-import {play} from './sound.js?v=8'
-import {icon,escape,$} from './ui.js?v=8'
-import * as engine from './sim.js?v=8'
+import {createArena} from './arena.js?v=9'
+import {config as c} from './config.js?v=9'
+import {controls} from './input.js?v=9'
+import {play} from './sound.js?v=9'
+import {icon,escape,$} from './ui.js?v=9'
+import * as engine from './sim.js?v=9'
 
 const soccer=c.id==='soccer'
 let arena
@@ -26,7 +26,7 @@ function tween(before,after,f){
   return {...after,players:after.players.map((p,i)=>move(before.players[i],p)),ball:move(before.ball,after.ball)}
 }
 
-export function startMatch({g,team,index,network,send,bindings,pause,finish}){
+export function startMatch({g,team,index,network,send,bindings,pause,finish,wardrobe,opening}){
   const root=$('#match')
   const side=index%2
   const [move,a,s,d]=bindings()
@@ -42,6 +42,7 @@ export function startMatch({g,team,index,network,send,bindings,pause,finish}){
     <div id="banner"></div>`
   root.style.setProperty('--team',c.colors[side])
   arena??=createArena()
+  arena.dress(team,index,wardrobe)
   arena.reset()
   root.prepend(arena.canvas)
   const name=$('#you'),power=$('#power'),banner=$('#banner'),tip=$('#tip'),event=$('#event')
@@ -59,6 +60,21 @@ export function startMatch({g,team,index,network,send,bindings,pause,finish}){
     else events[4]=values
     if(network)input=values
   },pause)
+  // The walk-on runs before the first whistle. A solo match holds its clock
+  // here; a room holds it on the host, so everyone watches together.
+  let show=wardrobe&&!qa&&(network?g.opening>0:opening)?arena.introduce(wardrobe,{brief:!network&&opening==='brief',still:matchMedia('(prefers-reduced-motion: reduce)').matches}):null
+  let shown=0
+  const plate=show&&wardrobe.createStage(()=>{shown=Infinity})
+  function introduce(dt){
+    shown=network?Math.max(shown,show.length-g.opening+Math.min(.2,(performance.now()-frameAt)/1000)):shown+dt
+    const act=arena.stage(network&&!(g.opening>0)?Infinity:shown,g,dt)
+    root.classList.toggle('on-stage',!!act)
+    if(!act){plate.hide();show=null;last=0;return}
+    const {members,side:away}=act,title=c.teams[away]+'上場'
+    plate.show(members.length>1?{key:'team'+away,title,tone:c.colors[away],people:members}:
+      {key:'one'+away,title:title+'　'+c.roles[team[members[0].index].character][0],name:members[0].name,look:members[0].look,
+        watching:!network&&members[0].index!==index,without:['bat','gloves'],brief:!network&&opening==='brief'})
+  }
   const blur=()=>{if(document.hidden&&!done&&!network&&!$('dialog').open)pause()}
   document.addEventListener('visibilitychange',blur)
   function hud(game,dt){
@@ -121,6 +137,11 @@ export function startMatch({g,team,index,network,send,bindings,pause,finish}){
     if(done)return
     const dt=last?Math.min(.1,(now-last)/1000):0
     last=now
+    if(show){
+      if(!paused)introduce(dt)
+      raf=requestAnimationFrame(loop)
+      return
+    }
     if(!paused&&!frozen){
       t+=dt
       if(!network){
@@ -170,12 +191,15 @@ export function startMatch({g,team,index,network,send,bindings,pause,finish}){
     update(next){prev=g;g=next;frameAt=performance.now()},
     setPaused(value){
       paused=value&&!network
+      plate?.pause(value)
       if(value){handler.reset();events=[];input={}}
       last=0
     },
     dispose(){
       done=true
       cancelAnimationFrame(raf)
+      plate?.remove()
+      root.classList.remove('on-stage')
       handler.dispose()
       document.removeEventListener('visibilitychange',blur)
       root.replaceChildren()

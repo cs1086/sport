@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport8'
-import { SHOOT_HOLD, FAKE_DURATION } from './sim.js?v=sport8'
+import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport9'
+import { SHOOT_HOLD, FAKE_DURATION } from './sim.js?v=sport9'
 
 const { sin, cos, PI, min, max, abs, sqrt, atan2, exp } = Math
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
@@ -546,16 +546,41 @@ function animateAthlete(actor,index,scene,shadowMap) {
   }
 }
 
-export function createPlayers(scene,characters) {
+// The player's own avatar rides the same joints. Its outfit replaces the
+// stock athlete, whose meshes stay in place as an invisible skeleton.
+const ghost=new T.MeshBasicMaterial({visible:false})
+function wear(actor,avatar,scene) {
+  const {root,style,body,pelvis,head,sides}=actor
+  const hidden=[]
+  root.traverse(node=>{if(node.isMesh)hidden.push(node)})
+  for(const node of hidden)node.material=ghost
+  actor.avatar=avatar
+  actor.dress=()=>avatar.mount({
+    root,world:scene,torso:body,hips:pelvis,head,
+    sides:sides.map(l=>({s:l.s,upper:l.upper,fore:l.fore,thigh:l.thigh,shin:l.calf,foot:l.shoe})),
+    shoulder:.202*style.build,lengths:{upper:.33,fore:.303,thigh:.46,shin:.444},
+    fit:{torso:[1,1.09,1],hips:[1,1.05,1],head:[1.12,1.12,1.12],headAt:[0,.01,-.02],foot:[1.1,1.1,1.1],footAt:-.011}
+  })
+}
+
+export function createPlayers(scene,characters,avatars=[]) {
   const mat=materials(), shadowMap=shadowTexture()
   const ball=buildBall(scene,mat), ballShadow=shadow(scene,shadowMap,.51,.51)
   const rigs=characters.map((id,index)=>buildAthlete(scene,mat,id,index))
+  avatars.forEach((avatar,i)=>{if(avatar)wear(rigs[i],avatar,scene)})
   const poses=rigs.map((actor,i)=>animateAthlete(actor,i,scene,shadowMap))
+  const height=scene.userData
   let spin=0
   function update(state,dt=1/60) {
     const delta=clamp(dt,0,.08), b=state.ball
     if(b.owner<0)ball.position.set(b.x,max(radius,b.y),b.z)
     for(const pose of poses)pose(state,delta,ball)
+    rigs.forEach(({avatar},i)=>{
+      if(!avatar)return
+      const won=state.phase==='over'&&state.winner===i%2, scored=state.event?.type==='score'&&state.event.player===i&&state.t-state.event.time<1.6
+      avatar.mood(won||scored?'happy':'calm')
+      avatar.update(state.t,delta,{height:height.pixels})
+    })
     // Pass simulation connects player centres. Start and end at their hands
     // while preserving the trajectory and timing between those contacts.
     if(b.kind==='pass') {
@@ -579,5 +604,11 @@ export function createPlayers(scene,characters) {
   }
   update.roots=rigs.map(actor=>actor.root)
   update.ball=ball
+  // Clear the floor for a walk-in and put every avatar back on its rig after.
+  update.show=on=>{
+    for(const {root,sides} of rigs){root.visible=on;for(const l of sides)l.shadow.visible=on}
+    ball.visible=ballShadow.visible=on
+  }
+  update.dress=()=>{for(const actor of rigs)actor.dress?.()}
   return update
 }

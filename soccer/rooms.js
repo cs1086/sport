@@ -103,6 +103,12 @@ export function createRooms(nextCode, rules = {createGame, step}) {
       if (ws!==r.host) return error(ws,'只有隊長能開始比賽')
       const team = lineup(r.slots.map(w=>w?.profile))
       r.game = rules.createGame({characters:team.map(p=>p.character),bots:team.map(p=>!!p.bot)})
+      // The walk-in: one act per side with a real player on it. The clock
+      // waits here, so every screen opens the match at the same moment.
+      if (m.entrance === true) r.game.opening = [0,1].reduce((sum,side)=>{
+        const people = r.slots.filter((w,i)=>w && i%2===side).length
+        return sum + (people > 1 ? 4.4 : people ? 5 : 0)
+      },0)
       for(const w of r.slots) if(w) {w.input={};w.pending=[]}
       broadcast(r,{type:'start',team,state:r.game})
     }
@@ -119,7 +125,10 @@ export function createRooms(nextCode, rules = {createGame, step}) {
       frame++
       for (const r of rooms.values()) {
         if (!r.game) continue
-        rules.step(r.game,r.slots.map(ws=>ws && (ws.input = ws.pending.shift() ?? ws.input)))
+        if (r.game.opening > 0) {
+          r.game.opening = Math.max(0, r.game.opening - 1/60)
+          for (const ws of r.slots) if (ws) ws.pending.length = 0
+        } else rules.step(r.game,r.slots.map(ws=>ws && (ws.input = ws.pending.shift() ?? ws.input)))
         const done = r.game.phase==='over'
         if(frame%3===0 || done || r.game.event?.id!==r.lastEvent) {
           const {plan,seed,...state}=r.game

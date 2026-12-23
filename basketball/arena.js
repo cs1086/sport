@@ -1,6 +1,7 @@
 import * as T from 'three'
-import {createCourt} from './game/court.js?v=sport8'
-import {createPlayers} from './game/players.js?v=sport8'
+import {createCourt} from './game/court.js?v=sport9'
+import {createPlayers} from './game/players.js?v=sport9'
+import {roster} from './game/roster.js?v=sport9'
 
 const clamp = (n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 const floorLayer = 1
@@ -123,8 +124,9 @@ function indicators(scene,team,index) {
     scene.add(group)
     return {group,contact,owner,receiver}
   })
-  return (s,labels,replay)=>{
+  return (s,labels,replay,clear)=>{
     path.visible=false
+    for(const {contact} of marks)contact.visible=!clear
     for(let i=0;i<marks.length;i++){
       const p=s.players[i]
       const {group,owner,receiver,contact}=marks[i]
@@ -244,7 +246,8 @@ function placeLabels(s,camera,labels,w,h) {
   })
 }
 
-export function arena(container,team,index) {
+// wardrobe brings the 3D paper dolls from the shop, when the page has them.
+export function arena(container,team,index,wardrobe) {
   const scene=new T.Scene()
   const camera=new T.PerspectiveCamera(42,1,.1,120)
   const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
@@ -257,7 +260,18 @@ export function arena(container,team,index) {
   renderer.shadowMap.type=T.PCFShadowMap
   container.prepend(renderer.domElement)
   if(qa)Object.assign(qa,{renderer,scene,camera})
-  const players=createPlayers(scene,team.map(p=>p.character))
+  const avatars=team.map((p,i)=>{
+    if(!wardrobe||p.bot||!p.look)return null
+    const kit=i%2?{main:'#194fd1',trim:'#f7f8f4',dark:'#071c53'}:{main:'#ffbb0e',trim:'#15181f',dark:'#15181f'}
+    const number=Number(roster[p.character].num)
+    return wardrobe.createAvatar(p.look,{uniform:wardrobe.sportKit('basketball',{...kit,number,name:p.name,team:'TAIPEI'}),
+      print:{name:p.name,number},glow:.26,without:['bat','gloves']})
+  })
+  renderer.domElement.dataset.wearing=avatars[index]?avatars[index].items.map(i=>i.id).join(' ')||'uniform':''
+  wardrobe?.stage.rim.value.set(0xfff0d8).multiplyScalar(.5)
+  const players=createPlayers(scene,team.map(p=>p.character),avatars)
+  players.dress()
+  for(const avatar of avatars)avatar?.each(node=>node.layers.enable(floorLayer))
   const reflection=reflectionPass(scene,renderer,players)
   const court=createCourt(scene,reflection)
   scene.traverse(node=>{if(node.isLight)node.layers.enable(floorLayer)})
@@ -285,6 +299,7 @@ export function arena(container,team,index) {
     const budget=(mobile?2200000:5800000)*(low?.42:1)
     renderer.setPixelRatio(Math.min(devicePixelRatio,low?1:mobile?1.85:2,Math.sqrt(budget/(w*h))))
     renderer.setSize(w,h,false)
+    scene.userData.pixels=renderer.domElement.height
     reflection.resize(w,h,low)
     renderer.domElement.dataset.quality=low?'performance':'full'
   }
@@ -311,7 +326,39 @@ export function arena(container,team,index) {
     renderer.render(scene,camera)
     if(!replay)placeLabels(s,camera,labels,w,h)
   }
+  // Each side's players at the controls walk in under the basket, showing
+  // what they bought. Every client builds the same running order.
+  let opening=null
+  function introduce(options){
+    const acts=[0,1].map(side=>({side,members:team.flatMap((p,i)=>i%2===side&&avatars[i]?[{index:i,avatar:avatars[i],name:p.name,look:p.look,flair:wardrobe.flairFor(p.look,i+p.name.length)}]:[])})).filter(a=>a.members.length)
+    if(!acts.length)return null
+    players.show(false)
+    opening=wardrobe.createOpening({scene,acts,place:()=>({x:0,z:8.6}),...options})
+    return opening
+  }
+  function stage(t,s,dt){
+    if(container.clientWidth!==w || container.clientHeight!==h)resize()
+    camera.aspect=w/h
+    camera.clearViewOffset()
+    const act=opening?.frame(t,dt,camera,{time:t,aspect:w/h,height:scene.userData.pixels})
+    if(!act){
+      opening?.dispose()
+      opening=null
+      players.dress()
+      players.show(true)
+      return null
+    }
+    court(s.t,s.ball,s.clock)
+    marks(s,labels,true,true)
+    camera.getWorldDirection(gaze).multiplyScalar(3).add(camera.position)
+    if(!low)reflection.draw(camera,gaze)
+    renderer.render(scene,camera)
+    return act
+  }
+  const gaze=new T.Vector3()
   function dispose() {
+    opening?.dispose()
+    for(const avatar of avatars)avatar?.dispose()
     const resources=new Set()
     scene.traverse(node=>{
       if(node.geometry)resources.add(node.geometry)
@@ -331,5 +378,5 @@ export function arena(container,team,index) {
     renderer.forceContextLoss()
     renderer.domElement.remove()
   }
-  return {draw,dispose}
+  return {draw,dispose,introduce,stage}
 }

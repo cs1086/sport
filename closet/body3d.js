@@ -1,7 +1,7 @@
 // 3D 紙娃娃的身體、臉和髮型。骨架以棒球員為準（公尺），其他球類裝上時再縮放。
 import * as T from 'three'
-import { SKINS, HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=2'
-import { Shape, V, TAU, clamp, lerp, ease, shade, blend, basics, stage, PI, sin, cos, abs, max, min } from './cloth3d.js?v=2'
+import { SKINS, HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=3'
+import { Shape, V, TAU, clamp, lerp, ease, shade, blend, basics, stage, PI, sin, cos, abs, max, min } from './cloth3d.js?v=3'
 
 export const BONE = { upper: .326, fore: .326, thigh: .438, shin: .438, shoulder: { m: .204, f: .172 }, hip: .093, head: .749 }
 // 站直時每個骨頭在身體座標裡的位置，讓印花和漸層跨過關節也接得上。
@@ -23,10 +23,10 @@ function table(rows) {
 }
 // 軀幹的橫切面：[高度, 半寬, 半深, 前後]。
 const TORSO = {
-  m: table([[.612, .054, .055, .004], [.585, .07, .066, -.004], [.555, .12, .083, -.008], [.522, .168, .101, -.007], [.48, .19, .117, -.004], [.43, .194, .128, .001], [.36, .185, .128, .004], [.28, .166, .118, .004],
-    [.2, .149, .107, .002], [.13, .146, .105, 0], [.06, .152, .11, -.003], [0, .158, .116, -.006], [-.06, .15, .113, -.008], [-.1, .1, .088, -.01]]),
-  f: table([[.612, .044, .046, .002], [.585, .054, .054, -.004], [.555, .09, .068, -.008], [.522, .13, .081, -.008], [.48, .15, .093, -.004], [.43, .155, .104, .002], [.38, .152, .11, .006], [.32, .143, .105, .006],
-    [.25, .124, .094, .004], [.18, .113, .087, .002], [.12, .12, .091, 0], [.06, .143, .106, -.005], [0, .16, .12, -.01], [-.06, .152, .118, -.012], [-.1, .098, .088, -.012]]),
+  m: table([[.612, .056, .056, .004], [.592, .08, .067, -.003], [.573, .116, .079, -.007], [.552, .15, .09, -.008], [.522, .177, .104, -.007], [.48, .192, .118, -.004], [.43, .194, .128, .001], [.36, .185, .128, .004], [.28, .166, .118, .004],
+    [.2, .149, .107, .002], [.13, .146, .105, 0], [.06, .152, .11, -.003], [0, .157, .115, -.006], [-.04, .15, .107, -.008], [-.075, .124, .09, -.009], [-.105, .08, .07, -.01]]),
+  f: table([[.612, .046, .047, .002], [.592, .066, .056, -.003], [.572, .1, .066, -.007], [.55, .131, .075, -.009], [.52, .147, .085, -.008], [.48, .153, .094, -.004], [.43, .155, .104, .002], [.38, .152, .11, .006], [.32, .143, .105, .006],
+    [.25, .124, .094, .004], [.18, .113, .087, .002], [.12, .12, .091, 0], [.06, .143, .106, -.005], [0, .159, .119, -.01], [-.04, .152, .112, -.012], [-.075, .124, .094, -.012], [-.105, .08, .072, -.012]]),
 }
 const ARM = { m: [[0, .054], [.3, .051], [.62, .046], [1, .039], [1.22, .042], [1.5, .037], [1.84, .028], [2, .027]], f: [[0, .043], [.3, .041], [.62, .037], [1, .031], [1.22, .033], [1.5, .029], [1.84, .022], [2, .021]] }
 const LEG = { m: [[0, .09], [.2, .086], [.55, .073], [.88, .057], [1, .054], [1.12, .053], [1.32, .057], [1.6, .046], [1.88, .034], [2, .034]], f: [[0, .09], [.2, .085], [.55, .068], [.88, .051], [1, .047], [1.12, .046], [1.32, .05], [1.6, .04], [1.88, .029], [2, .029]] }
@@ -39,11 +39,12 @@ export const armAt = (g, t) => along(ARM[g], clamp(t, 0, 2))
 export const legAt = (g, t) => along(LEG[g], clamp(t, 0, 2))
 
 // 女生的胸型和男生的胸肌，衣服跟著同一個弧度走。
-export function chest(g, p, a, y, k = 1) {
-  const front = max(0, cos(a))
+export function chest(g, p, a, y, drape) {
+  const front = max(0, cos(a)), x = abs(p[0])
   if (!front) return
-  if (g === 'f') p[2] += .034 * k * front * Math.exp(-(((abs(p[0]) - .058) / .046) ** 2)) * Math.exp(-(((y - .372) / .05) ** 2))
-  else p[2] += .011 * k * front * Math.exp(-(((abs(p[0]) - .082) / .07) ** 2)) * Math.exp(-(((y - .425) / .055) ** 2))
+  // 布料會撐開，不會陷進胸口中間。
+  if (g === 'f') p[2] += .03 * front * (drape && x < .056 ? 1 - .3 * (1 - x / .056) ** 2 : Math.exp(-(((x - .056) / .05) ** 2))) * Math.exp(-(((y - .372) / .056) ** 2))
+  else p[2] += .011 * front * Math.exp(-(((abs(p[0]) - .082) / .07) ** 2)) * Math.exp(-(((y - .425) / .055) ** 2))
 }
 
 // 只畫露出來的皮膚；衣服蓋住的地方省略，動作再大也不會穿出來。
@@ -54,16 +55,19 @@ export function skinTorso(S, g, skin, from, to) {
 }
 export function skinNeck(S, g, skin) {
   const k = g === 'f' ? .84 : 1
-  S.loft('skin', [[.7, .054 * k, .054 * k, .004], [.66, .051 * k, .052 * k, .003], [.63, .053 * k, .053 * k, .002], [.6, .062 * k, .06 * k, -.001], [.575, .086 * k, .072 * k, -.005], [.55, .118 * k, .08 * k, -.008]],
+  S.loft('skin', [[.7, .054 * k, .054 * k, .004], [.66, .051 * k, .052 * k, .003], [.63, .053 * k, .053 * k, .002], [.605, .062 * k, .059 * k, .001], [.588, .086 * k, .066 * k, -.004], [.568, .124 * k, .073 * k, -.008], [.54, .15 * k, .086 * k, -.009]],
     { n: 18, tint: skin, warp: (p, a, v) => 1 - .3 * Math.exp(-(((v - .22) / .2) ** 2)) * (.6 + .4 * max(0, cos(a))) })
 }
+// 大腿比小腿扁一點，臀部往後突；衣褲的飾條、口袋都要跟著同一個弧度。
+export const legDepth = (segment, t) => segment ? [1, -.012 * Math.exp(-(((t - .3) / .22) ** 2))] : [1.08 - .08 * clamp(t), -.013 * Math.exp(-(((t - .04) / .17) ** 2))]
 const reach = { arm: [BONE.upper, BONE.fore], leg: [BONE.thigh, BONE.shin] }
 // 四肢某一段的橫切面，t 從 0（肩、髖）到 2（腕、踝）。segment 是第幾節骨頭。
 export function limbRows(kind, g, segment, from, to, extra = 0, steps = 7) {
   const at = kind === 'arm' ? armAt : legAt, L = reach[kind][segment], rows = []
   for (let i = 0; i <= steps; i++) {
     const t = lerp(from, to, i / steps), r = at(g, segment + t) + (typeof extra === 'function' ? extra(t) : extra)
-    rows.push([-t * L, r, kind === 'leg' && !segment ? r * 1.08 : r, kind === 'leg' && segment ? -.012 * Math.exp(-(((t - .3) / .22) ** 2)) : 0])
+    const [deep, z] = kind === 'leg' ? legDepth(segment, t) : [1, 0]
+    rows.push([-t * L, r, r * deep, z])
   }
   return rows
 }
@@ -71,9 +75,9 @@ export function skinLimb(S, kind, g, segment, from, to, skin) {
   if (to - from < .01) return
   const rows = limbRows(kind, g, segment, from, to)
   // 關節處收圓，手肘和膝蓋彎曲時不會露出開口。
-  if (from <= 0) rows.unshift([(kind === 'arm' ? .04 : .046) * (segment ? .8 : 1), .006], [(kind === 'arm' ? .026 : .032) * (segment ? .8 : 1), rows[0][1] * .78, rows[0][2] * .78])
-  if (to >= 1) rows.push([rows.at(-1)[0] - .02, rows.at(-1)[1] * .8], [rows.at(-1)[0] - .034, .006])
-  S.loft('skin', rows, { n: 14, tint: skin })
+  if (from <= 0) rows.unshift([kind === 'arm' ? .042 : .05, .006], [kind === 'arm' ? .03 : .036, rows[0][1] * .72, rows[0][2] * .72, rows[0][3]], [.014, rows[0][1] * .965, rows[0][2] * .965, rows[0][3]])
+  if (to >= 1) { const r = rows.at(-1); rows.push([r[0] - .014, r[1] * .965], [r[0] - .03, r[1] * .72], [r[0] - .042, .006]) }
+  S.loft('skin', rows, { n: kind === 'leg' ? 24 : 18, tint: skin })
 }
 export function skinHand(S, g, s, tint, bucket = 'skin') {
   const k = g === 'f' ? .86 : 1
@@ -85,9 +89,10 @@ export function skinHand(S, g, s, tint, bucket = 'skin') {
   }
   S.ball(bucket, [s * .014 * k, .02 * k, .021 * k], [.0155 * k, .031 * k, .017 * k], { tint, rot: [0, s * .2, s * .68], n: 9, m: 6 })
 }
+export const toeSpring = (z, y, k) => .013 * ease(z, .1 * k, .18 * k) * ease(-y, 0, .045)
 export function skinFoot(S, g, tint, bucket = 'skin') {
   const k = g === 'f' ? .88 : 1
-  S.loft(bucket, [[.05, .032 * k, .034 * k, -.008], [.02, .034 * k, .046 * k, -.002], [-.01, .038 * k, .075 * k, .022], [-.035, .042 * k, .104 * k, .046], [-.055, .043 * k, .112 * k, .05], [-.07, .034 * k, .1 * k, .046], [-.074, .004, .02, .04]], { n: 16, tint })
+  S.loft(bucket, [[.05, .032 * k, .034 * k, -.008], [.02, .034 * k, .046 * k, -.002], [-.01, .038 * k, .075 * k, .022], [-.035, .042 * k, .104 * k, .046], [-.055, .043 * k, .112 * k, .05], [-.07, .034 * k, .1 * k, .046], [-.074, .004, .02, .04]], { n: 16, tint, warp: p => { p[1] += toeSpring(p[2], p[1], k); return 1 } })
 }
 
 // ---------- 頭 ----------
@@ -98,9 +103,16 @@ const FACE = { w: .26, h: .32, x: -.13, y: -.125 }
 const UNIT = .00275 // 商城紙娃娃的 1 個單位
 
 // 頭髮和帽子共用的頭型：a 是左右角度（0 正面），p 是離頭頂的角度。
+const soft = (a, b) => (a + b + Math.sqrt((a - b) ** 2 + 1e-5)) / 2
 export function scalp(a, p, lift = 0) {
-  const r = 1 + lift / .12
-  return [.1195 * r * sin(p) * sin(a), .05 + .1365 * r * cos(p), (cos(a) > 0 ? .112 : .124) * r * sin(p) * cos(a)]
+  const r = 1 + lift / .12, y = .05 + .1365 * r * cos(p)
+  let x = .1195 * r * sin(p), f = .112 * r * sin(p), b = .124 * r * sin(p)
+  // 耳朵以下頭型往下巴收，頭髮和帽緣要貼著真正的頭骨，不然會陷進後腦。
+  if (p > .25) {
+    const [w, zf, zb] = SKULL(clamp(y, -.1, .18)), k = ease(p, .25, .5)
+    x = lerp(x, soft(x, w + lift * .9), k); f = lerp(f, soft(f, zf + lift * .9), k); b = lerp(b, soft(b, zb + lift * .9), k)
+  }
+  return [x * sin(a), y, (cos(a) > 0 ? f : b) * cos(a)]
 }
 
 function drawFace(c, look, mood) {
@@ -163,10 +175,11 @@ function drawFace(c, look, mood) {
 }
 
 const faces = new Map()
-export function faceMaterial(look) {
+function faceMaps(look) {
   const key = [look.g, look.s, look.e].join()
   if (faces.has(key)) return faces.get(key)
   const moods = {}
+  faces.set(key, moods)
   if (typeof document !== 'undefined') for (const mood of ['calm', 'blink', 'happy', 'wink']) {
     const canvas = document.createElement('canvas')
     canvas.width = 512
@@ -176,7 +189,11 @@ export function faceMaterial(look) {
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 8
   }
-  const uniforms = { face: { value: moods.calm ?? null }, time: stage.time, mgRim: stage.rim }
+  return moods
+}
+// 每個角色有自己的表情，貼圖共用。
+export function faceMaterial(look) {
+  const moods = faceMaps(look), uniforms = { face: { value: moods.calm ?? null }, time: stage.time, mgRim: stage.rim }
   const material = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .56 })
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
@@ -186,7 +203,7 @@ export function faceMaterial(look) {
       .replace('#include <common>', '#include <common>\nuniform sampler2D face;uniform vec3 mgRim;varying vec2 vFace;')
       .replace('#include <color_fragment>', 'diffuseColor.rgb*=texture2D(face,vFace).rgb*vColor.rgb;')
       .replace('#include <opaque_fragment>', `vec3 fv=normalize(vViewPosition);float fe=smoothstep(.5,1.,1.-saturate(dot(normal,fv)));
-        outgoingLight+=mgRim*diffuseColor.rgb*fe*fe;
+        outgoingLight+=mgRim*diffuseColor.rgb*fe*fe+diffuseColor.rgb*vec3(.1,.05,.034);
         #if NUM_DIR_LIGHTS > 0
           float sl=dot(normal,directionalLights[0].direction);
           outgoingLight+=diffuseColor.rgb*vec3(.3,.11,.07)*exp(-sl*sl*4.8)*(.48+.52*smoothstep(-.48,.38,sl))*directionalLights[0].color*.28;
@@ -194,9 +211,8 @@ export function faceMaterial(look) {
         #include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => 'mg-wear-face'
-  const out = { material, set: mood => { if (moods[mood]) uniforms.face.value = moods[mood] } }
-  faces.set(key, out)
-  return out
+  material.userData.ibl = 0
+  return { material, set: mood => { if (moods[mood]) uniforms.face.value = moods[mood] } }
 }
 
 export function headShape(S, look) {
@@ -221,6 +237,20 @@ export function headShape(S, look) {
 
 // ---------- 髮型 ----------
 
+const skullRadius = (a, y) => { const [w, zf, zb] = SKULL(clamp(y, -.1, .18)); return 1 / Math.sqrt((sin(a) / w) ** 2 + (cos(a) / (cos(a) > 0 ? zf : zb)) ** 2) }
+// 戴帽子時把帽緣以上的頭髮收進帽子裡；髮帶和頭冠只壓扁那一圈。
+export function pressHair(S, { line, bands = [] }) {
+  const pos = S.buckets.get('hair')?.pos
+  if (pos) for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2], a = Math.atan2(x, z), r = Math.hypot(x, z)
+    let lift = .3
+    if (line) { const edge = line(a); if (y > edge - .014) lift = lerp(.02, -.012, ease(y, edge - .014, edge - .002)) }
+    for (const [from, to, flat] of bands) lift = min(lift, flat + .02 * (max(0, from - y, y - to) / .03) ** 2)
+    const limit = max(.002, skullRadius(a, y) + lift)
+    if (r > limit) { pos[i] = x * limit / r; pos[i + 2] = z * limit / r; if (line && y > .18) pos[i + 1] = .18 + (y - .18) * .12 }
+  }
+}
+
 const path = (list, lifts) => list.map(([a, p], i) => scalp(a, p, lifts[min(i, lifts.length - 1)]))
 // 貼著頭皮的一束髮：粗細從髮根到髮尾收尖。
 function lock(S, tint, list, lifts, width, { tip = shade(tint, .74), flat = .42 } = {}) {
@@ -234,7 +264,7 @@ const hairline = a => { const b = abs(a); return b < .8 ? lerp(1.2, 1.34, b / .8
 function crown(S, tint, lift, { line = hairline, n = 44, ridge = .0016 } = {}) {
   S.sheet('hair', n, 12, (u, v) => {
     const a = -PI + TAU * u, p = line(a) * v
-    const [x, y, z] = scalp(a, p, lift * (1 - .75 * ease(v, .82, 1)) + ridge * sin(a * 19 + v * 3) * ease(v, .1, .4))
+    const [x, y, z] = scalp(a, p, max(.0045, lift * (1 - .75 * ease(v, .82, 1))) + ridge * sin(a * 19 + v * 3) * ease(v, .1, .4))
     return [x, y, z, .86 + .14 * sin(a * 19 + v * 3) - .3 * ease(v, .72, 1)]
   }, { tint, wrap: true })
 }
@@ -242,26 +272,27 @@ function crown(S, tint, lift, { line = hairline, n = 44, ridge = .0016 } = {}) {
 // 回傳可以擺動的髮束群組（馬尾、雙馬尾）。hatted 時收起會頂到帽子的髮量。
 export function hairShape(S, look, hatted, tails) {
   const f = look.g === 'f', style = look.h ?? 0, tint = (HAIR_COLORS[look.c] ?? HAIR_COLORS[0])[1]
-  const lift = hatted ? .003 : .015
+  const lift = hatted ? .006 : .015
   const fringe = (list, width = .021, start = hatted ? 1.02 : .5) => {
-    for (const [a0, a1, end, w = 1] of list) lock(S, tint, [[a0, start], [lerp(a0, a1, .35), lerp(start, end, .4)], [lerp(a0, a1, .75), lerp(start, end, .76)], [a1, end]], [lift + .002, lift + .011, lift + .01, .007], width * w)
+    for (const [a0, a1, e, w = 1] of list) { const end = e + (hatted ? .16 : 0); lock(S, tint, [[a0, start], [lerp(a0, a1, .35), lerp(start, end, .4)], [lerp(a0, a1, .75), lerp(start, end, .76)], [a1, end]], [lift + .002, lift + .011, lift + .01, .007], width * w * (hatted ? 1.12 : 1)) }
   }
   const down = (a, from, y, w, out = .012) => { // 垂在臉側的長髮
     const [x, , z] = scalp(a, 1.6, .012), s = Math.sign(a) || 1
     strand(S, tint, [scalp(a * .86, from, lift + .004), [x, .02, z], [x + s * out, lerp(.02, y, .55), z], [x + s * out * .4, y, z * .92]], [w * .7, w, w * .95, .002], { flat: .5, up: [x, 0, z] })
   }
   if (!f) {
-    if (style === 3) { crown(S, blend(tint, SKINS[look.s] ?? '#f8cfae', .16), .0035, { ridge: .0004 }); return }
+    if (style === 3) { crown(S, blend(tint, SKINS[look.s] ?? '#f8cfae', .16), .0062, { ridge: .0003 }); return }
     crown(S, tint, lift)
     for (const s of [-1, 1]) lock(S, tint, [[s * 1.36, 1.1], [s * 1.42, 1.5], [s * 1.42, 1.82], [s * 1.38, 2.02]], [lift, .01, .008, .004], .017)
     if (style === 0) fringe([[-1.02, -1.12, 1.62], [-.68, -.8, 1.52], [-.32, -.48, 1.46], [.02, -.14, 1.5], [.36, .2, 1.44], [.7, .56, 1.52], [1, .96, 1.62]])
     if (style === 1) {
       fringe([[-.95, -1.08, 1.5], [-.5, -.66, 1.56], [0, -.12, 1.62], [.45, .5, 1.52], [.95, 1.06, 1.5]], .023)
-      if (!hatted) for (const [p, n, len, off] of [[.1, 1, .12, 0], [.52, 6, .115, .2], [.98, 9, .098, 0], [1.5, 8, .075, .4]]) for (let i = 0; i < n; i++) {
+      if (!hatted) for (const [p, n, len, off, w] of [[.12, 1, .105, 0, .04], [.5, 6, .1, .2, .044], [.95, 9, .085, 0, .044], [1.42, 9, .06, .35, .042], [1.95, 8, .034, 0, .038]]) for (let i = 0; i < n; i++) {
         const a = off + TAU * i / n
-        if (p > .9 && abs(Math.atan2(sin(a), cos(a))) < (p > 1.4 ? 1.3 : .62)) continue
-        const b = scalp(a, p, .004), t = scalp(a + .1, max(.02, p - .22), len)
-        strand(S, tint, [b, [lerp(b[0], t[0], .55), lerp(b[1], t[1], .45), lerp(b[2], t[2], .55)], t], [.036, .026, .001], { flat: .85, n: 7 })
+        if (p > .9 && abs(Math.atan2(sin(a), cos(a))) < (p > 1.3 ? 1.36 : .62)) continue
+        // 髮根埋進頭皮裡，每一撮都從頭上長出來。
+        const b = scalp(a, p, -.034), m = scalp(a + .04, p - .06, .026), t = scalp(a + .12, max(.02, p - (p > 1.8 ? -.3 : .2)), len)
+        strand(S, tint, [b, m, t], [w, w * .82, .001], { flat: .82, n: 9 })
       }
     }
     if (style === 2) for (const s of [-1, 1]) for (const [a0, a1, end, w] of [[.04, .52, 1.66, 1.25], [.16, .9, 1.78, 1.35], [.4, 1.26, 1.86, 1.3]])
@@ -271,11 +302,15 @@ export function hairShape(S, look, hatted, tails) {
       for (let i = -3; i <= 3; i++) { const x = i * .031; strand(S, tint, [scalp(PI + i * .3, 2, .01), [x * 1.1, -.09, -.108], [x * 1.25, -.16, -.115 + abs(i) * .004], [x * 1.45, -.215 + abs(i) * .012, -.135]], [.021, .026, .02, .001], { flat: .55 }) }
     }
     if (style === 5) {
-      const golden = PI * (3 - Math.sqrt(5))
-      for (let i = 0; i < 74; i++) {
-        const p = Math.acos(1 - 1.72 * (i + .5) / 74), a = Math.atan2(sin(i * golden), cos(i * golden))
-        if (p > hairline(a) + .06 || hatted && p < 1.02) continue
-        S.ball('hair', scalp(a, p, hatted ? .008 : .026), hatted ? .017 : .03 + .006 * sin(i * 3.1), { tint: i % 3 ? tint : shade(tint, 1.16), n: 8, m: 6 })
+      const golden = PI * (3 - Math.sqrt(5)), curl = (a, p) => .5 + .5 * sin(a * 9 + p * 5) * cos(p * 11 - a * 4)
+      if (!hatted) S.sheet('hair', 60, 26, (u, v) => {
+        const a = -PI + TAU * u, line = hairline(a) - .03, p = line * v, k = curl(a, p)
+        return [...scalp(a, p, (.034 + .012 * k) * (1 - .6 * ease(v, .84, 1))), .78 + .3 * k]
+      }, { tint, wrap: true })
+      for (let i = 0; i < 120; i++) {
+        const p = Math.acos(1 - 1.7 * (i + .5) / 120), a = Math.atan2(sin(i * golden), cos(i * golden))
+        if (p > hairline(a) - .06 || hatted && p < 1.02) continue
+        S.ball('hair', scalp(a, p, hatted ? .006 : .03), hatted ? .016 : .0285 + .004 * sin(i * 3.1), { tint: shade(tint, [.94, 1.04, 1.12][i % 3]), n: 8, m: 6 })
       }
     }
     return
@@ -286,34 +321,40 @@ export function hairShape(S, look, hatted, tails) {
   const swing = (x, y, z) => { const part = new Shape([x, REST.head[1] + y, z]); tails.push({ part, at: [x, y, z] }); return part }
   if (style === 0) {
     for (const s of [-1, 1]) down(s * 1.24, 1.1, -.105, .015)
-    const t = hatted ? swing(0, .045, -.122) : swing(0, .125, -.112)
-    t.ring('cloth', [0, 0, -.006], .021, .011, { tint: tie, rot: [1.1, 0, 0], n: 16 })
-    const up = hatted ? 0 : .04
-    strand(t, tint, [[0, 0, 0], [0, up, -.05], [0, up * .4 - .05, -.1], [0, -.16, -.115], [0, -.27, -.098], [0, -.36, -.075]], [.018, .043, .052, .046, .03, .001], { flat: .82, n: 12, up: [1, 0, 0] })
-    for (const s of [-1, 1]) strand(t, shade(tint, .9), [[0, 0, 0], [s * .03, up - .01, -.05], [s * .044, -.1, -.1], [s * .034, -.22, -.105], [s * .018, -.31, -.09]], [.012, .024, .026, .02, .001], { flat: .8 })
+    const t = hatted ? swing(0, .03, -.128) : swing(0, .112, -.128)
+    t.ring('cloth', [0, .004, -.016], .02, .0125, { tint: tie, rot: [hatted ? 1.5 : 1.15, 0, 0], n: 18 })
+    const up = hatted ? .004 : .034
+    strand(t, tint, [[0, -.002, .014], [0, up * .7, -.03], [0, up * .7 - .02, -.074], [0, -.12, -.098], [0, -.23, -.084], [0, -.33, -.05]], [.013, .024, .042, .042, .028, .001], { flat: .8, n: 12, up: [1, 0, 0] })
+    for (const s of [-1, 1]) {
+      strand(t, shade(tint, .9), [[0, 0, 0], [s * .018, up * .7, -.034], [s * .036, -.05, -.082], [s * .037, -.16, -.094], [s * .03, -.28, -.062]], [.01, .02, .027, .022, .001], { flat: .8 })
+      strand(t, shade(tint, 1.12), [[0, .004, 0], [s * .01, up, -.044], [s * .018, -.03, -.108], [s * .014, -.14, -.128], [s * .02, -.24, -.106]], [.01, .017, .021, .016, .001], { flat: .7 })
+    }
   } else if (style === 1) for (const s of [-1, 1]) {
     down(s * 1.2, 1.1, -.075, .014)
     const t = swing(s * .118, hatted ? .01 : .06, -.052)
     t.ring('cloth', [s * .006, 0, 0], .019, .0105, { tint: '#ffcf3f', rot: [0, 0, s * 1.25], n: 16 })
-    strand(t, tint, [[0, 0, 0], [s * .045, .012, 0], [s * .078, -.08, .002], [s * .08, -.21, .006], [s * .064, -.33, .01]], [.016, .034, .043, .033, .001], { flat: .88, n: 11 })
+    strand(t, tint, [[-s * .012, 0, 0], [s * .04, .014, 0], [s * .072, -.07, .002], [s * .076, -.2, .006], [s * .06, -.33, .012]], [.014, .031, .039, .031, .001], { flat: .88, n: 11 })
+    for (const k of [-1, 1]) strand(t, shade(tint, k < 0 ? 1.12 : .9), [[0, 0, 0], [s * .046, .01, k * .012], [s * .09, -.08, k * .02], [s * .096, -.2, k * .024], [s * .07, -.29, k * .03]], [.01, .02, .024, .019, .001], { flat: .8 })
   } else if (style === 2) {
-    S.sheet('hair', 40, 10, (u, v) => {
-      const a = lerp(.72, TAU - .72, u), w = Math.atan2(sin(a), cos(a)), y = lerp(.105, -.112, v), front = ease(1.5 - abs(w), 0, .8)
-      const [x, , z] = scalp(w, 1.5, .017 + .012 * sin(v * PI * .9) + .002 * sin(a * 24))
-      const tuck = 1 - .13 * ease(v, .78, 1)
-      return [x * tuck, y + .018 * front * v, z * tuck, .92 + .1 * sin(a * 24) - .28 * ease(v, .8, 1)]
+    // 上緣藏在頭頂的髮量下面，從頭頂自然垂到下巴。
+    S.sheet('hair', 48, 16, (u, v) => {
+      const from = 1 - .02 * v, a = lerp(from, TAU - from, u), w = Math.atan2(sin(a), cos(a)), front = ease(1.6 - abs(w), 0, .6), out = ease(v, 0, .34)
+      const [x, y, z] = scalp(w, lerp(.8, 1.52, min(1, v * 2.4)), lift * .8 * (1 - out) + (.02 + .014 * sin(v * PI * .92)) * out + .002 * sin(a * 24) * out)
+      const tuck = 1 - .14 * ease(v, .8, 1), drop = max(0, v - .4167) / .5833
+      return [x * tuck, lerp(y, -.118 + .02 * front, drop), z * tuck, .92 + .1 * sin(a * 24) - .26 * ease(v, .84, 1)]
     }, { tint })
+    for (const s of [-1, 1]) down(s * 1.02, .8, -.095, .019, -.004)
   } else if (style === 3 || style === 5) {
     const wavy = style === 5, len = wavy ? -.36 : -.44
-    S.sheet('hair', 34, 16, (u, v) => {
-      const a = lerp(1.25, TAU - 1.25, u), w = Math.atan2(sin(a), cos(a)), y = lerp(.1, len, v), off = ease(v, .3, .55)
-      const [x, , z] = scalp(w, 1.55, .014 + .002 * sin(a * 26))
-      const wave = wavy ? .016 * sin(v * 17 + w * 2) * ease(v, .3, .6) : 0
-      return [x * (1 + (wavy ? .3 : .06) * off * sin(v * PI)) + wave, y + (wavy ? .02 * sin(u * 20) : 0) * v, lerp(z, min(z, -.03) - .062 * (1 - abs(sin(w)) * .5), off) + wave * .6, .9 + .12 * sin(a * 26) - .26 * ease(v, .85, 1)]
+    S.sheet('hair', 44, 24, (u, v) => {
+      const a = lerp(1.25, TAU - 1.25, u), w = Math.atan2(sin(a), cos(a)), out = ease(v, 0, .24), d = max(0, v - .22) / .78, off = ease(d, .1, .5)
+      const [x, y0, z] = scalp(w, lerp(.8, 1.55, min(1, v / .22)), lift * .8 * (1 - out) + .016 * out + .002 * sin(a * 26) * out)
+      const wave = wavy ? .014 * sin(d * 15 + w * 2) * ease(d, .15, .5) : 0, y = lerp(y0, len + (wavy ? .018 * sin(u * 20) : .012 * sin(u * 31)), d)
+      return [x * (1 + (wavy ? .28 : .05) * off * sin(d * PI)) + wave, y, lerp(z, min(z, -.03) - .06 * (1 - abs(sin(w)) * .5), off) + wave * .6, .9 + .12 * sin(a * 26) - .24 * ease(v, .88, 1)]
     }, { tint })
     for (const s of [-1, 1]) {
       down(s * 1.24, 1.05, wavy ? -.2 : -.19, wavy ? .024 : .019, wavy ? .02 : .008)
-      if (wavy) for (const k of [0, 1]) strand(S, k ? shade(tint, 1.12) : tint, Array.from({ length: 7 }, (_, i) => [s * (.112 + .012 * k + .02 * sin(i * 1.5 + k)), .03 - i * .062, -.03 - k * .045 + .014 * cos(i * 1.5)]), [.02, .032, .034, .032, .028, .02, .001], { flat: .8 })
+      if (wavy) for (const k of [0, 1]) strand(S, k ? shade(tint, 1.12) : tint, Array.from({ length: 7 }, (_, i) => [s * ((i ? .114 : .1) + .012 * k + .018 * sin(i * 1.5 + k) * min(1, i / 2)), .075 - i * .068, -.03 - k * .045 + .014 * cos(i * 1.5)]), [.002, .024, .031, .031, .028, .02, .001], { flat: .8 })
     }
   } else if (style === 4) {
     for (const s of [-1, 1]) down(s * 1.2, 1.1, -.065, .013)

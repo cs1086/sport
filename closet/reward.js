@@ -1,7 +1,7 @@
 // 遊戲結算的貓幣面板與選單上的角色小卡，五款遊戲共用。
-import * as closet from './closet.js?v=2'
-import { rankFor, outfitValue, cleanLook } from './wardrobe.js?v=2'
-import { renderDoll } from './doll.js?v=2'
+import * as closet from './closet.js?v=3'
+import { rankFor, outfitValue, cleanLook } from './wardrobe.js?v=3'
+import { renderDoll } from './doll.js?v=3'
 
 const fmt = n => Math.round(n).toLocaleString('en-US')
 const short = n => n >= 1e8 ? Math.floor(n / 1e8) + '億' : n >= 1e5 ? (n / 1e4).toFixed(n >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '萬' : fmt(n)
@@ -123,6 +123,8 @@ export function badge(raw, { label = '' } = {}) {
     <span class="mg-face" aria-hidden="true">${renderDoll(look, { anim: false, view: 'bust', label: label.replace(/[<>&"']/g, '') })}</span><i>${rank.name}</i></span>`
 }
 
+// 只要大頭，給比賽畫面的名牌使用。
+export const face = look => renderDoll(cleanLook(look), { anim: false, view: 'bust' })
 // 只要稱號（名稱與顏色），給版面比較窄的座位使用。
 export function rankOf(raw) {
   const look = raw && cleanLook(raw)
@@ -132,4 +134,6 @@ export function rankOf(raw) {
 // 線上房間要傳給其他玩家的外觀與暱稱。
 export const look = () => closet.look()
 export const nickname = () => closet.nickname()
+// 在商城換了衣服（另一個分頁也算），球場上的角色跟著換。
+export const subscribe = fn => closet.subscribe(fn)
 export { rankFor, outfitValue }

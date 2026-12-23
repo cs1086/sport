@@ -901,11 +901,26 @@ function animate(actor,index,g,t,dt) {
   }
 }
 
+// The player's own avatar rides the same bones. The stock athlete stays as
+// an invisible skeleton, so every pose and ball contact is unchanged.
+const ghost=new T.MeshBasicMaterial({visible:false})
+function mountAvatar(actor,avatar,scene){
+  const {root,body,hips,head,sides,k}=actor
+  root.material=ghost
+  avatar.mount({
+    root,world:scene,torso:body,hips,head,
+    sides:sides.map(l=>({s:l.s,upper:l.upper,fore:l.fore,thigh:l.thigh,shin:l.calf,foot:l.shoe})),
+    shoulder:.203*k.build,lengths:{upper:.341,fore:.308,thigh:.46,shin:.445},
+    fit:{torso:[1,1.03,1],headAt:[0,-.012,-.012],head:[1.05,1.05,1.05],foot:[1.12,1.12,1.12],footAt:-.01}
+  })
+}
+
 export function createAthletes(scene,{sport,colors,radius,rim}){
   const volley=sport==='volleyball'
   const palette=colors.map(c=>new T.Color(c).getHex())
   const material=athleteMaterial(new T.Color(rim??(volley?'#8f6cff':'#ffd9a8')).multiplyScalar(volley?.75:.6))
   const actors=[]
+  let avatars=[]
   function remove(a) {
     a.root.removeFromParent()
     a.root.skeleton.dispose()
@@ -926,8 +941,15 @@ export function createAthletes(scene,{sport,colors,radius,rim}){
         if(!actors[i]||actors[i].k.style!==style||actors[i].k.team!==p.team){
           if(actors[i])remove(actors[i])
           actors[i]=player(scene,material,style,p.team,volley,palette)
+          if(avatars[i])mountAvatar(actors[i],avatars[i],scene)
         }
         animate(actors[i],i,g,t,dt)
+        const avatar=avatars[i]
+        if(avatar){
+          const p=g.players[i]
+          avatar.mood(p.action==='celebrate'||g.phase==='point'&&g.event?.player===i||g.phase==='over'&&g.winner===p.team?'happy':'calm')
+          avatar.update(t,dt,{height:scene.userData.pixels})
+        }
       }
       while(actors.length>g.players.length)remove(actors.pop())
       const b=g.ball
@@ -939,9 +961,19 @@ export function createAthletes(scene,{sport,colors,radius,rim}){
         if(speed>.01)ball.rotateOnWorldAxis(spin.normalize(),min(26,speed/radius*(volley ? .153:1))*dt)
       }
     },
+    // New match, new line-up of paper dolls. Rebuild only the players whose
+    // outfit changed; everyone else keeps the stock athlete.
+    dress(next){
+      for(const [i,old] of avatars.entries())if(old){old.dispose();if(actors[i]){remove(actors[i]);actors[i]=undefined}}
+      avatars=next
+      for(const [i,avatar] of avatars.entries())if(avatar&&actors[i]){remove(actors[i]);actors[i]=undefined}
+    },
+    remount(){for(const [i,avatar] of avatars.entries())if(avatar&&actors[i])mountAvatar(actors[i],avatar,scene)},
+    show(on){for(const a of actors)if(a)a.root.visible=on;ball.visible=on},
     // World position of a player's head bone, for dev-only QA framing.
     anchor(i,target){return actors[i].head.getWorldPosition(target)},
     dispose(){
+      for(const avatar of avatars)avatar?.dispose()
       while(actors.length)remove(actors.pop())
       material.dispose()
       ball.removeFromParent()

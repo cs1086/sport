@@ -1292,3 +1292,5 @@ nav .me{display:flex}
 .position .rank{flex:none;margin-left:6px;padding:1px 7px;border-radius:99px;font:normal 900 11px/1.4 var(--display);color:var(--mg-rank);border:1px solid var(--mg-rank);background:#0006;white-space:nowrap}
 .position button.mine .rank{background:#0000004d}
 @media(max-width:560px){.position .rank{display:none}}
+/* The walk-up owns the screen until the player steps in. */
+.on-stage #hud,.on-stage nav{opacity:0;pointer-events:none;visibility:hidden}

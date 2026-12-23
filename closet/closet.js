@@ -1,13 +1,16 @@
 // 玩家的貓幣、衣櫃與角色設定。存在瀏覽器裡，五款遊戲和商城共用同一份資料。
-import { byId, items, STARTERS, SKINS, HAIR_COLORS, EYE_COLORS, outfitValue, rankFor, dealsFor } from './wardrobe.js?v=2'
+import { byId, items, STARTERS, SKINS, HAIR_COLORS, EYE_COLORS, outfitValue, rankFor, dealsFor } from './wardrobe.js?v=3'
 
 export const KEY = 'sport.closet'
 export const NAME_KEY = 'sport.nickname'
 // 新手禮包、每日簽到（連續天數）與比賽獎勵。
-export const WELCOME = 12000
+export const WELCOME = 1000000
 export const DAILY = [300, 500, 700, 900, 1200, 1500, 3000]
 export const FIRST_WIN = 1500
 const MAX_COINS = 999999999
+// 已經領過多少開局貓幣。開局金額調高時，老玩家補發差額；另外存一格，
+// 同時開著舊版分頁也不會重複補發。
+const START_KEY = 'sport.closet.start', FIRST_START = 12000
 
 let storage = null
 try { storage = typeof window === 'undefined' ? null : window.localStorage } catch {}
@@ -38,6 +41,7 @@ function fresh() {
     paid: [],
     log: [],
     welcomed: false,
+    topup: 0,
   }
 }
 
@@ -68,7 +72,18 @@ function clean(raw) {
   s.paid = Array.isArray(raw.paid) ? raw.paid.filter(k => typeof k === 'string').slice(-30) : []
   s.log = Array.isArray(raw.log) ? raw.log.filter(e => e && typeof e.note === 'string' && Number.isFinite(e.amount)).slice(-40) : []
   s.welcomed = !!raw.welcomed
+  s.topup = count(raw.topup)
   return s
+}
+
+function raise(state) {
+  let had = WELCOME
+  try { had = Number(storage?.getItem(START_KEY)) || FIRST_START } catch {}
+  if (had >= WELCOME) return state
+  state.coins = count(state.coins + WELCOME - had)
+  state.topup += WELCOME - had
+  log(state, WELCOME - had, '開局貓幣補發')
+  return state
 }
 
 export function read() {
@@ -77,14 +92,17 @@ export function read() {
   if (cache && cache.raw === raw) return structuredClone(cache.state)
   let parsed = null
   try { parsed = raw ? JSON.parse(raw) : null } catch {}
-  const state = raw ? clean(parsed) : fresh()
+  const state = raw ? raise(clean(parsed)) : fresh()
   cache = { raw, state }
   return structuredClone(state)
 }
 
 function write(state) {
   const raw = JSON.stringify(state)
-  try { storage?.setItem(KEY, raw) } catch {}
+  try {
+    storage?.setItem(START_KEY, String(WELCOME))
+    storage?.setItem(KEY, raw)
+  } catch {}
   cache = { raw, state: structuredClone(state) }
   for (const fn of listeners) fn(structuredClone(state))
 }
@@ -244,8 +262,19 @@ export function welcome() {
   return update(state => {
     if (state.welcomed) return 0
     state.welcomed = true
+    state.topup = 0
     log(state, WELCOME, '新手禮包')
     return WELCOME
+  })
+}
+
+// 剛補發的開局貓幣，畫面通知一次就清掉。
+export function takeTopup() {
+  if (!read().topup) return 0
+  return update(state => {
+    const amount = state.topup
+    state.topup = 0
+    return amount
   })
 }
 

@@ -1,11 +1,11 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport33'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport34'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport33'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport34'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport33'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport33'
-import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport33'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport34'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport34'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport34'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -311,6 +311,11 @@ export function fieldRuling(state) {
     calls.findLast(c => c.runner) ?? null
 }
 
+// Walk-ups for the players at the controls: seconds from the on-deck circle
+// to the box (first and later trips) and from the dugout to a position.
+export const ENTRANCE = { bat: 5.2, again: 2.5, field: 4.1 }
+export const activeEntrance = g => g?.phase === 'ready' && g.entrance?.find(e => g.elapsed < e.to) || null
+
 const emptyBases = () => [null, null, null]
 const runner = (id, start, credit = id) => ({
   id, credit, start, progress: start, target: start, lead: 0, returnAt: null,
@@ -391,6 +396,11 @@ export class Game {
     this.log = []
     this.cursors = [0, 0]
     this.startedBatting = new Set()
+    this.introduced = new Set()
+    this.freshTurn = true
+    this.entrance = null
+    // Opt in, so a host without the avatar show keeps its original clock.
+    this.setEntrances(options.entrances)
     this.lastPitch = [null, null]
     this.pitchReview = null
     this.players = [0, 1].flatMap(team => POS.map((pos, i) => {
@@ -444,6 +454,7 @@ export class Game {
     if (this.phase === 'ready' && p === this.pitcher) {
       this.duration = this.elapsed + (this.batter.bot ? 1 : 2.5)
     }
+    if (activeEntrance(this)?.ids.includes(id)) this.skipEntrance()
     if (this.phase === 'pitch' && p === this.batter && !this.swung) this.planSwing()
     if (this.phase === 'held' && this.holder === id) this.duration = this.elapsed + 0.2
   }
@@ -452,6 +463,55 @@ export class Game {
     this.phase = phase
     this.elapsed = 0
     this.duration = duration
+  }
+
+  // Show each player at the controls as they come on: a defender the first
+  // time they take the field, the hitter on every new plate appearance.
+  planEntrance() {
+    const fresh = this.freshTurn
+    this.freshTurn = false
+    this.entrance = null
+    if (!this.entrances || !fresh) return 0
+    const acts = []
+    let end = 0
+    const add = (kind, ids, length) => {
+      const again = ids.every(id => this.introduced.has(kind + id))
+      ids.forEach(id => this.introduced.add(kind + id))
+      acts.push({ kind, ids, again, from: end, to: end += length })
+    }
+    const defenders = this.defense.filter(p => !p.bot && !this.introduced.has('field' + p.id)).map(p => p.id)
+    if (defenders.length) add('field', defenders, ENTRANCE.field)
+    if (!this.batter.bot) {
+      const again = this.introduced.has('bat' + this.batter.id)
+      if (!again || this.entrances === 'all') add('bat', [this.batter.id], again ? ENTRANCE.again : ENTRANCE.bat)
+    }
+    if (acts.length) this.entrance = acts
+    return end
+  }
+
+  skipEntrance() {
+    const act = activeEntrance(this)
+    if (!act) return false
+    const cut = act.to - this.elapsed
+    act.to = this.elapsed
+    for (const next of this.entrance) if (next.from > act.from) { next.from -= cut; next.to -= cut }
+    this.duration -= cut
+    return true
+  }
+
+  // The setting can change during a solo match. Turning it off also ends an
+  // introduction that is already running.
+  setEntrances(mode) {
+    this.entrances = !this.practice && ['all', 'first'].includes(mode) ? mode : null
+    if (!this.entrances) while (this.skipEntrance());
+  }
+
+  // A saved match resumes between plays. Open with the same walk-up.
+  resumeEntrance(mode) {
+    this.setEntrances(mode)
+    if (!this.entrances || this.phase !== 'ready' || this.balls || this.strikes) return
+    this.freshTurn = true
+    this.prepare()
   }
 
   prepare() {
@@ -500,14 +560,15 @@ export class Game {
     this.holder = this.pitcher.id
     this.ball = at(START.P, 1.7)
     this.message = '準備投球'
-    const warmup = this.startedBatting.has(this.batter.id) ? 2.8 : 4
+    const opening = this.planEntrance()
+    const warmup = this.startedBatting.has(this.batter.id) || opening ? 2.8 : 4
     const fastPlay = this.batter.bot && !this.runners.length
     if(this.practice)return this.phaseFor('ready',this.practice.kind==='pitch'?12:this.sequence?1.8:3.7)
-    this.phaseFor('ready', !this.pitcher.bot ? 10 : !this.catcher.bot ? 7 : fastPlay ? 1.1 : warmup)
+    this.phaseFor('ready', opening + (!this.pitcher.bot ? 10 : !this.catcher.bot ? 7 : fastPlay ? 1.1 : warmup))
   }
 
   canIntentionallyWalk(p) {
-    return !this.practice && !p.bot && this.phase==='ready' && !this.delivery &&
+    return !this.practice && !p.bot && this.phase==='ready' && !this.delivery && !activeEntrance(this) &&
       this.duration-this.elapsed>this.windup+1e-9 &&
       (p===this.pitcher || this.pitcher.bot && p===this.catcher)
   }
@@ -515,6 +576,12 @@ export class Game {
   input(id, msg, sinceFrame = 0) {
     const p = this.byId.get(id)
     if (!p || p.bot || !msg || this.phase === 'over' || this.phase === 'result' || this.phase === 'foul') return
+    const act = activeEntrance(this)
+    if (act) {
+      // Nobody pitches, leads off or signals during the introduction. The
+      // player on stage can cut it short.
+      return msg.act === 'skip' && act.ids.includes(id) && this.skipEntrance()
+    }
     // A choice belongs to this player and this setup only. Reject stale
     // network taps and never let a change retarget an in-flight pitch.
     if(msg.act==='switch'){
@@ -743,6 +810,7 @@ export class Game {
         }
         continue
       }
+      if (activeEntrance(this)) continue
       if (this.play) this.play.time += delta
       if(this.practice&&this.phase==='play'){
         this.sampleContact(this.play,this.elapsed)
@@ -2105,6 +2173,7 @@ export class Game {
       this.balls = this.strikes = 0
       this.pitchHistory=[]
       const team = this.batting
+      this.freshTurn = true
       this.cursors[team] = (this.cursors[team] + 1) % this.order[team].length
     }
     const homeAhead = this.score[1] > this.score[0]
@@ -2123,6 +2192,7 @@ export class Game {
       this.runners = []
       this.outs = 0
       if (this.batting === 1) this.inning++
+      this.freshTurn = true
       this.batting = 1 - this.batting
       this.pitchHistory=[]
       this.line[this.batting][this.inning-1]=0
@@ -2200,6 +2270,7 @@ export class Game {
       receiver: this.phase === 'throw' || this.phase === 'pickoff' ? this.play.receiver?.id ?? null : null,
       turn:this.readyNumber,throwHand:this.pitcher.throwHand,armSlot:this.pitcher.armSlot,batHand:this.batter.batHand,
       windup: this.windup,
+      ...(activeEntrance(this)?{entrance:this.entrance.map(e=>({...e,ids:[...e.ids]}))}:{}),
       winding: this.phase === 'ready' && this.duration - this.elapsed <= this.windup + 1e-9,
       inning: this.inning, innings: this.innings, batting: this.batting, score: [...this.score],
       outs: this.outs, balls: this.balls, strikes: this.strikes, bases,

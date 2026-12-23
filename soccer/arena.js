@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {config as c} from './config.js?v=8'
-import {createAthletes,createCrowd} from './athletes.js?v=8'
-import {buildVenue} from './venue.js?v=8'
-import {FIELD} from './sim.js?v=8'
+import {config as c} from './config.js?v=9'
+import {createAthletes,createCrowd} from './athletes.js?v=9'
+import {buildVenue} from './venue.js?v=9'
+import {FIELD} from './sim.js?v=9'
 
 const football=c.id==='soccer'
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max))
@@ -85,6 +85,7 @@ export function createArena(){
     const ratio=Math.min(window.devicePixelRatio,mobile?1.85:2,Math.sqrt((mobile?2.2e6:5.8e6)/(w*h)))
     renderer.setPixelRatio(ratio*quality)
     renderer.setSize(w,h,false)
+    scene.userData.pixels=canvas.height
     camera.aspect=w/h
   }
   // Step resolution down if a device cannot hold ~50 FPS for two seconds.
@@ -192,7 +193,49 @@ export function createArena(){
     const [bx,by]=project(ball,0)
     return {px,py,coversBall:Math.abs(bx-px)<62 && by>py-41 && by<py+6}
   }
-  return {canvas,draw,reset(){first=true;w=0},
+  // Dress the players at the controls in what they bought. Teammates run by
+  // the computer keep the stock kit.
+  let avatars=[],opening=null,lineup=[]
+  function dress(players,index,wardrobe){
+    opening?.dispose();opening=null
+    lineup=players
+    const [white,ink]=['#f7f8f4','#15181f']
+    avatars=players.map((p,i)=>{
+      if(!wardrobe||p.bot||!p.look)return null
+      const side=i%2,main=c.colors[side],bright=!football&&side===1
+      const number=[7,23,34][p.character]??7
+      return wardrobe.createAvatar(p.look,{uniform:wardrobe.sportKit(c.id,{main,trim:bright?ink:white,dark:ink,
+        shorts:football?(side?ink:white):ink,number,name:p.name}),print:{name:p.name,number},glow:.26,without:['bat','gloves']})
+    })
+    canvas.dataset.wearing=avatars[index]?avatars[index].items.map(i=>i.id).join(' ')||'uniform':''
+    wardrobe?.stage.rim.value.set(venue.rim??'#ffd9a8').multiplyScalar(football?.5:.6)
+    athletes.dress(avatars)
+  }
+  // Each side's players at the controls walk on before the first whistle.
+  function introduce(wardrobe,options){
+    const acts=[0,1].map(side=>({side,members:lineup.flatMap((p,i)=>i%2===side&&avatars[i]?[{index:i,avatar:avatars[i],name:p.name,look:p.look,flair:wardrobe.flairFor(p.look,i+p.name.length)}]:[])})).filter(a=>a.members.length)
+    if(!acts.length)return null
+    opening=wardrobe.createOpening({scene,acts,place:({side})=>football?{x:0,z:3}:{x:side?4.4:-4.4,z:2.6},...options})
+    return opening
+  }
+  const extras=[contact,rings,outline,halo,pointer,target,assist,possession,guide]
+  function stage(t,g,dt){
+    if(w!==canvas.clientWidth||h!==canvas.clientHeight)resize()
+    const act=opening?.frame(t,dt,camera,{time:t,aspect:w/h,height:canvas.height})
+    if(!act){
+      opening?.dispose();opening=null
+      athletes.show(true);athletes.remount()
+      for(const item of extras)item.visible=true
+      first=true
+      return null
+    }
+    athletes.show(false)
+    for(const item of extras)item.visible=false
+    venue?.update?.(t,g,dt)
+    renderer.render(scene,camera)
+    return act
+  }
+  return {canvas,draw,dress,introduce,stage,reset(){first=true;w=0},
     view(next){view=next},
     info(){
       const {calls,triangles}=renderer.info.render,{geometries,textures}=renderer.info.memory

@@ -1,10 +1,10 @@
-import {config as c} from './config.js?v=8'
-import {lineup,cleanName} from './roster.js?v=8'
-import {pagesChannel} from './peer.js?v=8'
-import {createGame} from './sim.js?v=8'
-import {startMatch} from './match.js?v=8'
-import {play,unlock,setSound,setMatchMusic} from './sound.js?v=8'
-import {$,icon,escape,square,toast} from './ui.js?v=8'
+import {config as c} from './config.js?v=9'
+import {lineup,cleanName} from './roster.js?v=9'
+import {pagesChannel} from './peer.js?v=9'
+import {createGame} from './sim.js?v=9'
+import {startMatch} from './match.js?v=9'
+import {play,unlock,setSound,setMatchMusic} from './sound.js?v=9'
+import {$,icon,escape,square,toast} from './ui.js?v=9'
 
 const pages = document.documentElement.hasAttribute('data-pages')
 const modal = $('dialog')
@@ -14,11 +14,18 @@ const store = (key,value) => { try {localStorage.setItem(key,value)} catch {} }
 const read = key => { try {return localStorage.getItem(key)} catch {return null} }
 const code = new URL(location.href).searchParams.get('room')?.toUpperCase()
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時比賽照常進行。
-const closet = import('../closet/reward.js?v=2').catch(() => null)
+const closet = import('../closet/reward.js?v=3').catch(() => null)
+// 商城買的造型穿上場：3D 紙娃娃和開賽前的上場亮相，載入失敗就用原本的球員。
+let wardrobe = null, openings = 0
+const dressing = closet.then(m => m && Promise.all(['avatar','entrance','opening'].map(name => import('../closet/'+name+'.js?v=3')))).then(parts => { if (parts) wardrobe = Object.assign({}, ...parts) }).catch(() => {})
+function entrance(){
+  if ((wardrobe?.entranceMode?.() ?? 'off')==='off') return null
+  return openings++ ? 'brief' : 'full'
+}
 const PERF = {goals:.3,assists:.2,shots:.04,tackles:.08,kills:.1,digs:.05,blocks:.15}
 let matchKey = '', shop = null, chip = null
 let sound = (read('sport.sound') ?? read('rr.sound')) !== 'off'
-let role=0, room=null, channel, online=false, busy=false, lan='', match, dialogType, retry
+let role=0, room=null, starting=null, channel, online=false, busy=false, lan='', match, dialogType, retry
 let keys=read('sport.keys')==='wasd'
 const bindings=()=>keys ? ['WASD','L','K','J'] : ['方向鍵','A','S','D']
 const profile=()=>({name:cleanName(nameField.value)||'小貓',character:role,...(shop?{look:shop.look()}:{})})
@@ -101,6 +108,7 @@ function help(){
     <div class="commands">${bindings().map((k,i)=>`<div><kbd>${k}</kbd>${i===0?'移動':c.keys[i-1]}</div>`).join('')}</div>
     ${c.help.map(line=>`<p>${line.replace(/\b[ASD]\b/g,k=>bindings()[' ASD'.indexOf(k)])}</p>`).join('')}
     <p>手機使用左側搖桿和右側動作鍵。橫向視野更廣。</p>`)
+  wardrobe?.mountSetting(modal)
 }
 function waiting(value){
   busy=value
@@ -214,6 +222,7 @@ function finish(g,i){
   closet.then(m=>m?.settle(modal.querySelector('.mg-slot'),{game:c.name,key,won:win,perf,mode:room?'online':'cpu'}))
 }
 function stop(){
+  starting=null
   setMatchMusic(c.id,false)
   match?.dispose()
   match=null
@@ -222,14 +231,20 @@ function stop(){
   $('#menu').hidden=false
   renderRoom()
 }
-function begin(g,team,index,network){
+async function begin(g,team,index,network){
   if(match)stop()
   close()
+  // 造型模組通常在選單就載好了；網路慢時最多等兩秒半。
+  const ticket=starting={g}
+  await Promise.race([dressing,new Promise(done=>setTimeout(done,2500))])
+  if(starting!==ticket)return
+  g=ticket.g
+  starting=null
   $('#menu').hidden=true
   $('#match').hidden=false
   matchKey=c.id+'-'+Date.now().toString(36)
   try {
-    match=startMatch({g,team,index,network,send,bindings,pause,finish})
+    match=startMatch({g,team,index,network,send,bindings,pause,finish,wardrobe,opening:network?null:entrance()})
     setMatchMusic(c.id,true)
     play('start')
   }catch(error){
@@ -263,7 +278,7 @@ function receive({data}){
       renderRoom()
       break
     case 'start':begin(m.state,m.team,room.index,true);break
-    case 'state':match?.update(m.state);break
+    case 'state':if(starting)starting.g=m.state;else match?.update(m.state);break
     case 'replacement':toast('離線球員已由電腦接手');break
     case 'left':room=null;stop();break
   }
@@ -316,7 +331,7 @@ document.addEventListener('click',e=>{
       break
     case 'leave':send('leave');break
     case 'invite':invitation();break
-    case 'start':send('start');break
+    case 'start':send('start',{entrance:!!wardrobe&&wardrobe.entranceMode()!=='off'});break
     case 'quit':if(room)send('leave');else stop();break
     case 'backRoom':stop();break
   }

@@ -1,8 +1,9 @@
 // 貓哥商城：逛街、試穿、購買、衣櫃與角色設定。
-import { items, byId, CATEGORIES, TIERS, RANKS, GENDERS, HAIR_STYLES, SKINS, HAIR_COLORS, EYE_COLORS, STARTERS, rankFor, outfitValue } from '../closet/wardrobe.js?v=2'
-import { renderDoll, renderItem, DOLL_CSS } from '../closet/doll.js?v=2'
-import * as closet from '../closet/closet.js?v=2'
-import { makeCard } from './showoff.js?v=2'
+import { items, byId, CATEGORIES, TIERS, RANKS, GENDERS, HAIR_STYLES, SKINS, HAIR_COLORS, EYE_COLORS, STARTERS, rankFor, outfitValue } from '../closet/wardrobe.js?v=3'
+import { renderDoll, renderItem, DOLL_CSS } from '../closet/doll.js?v=3'
+import * as closet from '../closet/closet.js?v=3'
+import { MODES, entranceMode, setEntranceMode } from '../closet/entrance.js?v=3'
+import { makeCard } from './showoff.js?v=3'
 
 const $ = selector => document.querySelector(selector)
 const fmt = n => Math.round(n).toLocaleString('en-US')
@@ -308,6 +309,8 @@ function renderMe() {
     <section><h3>髮型</h3><div class="styles" role="group" aria-label="髮型">${HAIR_STYLES[p.g].map((label, i) => `<button class="chip" data-hair="${i}" aria-pressed="${p.h === i}">${label}</button>`).join('')}</div></section>
     <section><h3>髮色</h3><div class="swatches" role="group" aria-label="髮色">${HAIR_COLORS.map(([label, c], i) => swatch('data-color', i, c, label, p.c === i)).join('')}</div></section>
     <section><h3>眼睛顏色</h3><div class="swatches" role="group" aria-label="眼睛顏色">${EYE_COLORS.map(([label, c], i) => swatch('data-eye', i, c, label, p.e === i)).join('')}</div></section>
+    <section><h3>上場動畫</h3><div class="styles" role="group" aria-label="上場動畫">${Object.entries(MODES).map(([id, label]) => `<button class="chip" data-entrance="${id}" aria-pressed="${entranceMode() === id}">${label}</button>`).join('')}</div>
+      <p class="hint">棒球、籃球、足球和排球輪到你上場時，角色會穿著身上的造型走進球場。</p></section>
   </div>`
   drawing = false
   if (!draft) return
@@ -601,6 +604,7 @@ document.addEventListener('click', event => {
   if (d.hair !== undefined) return closet.setProfile({ h: Number(d.hair) }), sfx.tick()
   if (d.color !== undefined) return closet.setProfile({ c: Number(d.color) }), sfx.tick()
   if (d.eye !== undefined) return closet.setProfile({ e: Number(d.eye) }), sfx.tick()
+  if (d.entrance) return setEntranceMode(d.entrance), sfx.tick(), renderMe()
   const item = selected && byId.get(selected)
   switch (d.act) {
     case 'close': selected = null; document.querySelectorAll('.item[aria-pressed=true]').forEach(el => el.setAttribute('aria-pressed', 'false')); renderDetail(); break
@@ -689,7 +693,9 @@ setTab('shop')
 const first = !state.welcomed
 if (first) closet.welcome()
 const daily = closet.claimDaily()
+const extra = closet.takeTopup()
 state = closet.read()
 if (first) welcomeDialog(daily)
+else if (extra) { toast(`每個人開局都有 ${fmt(closet.WELCOME)} 貓幣！補發 ${fmt(extra)} 入帳`, 'gain'); sfx.coin() }
 else if (daily) { toast(`每日簽到第 ${daily.streak} 天 +${fmt(daily.amount)} 貓幣・明天 +${fmt(daily.next)}`, 'gain'); sfx.coin() }
 document.documentElement.dataset.ready = 'true'

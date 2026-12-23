@@ -1,4 +1,4 @@
-import { roster, isFighter } from './roster.js?v=8'
+import { roster, isFighter } from './roster.js?v=9'
 
 // Deterministic 60 Hz combat. Positions are metres, velocities metres/second.
 // Attacks, stun and input buffering use frames. HUD clocks use seconds.

@@ -2,7 +2,7 @@
 // 印花直接沿用 2D 紙娃娃的圖樣，球場上和商城看到的是同一塊布。
 // 'three' 由各遊戲頁面的 importmap 提供，模型和遊戲共用同一份函式庫。
 import * as T from 'three'
-import { PATTERNS } from './paint.js?v=2'
+import { PATTERNS } from './paint.js?v=3'
 
 const { PI, sin, cos, sqrt, max, min, abs } = Math
 export const TAU = PI * 2
@@ -24,7 +24,9 @@ export const stage = {
 
 // 紙娃娃的 1 個單位在真人比例的衣服上約 0.8 公分。
 const UNIT = .0082
-const tiles = new Map()
+const tiles = new Map(), loading = new Set()
+// 印花都畫好了嗎？名片和選單的靜態畫面要等它。
+export const printed = () => Promise.all(loading)
 // 賽車線要落在衣服正中央，3D 版的圖樣以布料中心線為原點。
 const CENTRED = { racing: c => ({ w: 62, h: 12, body: `<rect x="3" width="3.4" height="12" fill="${c[4]}"/><rect x="55.6" width="3.4" height="12" fill="${c[4]}"/>` }) }
 function patternTexture(theme) {
@@ -44,11 +46,16 @@ function patternTexture(theme) {
   out.map.colorSpace = T.SRGBColorSpace
   out.map.wrapS = out.map.wrapT = T.RepeatWrapping
   out.map.anisotropy = 8
-  const image = new Image()
-  image.onload = () => {
-    canvas.getContext('2d').drawImage(image, 0, 0, px[0], px[1])
-    out.map.needsUpdate = true
-  }
+  const image = new Image(), wait = new Promise(done => {
+    image.onload = () => {
+      canvas.getContext('2d').drawImage(image, 0, 0, px[0], px[1])
+      out.map.needsUpdate = true
+      done()
+    }
+    image.onerror = done
+  })
+  loading.add(wait)
+  wait.then(() => loading.delete(wait))
   image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${px[0]}" height="${px[1]}" viewBox="0 0 ${w} ${h}"><g opacity="${opacity}">${body}</g></svg>`)
   return out
@@ -74,7 +81,7 @@ const FINISH = {
   satin: 'base=mix(c1,c0,smoothstep(.08,.58,ndv));base=mix(base,c2,smoothstep(.7,.97,ndv)*.55);',
   metal: `float h=refl.y*.5+.5;base=mix(c1*.42,c0,smoothstep(.16,.47,h));
     base=mix(base,min(c2*1.22,vec3(1.15)),smoothstep(.5,.6,h)*(1.-smoothstep(.68,.88,h)));base=mix(base,c0*.86,smoothstep(.88,1.,h));
-    base*=.93+.14*mgN(q*60.);`,
+    base*=.93+.14*mgN(q*60.);lit=mix(c0,c2,.35)*(.1+.1*smoothstep(.4,.62,h));`,
   velvet: 'base=mix(c0*.82,c2,pow(1.-ndv,1.8)*.9);base=mix(base,c1,smoothstep(.72,1.,ndv)*.5);',
   pearl: `float b=.5+.5*cos(6.2831*(ndv*1.25+q.y*1.1));base=mix(c0,mix(c3,c4,b),.1*b+.34*pow(1.-ndv,1.2));
     base=mix(base,c2,smoothstep(.8,1.,ndv)*.4);`,
@@ -133,6 +140,7 @@ function fabricShader(material, key, { uniforms, before, body, glow = '' }) {
         #include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => 'mg-wear-' + key
+  material.userData.ibl = 0 // 光澤自己算，不吃各球場的環境貼圖
   return material
 }
 
@@ -181,19 +189,26 @@ export function basics() {
     // 金屬小零件：用假反射，讓沒有環境貼圖的球場也有金屬光澤。
     metal: solid('metal', { roughness: .24, metalness: .3, clearcoat: .7, clearcoatRoughness: .12 },
       'float h=refl.y*.5+.5;base=vec3(mix(.4,1.,smoothstep(.16,.47,h)));base+=vec3(.42)*smoothstep(.5,.6,h)*(1.-smoothstep(.68,.88,h));'),
-    skin: solid('skin', { roughness: .58 }, '', {
+    // 草地和天空的反光偏冷，補一點血色。
+    skin: solid('skin', { roughness: .58 }, 'lit=vec3(.1,.05,.034);', {
       glow: `#if NUM_DIR_LIGHTS > 0
           float sl=dot(mgNormal,directionalLights[0].direction);
           outgoingLight+=diffuseColor.rgb*vec3(.3,.11,.07)*exp(-sl*sl*4.8)*(.48+.52*smoothstep(-.48,.38,sl))*directionalLights[0].color*.28;
         #endif`,
     }),
     hair: solid('hair', { roughness: .5, side: T.DoubleSide },
-      'base*=.82+.36*mgN(vec3(q.x*90.,q.y*7.,q.z*90.));base+=.22*pow(saturate(1.-abs(refl.y-.42)*3.2),3.);'),
+      `base*=.84+.32*mgN(vec3(q.x*90.,q.y*7.,q.z*90.));base+=.2*pow(saturate(1.-abs(refl.y-.42)*3.2),3.);
+      float ring=q.y-1.806-.05*q.z+.007*sin(atan(q.x,q.z)*23.)+.004*sin(atan(q.x,q.z)*51.);
+      float shine=smoothstep(.017,.007,abs(ring))*smoothstep(.2,.85,ndv);base=mix(base,base*1.5+vec3(.09)/max(vColor.rgb,vec3(.12)),shine*.55);`),
     glow: new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
     lens: solid('lens', { roughness: .06, clearcoat: 1, clearcoatRoughness: .03, transparent: true, opacity: .8, side: T.DoubleSide },
       'base+=vec3(.55)*smoothstep(.55,.62,refl.y*.5+.5)*(1.-smoothstep(.62,.74,refl.y*.5+.5));'),
+    // 仙女翅膀那種會透光、帶彩虹光的薄紗。
+    gauze: solid('gauze', { roughness: .16, clearcoat: 1, clearcoatRoughness: .1, transparent: true, opacity: .62, side: T.DoubleSide, depthWrite: false },
+      'base=mix(base,mgRainbow(fract(ndv*.7+q.y*1.3+q.x*.6+time*.05)),.42);lit=base*.3;'),
     veil: new T.MeshPhysicalMaterial({ vertexColors: true, transparent: true, opacity: .42, roughness: .5, side: T.DoubleSide, depthWrite: false }),
   }
+  shared.veil.userData.ibl = 0
   return shared
 }
 
@@ -296,31 +311,43 @@ export class Shape {
       return [x + b3.x, y + b3.y, z + b3.z]
     }, { tint, wrap: true, uv: (u, v) => [u * TAU * sx, v * PI * sy] })
   }
-  // 平整的多邊形面板，邊緣保留銳利轉折。
+  // 平整的多邊形面板。直角多邊形保留銳利轉折；圓滑的輪廓（愛心、圓、鏡框）側面會收圓。
   prism(name, outline, depth, { tint = '#fff', edge, bevel = 0 } = {}) {
-    const b = this.bucket(name)
+    const b = this.bucket(name), round = outline.length > 14
     const shape = outline.map(([x, y]) => new T.Vector2(x, y))
     if (T.ShapeUtils.area(shape) < 0) shape.reverse()
-    const tris = T.ShapeUtils.triangulateShape(shape, [])
-    const inner = bevel ? shape.map((p, i) => {
-      const prev = shape[(i + shape.length - 1) % shape.length], next = shape[(i + 1) % shape.length]
+    const tris = T.ShapeUtils.triangulateShape(shape, []), count = shape.length
+    const inward = shape.map((p, i) => {
+      const prev = shape[(i + count - 1) % count], next = shape[(i + 1) % count]
       const d1 = new T.Vector2().subVectors(p, prev).normalize(), d2 = new T.Vector2().subVectors(next, p).normalize()
       const nx = -(d1.y + d2.y), ny = d1.x + d2.x, l = Math.hypot(nx, ny) || 1
-      return new T.Vector2(p.x + nx / l * bevel, p.y + ny / l * bevel)
-    }) : shape
+      return [nx / l, ny / l]
+    })
+    const inset = k => shape.map((p, i) => new T.Vector2(p.x + inward[i][0] * k, p.y + inward[i][1] * k)), inner = bevel ? inset(bevel) : shape
     for (const s of [1, -1]) {
       const first = b.pos.length / 3
       for (const p of inner) this.point(b, p.x, p.y, s * depth / 2, p.x, p.y, tint)
       for (const [i, j, k] of tris) s > 0 ? b.idx.push(first + i, first + j, first + k) : b.idx.push(first + i, first + k, first + j)
+    }
+    const drop = min(bevel, depth * .45), rim = depth / 2 - (bevel ? drop : 0)
+    if (round) {
+      const rows = bevel ? [-1, 1].flatMap(s => [0, 1, 2, 3].map(q => { const t = (s < 0 ? 3 - q : q) / 3 * PI / 2; return [bevel * (1 - cos(t)), s * (rim + drop * sin(t))] })) : [[0, -depth / 2], [0, depth / 2]]
+      const first = b.pos.length / 3
+      rows.forEach(([k, z], j) => {
+        const ring = k ? inset(k) : shape
+        for (let i = 0; i <= count; i++) { const p = ring[i % count]; this.point(b, p.x, p.y, z, p.x, p.y + z, edge ?? tint) }
+        b.seams.push(first + j * (count + 1), first + j * (count + 1) + count)
+        if (j) for (let i = 1; i <= count; i++) { const d = first + j * (count + 1) + i; b.idx.push(d - count - 2, d - count - 1, d - 1, d - count - 1, d, d - 1) }
+      })
+      return this
     }
     const quad = (p, q, z0, r, t, z1) => {
       const first = b.pos.length / 3
       for (const [w, z] of [[p, z0], [q, z0], [r, z1], [t, z1]]) this.point(b, w.x, w.y, z, w.x, z, edge ?? tint)
       b.idx.push(first, first + 1, first + 2, first, first + 2, first + 3)
     }
-    const rim = bevel ? depth / 2 - min(bevel, depth * .45) : depth / 2
-    for (let i = 0; i < shape.length; i++) {
-      const j = (i + 1) % shape.length
+    for (let i = 0; i < count; i++) {
+      const j = (i + 1) % count
       quad(shape[i], shape[j], -rim, shape[j], shape[i], rim)
       if (bevel) { quad(shape[i], shape[j], rim, inner[j], inner[i], depth / 2); quad(shape[j], shape[i], -rim, inner[i], inner[j], -depth / 2) }
     }
@@ -366,7 +393,7 @@ export class Shape {
       }
       const mesh = new T.Mesh(g, materialFor(key))
       mesh.name = name + ':' + key
-      mesh.castShadow = shadow && !['glow', 'veil', 'lens'].includes(key)
+      mesh.castShadow = shadow && !['glow', 'veil', 'lens', 'gauze'].includes(key)
       mesh.receiveShadow = key !== 'glow'
       group.add(mesh)
     }
@@ -402,6 +429,7 @@ export function decal(draw, surface, { w = 256, h = 256, nu = 10, nv = 8, origin
   g.setIndex(idx)
   g.computeVertexNormals()
   const material = new T.MeshStandardMaterial({ transparent: true, roughness: .75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+  material.userData.ibl = 0
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas')
     canvas.width = w

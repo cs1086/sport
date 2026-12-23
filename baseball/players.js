@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport33'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport33'
+import {rosters} from './rosters.js?v=sport34'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport34'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math
@@ -19,6 +19,8 @@ const teams = [
   { main:0x8746cb, dark:0x462279, light:0xffcc77, letter:'T', name:'THUNDER' }
 ]
 for(const [i,team] of teams.entries())team.roster=rosters[i]
+// Club colours for the player's own avatar when a slot has no bought item.
+export const clubKit = team => { const {main,dark,light,name}=teams[team]; return {main:css(main),dark:css(dark),light:css(light),name} }
 // Shared look controls. The lighting rig sets the rim colour per time of day.
 export const playerLook = { rimColor: { value: new THREE.Color(0xe8f3ff).multiplyScalar(.6) } }
 let anisotropy = 4
@@ -1096,13 +1098,15 @@ export function makePlayer(team,number) {
     if(!weight)transition=null
     const bunting=pose==='bunt'
     const batting=pose==='batter'||pose==='swing'||bunting
+    // Strolling to the plate with the bat on the shoulder, then showing off.
+    const entering=pose==='walkup'
     const fieldDive=pose==='fieldDive'
     const sliding=pose==='slide', diving=pose==='dive'||fieldDive, jumping=pose==='jump'
     const pitching=pose==='pitch', throwing=pose==='throw'
     const catcher=pose==='catcher', portrait=pose==='portrait'
     const catching=pose==='catch', cheering=pose==='cheer'
-    const attack=offense||batting||sliding||pose==='dive'
-    club.visible=batting
+    const attack=offense||batting||entering||sliding||pose==='dive'
+    club.visible=batting||entering
     helmet.visible=attack||catcher||!!motion?.mask
     hat.visible=!helmet.visible
     cage.visible=chestPad.visible=catcher||!!motion?.mask
@@ -1156,6 +1160,43 @@ export function makePlayer(team,number) {
       club.quaternion.setFromUnitVectors(up,barrel)
       l.copy(club.position).addScaledVector(barrel,-.046)
       r.copy(club.position).addScaledVector(barrel,.046)
+    } else if(entering) {
+      // step is the walking phase, walk fades the stride out at the box and
+      // show plays one of the flourishes. The free arm swings with the far leg.
+      const {step=0,walk=1,show=0,flair=0}=motion||{}
+      const beat=sin(step),up2=smooth(show,.02,.3)*(1-smooth(show,.8,1)),breathe=pulse*(1-walk)
+      y=.921+walk*.013*cos(2*step)+.004*breathe
+      x=walk*.017*beat
+      lean=.035+.02*walk
+      yaw=.12*walk*beat+(flair===0?-.34:flair===1?.16:-.1)*up2
+      hipYaw=-.11*walk*beat
+      roll=.03*walk*beat-.05*up2*(flair===2?1:0)
+      nod=-.05-.05*up2
+      look=(motion?.glance||0)
+      stance=.108+.07*(1-walk)
+      r.set(-.232+x,y+.392,.188)
+      barrel.set(-.16,.6,-.79).normalize()
+      l.set(.292-.03*walk,y-.1+.045*walk*max(0,-beat),.05-.235*walk*beat)
+      if(flair===0){
+        // Call the shot: the barrel swings out towards the bleachers. The
+        // camera stands on this side, so keep the bat well clear of the face.
+        r.lerp(origin.set(-.5,y+.45,.38),up2)
+        barrel.lerp(pole.set(-.36,.76,.54),up2).normalize()
+        l.lerp(origin.set(.235,y+.03,.11),up2)
+      }else if(flair===1){
+        // Twirl the bat twice in front of the hip and flip it back up.
+        const spin=smooth(show,.16,.76)*4*PI
+        r.lerp(origin.set(-.5,y+.14,.33),up2)
+        if(up2>.001)barrel.lerp(pole.set(-.62*sin(spin)-.3,cos(spin),.42),up2).normalize()
+        l.lerp(origin.set(.42,y+.12,.16),up2)
+      }else{
+        // Wave to the crowd with the free hand.
+        const wave=sin(show*30)
+        l.lerp(origin.set(.36+.075*wave,y+.86,.16),up2)
+      }
+      club.quaternion.setFromUnitVectors(up,barrel)
+      club.position.copy(r)
+      glove.rotation.set(.12,-.64,-1.67)
     } else if(pitching) {
       const {torso,phase,glove:mitt}=action
       x=torso[0];y=torso[1];z=torso[2]
@@ -1353,7 +1394,10 @@ export function makePlayer(team,number) {
       const tuck=smooth(phase,.618,.743)
       if(tuck)l.lerp(origin.set(.132,.404,.267).applyQuaternion(body.quaternion).add(body.position),tuck)
     }
-    if(action&&!grip)grip=pitchingGrip(root,skin,right.lower)
+    if(action&&!grip){
+      grip=pitchingGrip(root,skin,right.lower)
+      if(shell)grip.hand.traverse(o=>{if(o.isMesh)o.material=shell})
+    }
     grip?.show(action,leadElbow,r)
     face.position.set(0,.749,.037).applyQuaternion(body.quaternion).add(body.position)
     // Fielders, runners and the catcher track the ball within the neck's range.
@@ -1374,7 +1418,7 @@ export function makePlayer(team,number) {
     shade.position.z=pitching?z:-.62*dive
     for(const {side:s,upper,lower,palm,hand,battingGlove,thigh,shin,foot,underfoot} of sides) {
       origin.set(s*shoulder,.49,0).applyQuaternion(body.quaternion).add(body.position)
-      if(!batting && !(pitching&&s<0) && origin.distanceTo(palm)>.649)palm.sub(origin).setLength(.649).add(origin)
+      if(!batting && !(pitching&&s<0) && !(entering&&s<0) && origin.distanceTo(palm)>.649)palm.sub(origin).setLength(.649).add(origin)
       if(hand){
         hand.visible=!attack&&!pitching
         hand.position.copy(palm)
@@ -1384,6 +1428,7 @@ export function makePlayer(team,number) {
       battingGlove.visible=attack
       battingGlove.position.copy(palm)
       if(!batting)battingGlove.rotation.set(.23,-s*.47,-s*.09)
+      if(entering&&s<0)battingGlove.quaternion.copy(club.quaternion).multiply(twist.setFromAxisAngle(up,2.28))
       pole.set(s*.62,-.81,-.73)
       if(diving)pole.set(s,.114,-.41)
       if(batting){
@@ -1489,6 +1534,19 @@ export function makePlayer(team,number) {
           footYaw-=.86*wind-.771*drive+.26*brace*braceDir
         }
       } else if(cheering)foot.position.y+=y-.903
+      else if(entering&&motion?.walk){
+        // A relaxed stride: heel first, roll over the ball of the foot and
+        // push off. The planted shoe travels exactly as far as the hips do.
+        const at=((motion.step/(2*PI)+(s>0?0:.5))%1+1)%1, planted=at<.6
+        const u=planted?at/.6:(at-.6)/.4, glide=u*u*(3-2*u)
+        const z2=planted?.3-.72*u:-.42+.72*glide
+        const heel=planted?smooth(u,.62,1):1-smooth(u,.1,.75)
+        const lift=planted?.085*heel:.085*heel+.05*sin(PI*u)
+        const strike=planted?1-smooth(u,0,.16):smooth(u,.7,1)
+        foot.position.lerp(origin.set(s*.088,.083+lift,z2),motion.walk)
+        toe=(.72*heel-.26*strike)*motion.walk
+        footYaw=s*.13
+      }
       if(gait) {
         const raised=max(0,s*liftPhase)
         // Counter the root's travel during ground contact, then lift through.
@@ -1504,7 +1562,7 @@ export function makePlayer(team,number) {
         toe+=((front?0:.37)-toe)*plant
         footYaw+=((front?.14:-.34)-footYaw)*plant
       }
-      foot.position.y+=sin(abs(toe))*(toe>0?.152:.039)
+      if(!entering)foot.position.y+=sin(abs(toe))*(toe>0?.152:.039)
       foot.rotation.set(toe,footYaw,0,'YXZ')
       if(transition){
         const prior=transition.ends[s>0?1:0]
@@ -1539,8 +1597,9 @@ export function makePlayer(team,number) {
         swingFrame(max(0,p-.07*f),swingShape,trailState,trailBase,trailDir)
         at.setXYZ(2*i,trailBase.x+trailDir.x*.5,trailBase.y+trailDir.y*.5,trailBase.z+trailDir.z*.5)
         at.setXYZ(2*i+1,trailBase.x+trailDir.x*.765,trailBase.y+trailDir.y*.765,trailBase.z+trailDir.z*.765)
-        color.setXYZ(2*i,fade*.08,fade*.07,fade*.05)
-        color.setXYZ(2*i+1,fade,fade*.9,fade*.7)
+        const [cr,cg,cb]=api.streak
+        color.setXYZ(2*i,fade*.08*cr,fade*.08*cg,fade*.08*cb)
+        color.setXYZ(2*i+1,fade*cr,fade*cg,fade*cb)
       }
       at.needsUpdate=color.needsUpdate=true
     }
@@ -1550,7 +1609,17 @@ export function makePlayer(team,number) {
     face.geometry=near?nearFace:farFace??=bake(faceKey+'-far',p=>head(p,profile,hair,id,true))
     eyes.visible=near
   }
-  const api={root,update,uniformFor,releasePoint,body,face,club,glove,sides,trail:0,detail,get grip(){return grip?.hand}}
+  // The player's own avatar rides this skeleton. Its clothes attach to the
+  // same bones, so hide the stock meshes but keep the joints and shadows.
+  let shell=null
+  function hollow(material){
+    shell=material
+    const parts=[hips,body,chestPad,face,eyes,hat,helmet,cage,glove,club,
+      ...sides.flatMap(p=>[p.upper,p.lower,p.hand,p.battingGlove,p.thigh,p.shin,p.foot])]
+    for(const part of parts)if(part)part.material=material
+    grip?.hand.traverse(o=>{if(o.isMesh)o.material=material})
+  }
+  const api={root,update,uniformFor,releasePoint,body,hips,face,helmet,club,glove,sides,build,shoulder,hollow,trail:0,streak:[1,.9,.7],detail,get grip(){return grip?.hand}}
   update()
   return api
 }

@@ -1,8 +1,8 @@
 import * as T from 'three'
-import { studioLight,contactPass } from './lighting.js?v=8'
-import { createFighters } from './fighters.js?v=8'
-import { createEffects } from './fx.js?v=8'
-import { roster } from './roster.js?v=8'
+import { studioLight,contactPass } from './lighting.js?v=9'
+import { createFighters } from './fighters.js?v=9'
+import { createEffects } from './fx.js?v=9'
+import { roster } from './roster.js?v=9'
 
 const clamp = (n,min,max) => Math.max(min,Math.min(max,n))
 const reduced = () => matchMedia('(prefers-reduced-motion:reduce)').matches

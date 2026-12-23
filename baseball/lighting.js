@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {playerLook} from './players.js?v=sport33'
+import {playerLook} from './players.js?v=sport34'
 
 // All hues are specified in display sRGB. Shader math and light mixing stay
 // linear and the renderer applies one tone curve. Warm key against a cool fill at
@@ -140,7 +140,7 @@ export function createLights(scene,portrait,renderer,park,cardRenderer){
     cardProbe.dispose()
   }
 
-  let previous,request=0,cachedTime
+  let previous,request=0,cachedTime,onStage=false
   const loader=new T.TextureLoader()
   function setTime(time){
     if(time===cachedTime)return
@@ -153,6 +153,7 @@ export function createLights(scene,portrait,renderer,park,cardRenderer){
     hemi.color.set(cfg.hemi[0]);hemi.groundColor.set(cfg.hemi[1]);hemi.intensity=cfg.hemi[2]
     key.color.set(cfg.key[0]);key.intensity=cfg.key[1];origin.fromArray(cfg.key,2)
     fill.color.set(cfg.fill[0]);fill.intensity=cfg.fill[1];fill.position.fromArray(cfg.fill,2)
+    onStage=false
     renderer.toneMappingExposure=cfg.exposure
     playerLook.rimColor.value.set(cfg.rim[0]).multiplyScalar(cfg.rim[1])
     park.userData.setTime?.(time)
@@ -197,13 +198,25 @@ export function createLights(scene,portrait,renderer,park,cardRenderer){
     // Anchor shadows to a texel and avoid moving the whole stadium's projection every frame.
     const plate=mode==='plate'||mode==='mound'
     const wide=mode==='lobby'||mode==='overview'
-    const close=mode==='strikeout'||mode==='delivery'
+    const close=mode==='strikeout'||mode==='delivery'||mode==='entrance'
     const extent=close?6:plate?13:wide?86:35
     const x=wide||plate?0:Math.round(target.x/2)*2
     const z=wide?-37:plate?-9:Math.round(target.z/2)*2
     key.target.position.set(x,0,z)
     key.position.copy(origin).add(key.target.position)
     fill.target.position.copy(key.target.position)
+    // A soft key travels with the lens during a walk-up, so the outfit reads
+    // even when the sun is behind the player. Same lamp, no shader rebuild.
+    if(mode==='entrance'){
+      onStage=true
+      fill.color.set(0xfff1de);fill.intensity=1.75
+      fill.target.position.copy(target)
+      fill.position.set(cam.position.x+.4*(cam.position.z-target.z),cam.position.y+2.1,cam.position.z-.4*(cam.position.x-target.x))
+    }else if(onStage){
+      const {fill:[color,power,...at]}=times[cachedTime]||times.day
+      onStage=false
+      fill.color.set(color);fill.intensity=power;fill.position.fromArray(at)
+    }
     if(camera.right!==extent){
       Object.assign(camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.1,far:205})
       camera.updateProjectionMatrix()

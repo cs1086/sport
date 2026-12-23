@@ -75,7 +75,7 @@ function toast(html) {
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { el.hidden = true }, 3600)
 }
-Promise.all([import('./closet/closet.js?v=2'), import('./closet/doll.js?v=2'), import('./closet/wardrobe.js?v=2')]).then(([closet, { renderDoll }, { rankFor, outfitValue }]) => {
+Promise.all([import('./closet/closet.js?v=3'), import('./closet/doll.js?v=3'), import('./closet/wardrobe.js?v=3')]).then(([closet, { renderDoll }, { rankFor, outfitValue }]) => {
   const me = document.querySelector('#me')
   function paint(state = closet.read()) {
     const look = closet.look(state)
@@ -94,8 +94,10 @@ Promise.all([import('./closet/closet.js?v=2'), import('./closet/doll.js?v=2'), i
   window.addEventListener('pageshow', () => paint())
   const state = closet.read()
   const daily = closet.claimDaily()
+  const extra = state.welcomed ? closet.takeTopup() : 0
   paint()
-  if (!state.welcomed) toast(`新手禮包 <b>${closet.WELCOME.toLocaleString('en-US')}</b> 貓幣入帳！點頭像進商城`)
+  if (extra) toast(`每個人開局都有 <b>${closet.WELCOME.toLocaleString('en-US')}</b> 貓幣！補發 <b>${extra.toLocaleString('en-US')}</b> 入帳`)
+  else if (!state.welcomed) toast(`新手禮包 <b>${closet.WELCOME.toLocaleString('en-US')}</b> 貓幣入帳！點頭像進商城`)
   else if (daily) toast(`每日簽到第 ${daily.streak} 天 +${daily.amount.toLocaleString('en-US')} 貓幣`)
 }).catch(() => {
   document.querySelector('#me').hidden = true

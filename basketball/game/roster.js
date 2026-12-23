@@ -7,7 +7,7 @@ export const roster = [
 export function lineup(slots) {
   const choices = slots.map(slot => slot?.character)
   return slots.map((slot, i) => {
-    if (slot) return { name:slot.name, character:slot.character }
+    if (slot) return { name:slot.name, character:slot.character, ...(slot.look ? { look:slot.look } : {}) }
     const missing = [0, 1, 2].filter(c => !choices.some((v, j) => j%2 === i%2 && c === v))
     const character = choices[i] = slots.length === 2 ? (choices[i^1] + 1) % 3 : missing[0]
     return { name:roster[character].id.toUpperCase(), character, bot:true }

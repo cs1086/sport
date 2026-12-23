@@ -1,18 +1,18 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport33';
-import * as field from './ballpark.js?v=sport33';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport33';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport33';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport33';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport33';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport33';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport33';
-import {leaderboard} from './rankings.js?v=sport33';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport33';
-import { receiveFrames, streamVersion } from './stream.js?v=sport33';
-import { installReplay } from './replay.js?v=sport33';
-import { createHighlights } from './highlights.js?v=sport33';
-import { gameSlots } from './season-game.mjs?v=sport33';
-import { localGameSocket } from './local-game.js?v=sport33';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport34';
+import * as field from './ballpark.js?v=sport34';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport34';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport34';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport34';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport34';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport34';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport34';
+import {leaderboard} from './rankings.js?v=sport34';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport34';
+import { receiveFrames, streamVersion } from './stream.js?v=sport34';
+import { installReplay } from './replay.js?v=sport34';
+import { createHighlights } from './highlights.js?v=sport34';
+import { gameSlots } from './season-game.mjs?v=sport34';
+import { localGameSocket } from './local-game.js?v=sport34';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -72,9 +72,37 @@ const setTempo=v=>{
 };
 $('#tempo').onclick=()=>setTempo(!pace);
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
-const closet=document.querySelector('link[href*=home-link]')?import('../closet/reward.js?v=2').catch(()=>null):Promise.resolve(null);
+const closet=document.querySelector('link[href*=home-link]')?import('../closet/reward.js?v=3').catch(()=>null):Promise.resolve(null);
 let shop=null;
 const myLook=()=>shop?.look();
+// 商城買的造型穿上場：3D 紙娃娃和上場動畫，載入前先用原本的球員。
+const wardrobe=closet.then(m=>m&&Promise.all([import('../closet/avatar.js?v=3'),import('../closet/entrance.js?v=3')])).catch(()=>null);
+let staging=null,stage=null;
+const dressUp=()=>field.dressPlayers({
+  me:shop?{look:shop.look(),name:playerName(),number:career.current.number}:null,
+  guests:new Map((room?.players||[]).filter(p=>p.id!==id&&p.look).map(p=>[p.id,{look:p.look}]))
+});
+const opening=()=>staging?staging.entranceMode():undefined;
+Promise.all([closet,wardrobe]).then(([m,parts])=>{
+  if(!parts)return;
+  const [avatar,entrance]=parts;
+  staging=entrance;
+  stage=entrance.createStage(()=>send({type:'input',act:'skip'}));
+  field.dressPlayers({module:{createAvatar:avatar.createAvatar,kit:avatar.kit,printed:avatar.printed,stage:avatar.stage,shot:entrance.shot}});
+  dressUp();
+  m.subscribe(dressUp);
+});
+// 上場時蓋掉計分板和按鈕，報上名字和身上最貴的行頭。
+function introduce(g){
+  const cue=g.phase==='ready'&&g.entrance?.find(e=>g.elapsed<e.to);
+  const show=!!cue&&!!stage&&!films.active;
+  document.body.classList.toggle('on-stage',show);
+  if(!show)return stage?.hide();
+  const mine=cue.ids.includes(id),lead=g.players.find(p=>p.id===(mine?id:cue.ids[0]));
+  const look=mine?myLook():room?.players.find(p=>p.id===lead.id)?.look;
+  stage.show({key:g.matchId+g.turn+cue.kind,look,name:lead.name,watching:!mine,brief:cue.again,
+    title:cue.kind==='bat'?'上場打擊':'上場守備　'+names[lead.pos][0]});
+}
 // 角色小卡：頭像和貓幣，點了進商城；比賽中隱藏。連線房間會互相看到稱號。
 closet.then(m=>{
   if(!m)return;
@@ -196,6 +224,11 @@ function refreshControls(){
     el.classList.toggle('on',active);
     el.setAttribute('aria-pressed',active);
   }
+  for(const el of all('[data-entrance]')){
+    const active=el.dataset.entrance===staging?.entranceMode();
+    el.classList.toggle('on',active);
+    el.setAttribute('aria-pressed',active);
+  }
   document.documentElement.dataset.period=field.timeOfDay;
 }
 function changeView(time,quality){
@@ -226,10 +259,17 @@ $('#visuals').onclick=()=>{
     '<p>高畫質提供即時陰影。流暢模式降低解析度並保留球路和落點提示。</p>'+
     '<h3>投球控球方式</h3>'+choices('delivery',{meter:'控球讀條',direct:'直接投球'})+
     '<p>控球讀條按兩次：先按投球讓讀條跑到滿格後折返，再按一次停在綠黃區間內；越靠近中心越精準。區間寬度會隨「控球」能力、球種熟練度、出力與體力變化，單人完美控球最多加快 3 km/h。</p>'+
+    (staging?'<h3>上場動畫</h3>'+choices('entrance',staging.MODES)+
+    '<p>輪到你打擊或守備時走上場，亮出商城買的造型。點畫面可跳過。單人賽改了馬上生效，連線賽由房主決定，下一場生效。</p>':'')+
     '<h3>球場聲音</h3>'+choices('stadium',{voice:'中文播報',umpire:'英文裁判',crowd:'球迷應援'})+
     '<p>點按可分別開關。'+(sound?'':'目前已靜音，按喇叭開啟聲音。')+'設定會儲存在此瀏覽器。'+(snapshot?statusNote():'')+'</p>');
   refreshControls();
   for(const el of all('[data-time],[data-quality]'))el.onclick=()=>changeView(el.dataset.time||field.timeOfDay,el.dataset.quality||field.quality);
+  for(const el of all('[data-entrance]'))el.onclick=()=>{
+    staging.setEntranceMode(el.dataset.entrance);
+    if(room?.solo)send({type:'entrances',mode:opening()});
+    refreshControls();
+  };
   for(const el of all('[data-delivery]'))el.onclick=()=>{setPrecision(el.dataset.delivery==='meter');refreshControls()};
   for(const el of all('[data-stadium]'))el.onclick=()=>{
     const key=el.dataset.stadium;
@@ -452,11 +492,12 @@ nickname.onchange=()=>{
   nickname.value=cleanName(playerName())||'小海';
   shareName();
   career.update(c=>{c.name=nickname.value});
+  dressUp();
   if(room)pick(team,pos)
 };
 const ranks=leaderboard({store:career,storage});
 const clubhouse=careerPanel({store:career,ranks,inform:say,slots,storage,library,showClip:films.open,roles:names,portrait:field.careerPortrait,getLength:()=>innings,setLength,
-  profileChanged:c=>{nickname.value=c.name;shareName();pick(team,c.position)},
+  profileChanged:c=>{nickname.value=c.name;shareName();dressUp();pick(team,c.position)},
   enter:game=>{
     setLength(game.innings);
     enter('solo',undefined,game)
@@ -493,7 +534,7 @@ async function enter(type,code,custom){
     const c=career.current;
     seasonKey=custom?.options?.seasonKey||null;
     const solo=custom??{name:playerName(),pos,team,innings,options:{...playerBuild(c),number:c.number,stance:c.stance,difficulty:GAME_LEVEL}};
-    send({type:'solo',...solo});
+    send({type:'solo',...solo,entrances:opening()});
     return;
   }
   seasonKey=null;
@@ -523,7 +564,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport33');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport34');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -544,7 +585,7 @@ async function enter(type,code,custom){
       return;
     }
   }
-  send({type,code,build,team:type==='join'?undefined:team,pos,name:playerName(),innings,look:myLook()});
+  send({type,code,build,team:type==='join'?undefined:team,pos,name:playerName(),innings,look:myLook(),entrances:opening()});
 }
 function openDrills(){
   if(snapshot||room||busy)return;
@@ -719,6 +760,7 @@ function finish(g){
 }
 function back(){
   clubhouse.closeResult();
+  stage?.hide();document.body.classList.remove('on-stage');
   films.clear();modal.close();endPractice();snapshot=null;reset();$('#toast').hidden=true;
   soloPause=false;field.setPaused(false);
   expandTools(false);
@@ -756,6 +798,7 @@ function handle(m){
     const p=m.players.find(p=>p.id===id);
     if(!p)return;
     team=p.team;pos=p.pos;
+    dressUp();
     if(m.innings&&m.started)setLength(m.innings);
     if(!m.started){
       if(snapshot)back();
@@ -784,6 +827,7 @@ function handle(m){
     $('#instant').hidden=!(room?.solo&&g.phase==='result'&&(!g.walkFrom||g.pitch)&&films.available);
     field.frame(g,id);
     paint(g,id,race);
+    introduce(g);
     $('#tempo').hidden=!(room?.solo&&g.league&&$('#hud').dataset.mode==='watch');
     snapshot=g;if(g.phase==='over')finish(g);
   }else if(m.type==='chat'){

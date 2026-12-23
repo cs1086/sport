@@ -1,6 +1,6 @@
-import { Game, START, POS } from './game.mjs?v=sport33';
-import { lengthOf } from './career.mjs?v=sport33';
-import { saveGame, loadGame } from './season-game.mjs?v=sport33';
+import { Game, START, POS } from './game.mjs?v=sport34';
+import { lengthOf } from './career.mjs?v=sport34';
+import { saveGame, loadGame } from './season-game.mjs?v=sport34';
 
 // The static build runs the same simulation and delivers the same JSON events
 // as the server. Nothing in a solo match depends on a network connection.
@@ -37,6 +37,7 @@ export function localGameSocket(slots) {
             try{
               ({game,profile,options}=loadGame(msg.resume));
               innings=game.innings;
+              game.resumeEntrance(msg.entrances);
             }catch{
               game=null;
               emit({type:'error',text:'無法續打這場比賽，請重新開賽。'});
@@ -45,7 +46,7 @@ export function localGameSocket(slots) {
           }else{
             configure(msg);
             options=msg.options||{};
-            game = new Game([profile], innings, Math.random, options);
+            game = new Game([profile], innings, Math.random, {...options, entrances: msg.entrances});
             checkpoint();
           }
           pace=1;
@@ -60,6 +61,9 @@ export function localGameSocket(slots) {
           break;
         case 'tempo':
           pace=msg.fast?5:1;
+          break;
+        case 'entrances':
+          game?.setEntrances(msg.mode);
           break;
         case 'input':
           if (game && !suspended && (!document.hidden || msg.act==='bunt' && msg.held===false)) {

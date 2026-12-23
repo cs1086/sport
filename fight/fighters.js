@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { finishTypes, fighterSurface } from './lighting.js?v=8'
-import { roster } from './roster.js?v=8'
+import { finishTypes, fighterSurface } from './lighting.js?v=9'
+import { roster } from './roster.js?v=9'
 
 const { sin,cos,sqrt,PI,abs,min,max,atan2,exp }=Math
 const tau=2*PI
