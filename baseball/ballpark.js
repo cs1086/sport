@@ -1,15 +1,15 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport30';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport30';
-import {jerseyFor} from './career.mjs?v=sport30';
-import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport30';
-import {onClay} from './physics.mjs?v=sport30';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport30';
-import {createBroadcast} from './broadcast.js?v=sport30';
-import {createLights} from './lighting.js?v=sport30';
-import {buildStadium} from './stadium.js?v=sport30';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport30';
-import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport30';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport31';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport31';
+import {jerseyFor} from './career.mjs?v=sport31';
+import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport31';
+import {onClay} from './physics.mjs?v=sport31';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport31';
+import {createBroadcast} from './broadcast.js?v=sport31';
+import {createLights} from './lighting.js?v=sport31';
+import {buildStadium} from './stadium.js?v=sport31';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport31';
+import {bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport31';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -995,7 +995,14 @@ function renderScene(now,force,game){
         if(windup){
           const end=g.ballPath.to;
           yaw=Math.atan2(end.x-x,y-end.y);
-          progress=preparing?THROW_RELEASE*(g.elapsed-recovery)/(windup-recovery):Math.min(1,THROW_RELEASE+(g.elapsed-windup)*1.4);
+          if(preparing){
+            const u=clamp((g.elapsed-recovery)/Math.max(.001,windup-recovery),0,1);
+            // Smooth gather into accelerating arm whip toward release.
+            progress=THROW_RELEASE*u*(.48+.52*u);
+          }else{
+            const after=Math.max(0,g.elapsed-windup);
+            progress=THROW_RELEASE+(1-THROW_RELEASE)*(1-Math.exp(-after*4.4));
+          }
         }else progress=Math.min(1,.45+g.elapsed*1.4);
       }else if(p.lunge){
         pose='fieldDive';
@@ -1137,7 +1144,10 @@ function renderScene(now,force,game){
       // above the turf and mound, and stop its spin when the roll ends.
       if(path||rebounding)ball.position.y=Math.max(ball.position.y,ground+ball.geometry.parameters.radius*scale);
       if(!path?.launch&&!g.holder&&!preparing){
-        if(path&&path.kind!=='throw'){
+        if(path&&path.kind==='throw'){
+          const dx=b.x-path.from.x,dy=b.y-path.from.y;
+          ball.rotation.set(Math.hypot(dx,dy)/.13,-Math.atan2(path.to.x-path.from.x,path.to.y-path.from.y),0,'YXZ');
+        }else if(path&&path.kind!=='throw'){
           const dx=b.x-path.from.x,dy=b.y-path.from.y;
           ball.rotation.set(-Math.hypot(dx,dy)/.09,-Math.atan2(dx,dy),0,'YXZ');
         }else if(g.phase==='pitch'){

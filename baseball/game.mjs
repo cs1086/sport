@@ -1,11 +1,11 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport30'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport31'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport30'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport31'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport30'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport30'
-import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport30'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport31'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport31'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport31'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -62,7 +62,9 @@ export const FIELD_SPEED = 8.4
 const liveAfterOut = 2 * BASE_LENGTH / traits.run
 const playExpired = play => play.time >= 19 && play.time - (play.lastOutAt ?? 0) >= liveAfterOut
 const BAG_REACH = .32
-const INFIELD_THROW_SPEED = 39
+const INFIELD_THROW_SPEED = 38.8
+const THROW_DRAG_COEFF = .012
+const THROW_ACCEL = .52
 const BASE_FOR = { '1B': 1, '2B': 2, '3B': 3, C: 4 }
 const OUTFIELD = new Set(['LF', 'CF', 'RF'])
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
@@ -70,23 +72,61 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const at = ([x, y], z = 0) => ({ x, y, z })
 export const bag = n => at(BAGS[n])
 const mix = (a, b, t) => a + (b - a) * t
+const infieldThrowSpeed = (range, arm = 1) => (29 + 9.8 * clamp((range - 6) / 22, 0, 1)) * arm
 // Count time already spent securing the ball. A late button press still
-// needs a short arm action, but never repeats the entire crow hop.
-function throwTiming(fielder, range, held = 0, transfer = 0, plant = 0) {
+// needs a real arm action, and every throw builds speed then slows in air.
+function throwTiming(fielder, range, held = 0, transfer = 0, plant = 0, quick = false) {
   const arm = fielder.ratings?.arm || 1
+  const build = (windup, flight, speed, accel = THROW_ACCEL) => {
+    const dragRate = THROW_DRAG_COEFF * speed
+    const accelTau = clamp(flight * .018, .009, .02)
+    return {
+      duration: windup + flight,
+      windup,
+      drag: Math.min(.26, dragRate * flight * .5),
+      dragRate,
+      accel,
+      accelTau,
+    }
+  }
   if (transfer) {
     // A catcher has to come out of the crouch and transfer to the throwing hand.
     const windup = Math.max(.1, transfer - held)
-    return { duration: windup + .1 + range / (34 * arm), windup, drag: .055 }
+    const speed = 34 * arm
+    return build(windup, .1 + range / speed, speed)
+  }
+  if (quick) {
+    // Quick snap move (pickoff or in-hand rundown flip) with launch accel and air drag.
+    const windup = .11
+    const speed = 38 * arm
+    return build(windup, Math.max(.07, range / speed), speed, .42)
   }
   if (!OUTFIELD.has(fielder.pos)) {
-    // Reserve a tenth of a second for the wrist and forearm, even on a flip.
-    return { duration: .1 + Math.max(.055, range / (INFIELD_THROW_SPEED * arm)), windup: .1, drag: Math.min(.065, range * .0018) }
+    // Infielders gather, plant and accelerate the arm scaled to throw distance.
+    const baseWindup = clamp(.16 + range * .0038, .16, .28) + plant * .35
+    const windup = Math.max(.11, baseWindup - held)
+    const speed = infieldThrowSpeed(range, arm)
+    const flight = Math.max(.09, range / speed)
+    return build(windup, flight, speed)
   }
   const windup = Math.max(.18, .72 + plant - held)
-  const flight = Math.max(.1, range / (28 * arm))
-  // Progress t + drag*t*(1-t) slows smoothly through the mean of 28 m/s.
-  return { duration: windup + flight, windup, drag: Math.min(.12, range * .002) }
+  const speed = 28 * arm
+  const flight = Math.max(.1, range / speed)
+  return build(windup, flight, speed)
+}
+
+function throwArrivalSpeed(path) {
+  const { range, duration: total, windup = 0, drag = 0, dragRate = 0, accel = 0, accelTau = 0 } = path
+  const flight = Math.max(.001, total - windup)
+  if (!dragRate) return range / flight * (1 - drag)
+  const k = dragRate
+  if (!accel || !accelTau) {
+    const alpha = k * flight
+    return range * k * Math.exp(-alpha) / -Math.expm1(-alpha)
+  }
+  const m = k + 1 / accelTau
+  const area = -Math.expm1(-k * flight) / k - accel * -Math.expm1(-m * flight) / m
+  return (range / area) * (1 - accel * Math.exp(-flight / accelTau)) * Math.exp(-k * flight)
 }
 // 18.44 m from rubber to plate, less the pitcher's extension. Approximate
 // drag by losing 10% of the release speed over the flight.
@@ -163,7 +203,7 @@ export function deflectedPitch(pitch,elapsed){
 // Continue at the instantaneous rolling speed when crossing the fielding mark.
 export function liveBallAt(path, elapsed, orient) {
   if (path.launch) return trajectory(path.from, path.launch).at(elapsed, orient)
-  const { kind, from, to, duration: total, range, windup = 0, drag = 0 } = path
+  const { kind, from, to, duration: total, range, windup = 0, drag = 0, dragRate = 0, accel = 0, accelTau = 0 } = path
   const time = Math.max(0, elapsed - windup)
   const duration = total - windup
   const t = Math.min(1, time / duration)
@@ -171,8 +211,25 @@ export function liveBallAt(path, elapsed, orient) {
   let travel = t
   let z
   if (kind === 'throw') {
-    travel += drag * t * (1 - t)
-    z = mix(from.z, 1.15, t) + .5 * GRAVITY * t * (1 - t) * duration ** 2
+    const flightTime = Math.min(duration, time)
+    if (dragRate > 0) {
+      const k = dragRate
+      const expTotal = -Math.expm1(-k * duration)
+      const expNow = -Math.expm1(-k * flightTime)
+      const dragProgress = expTotal > 1e-9 ? expNow / expTotal : t
+      if (accel > 0 && accelTau > 0) {
+        const m = k + 1 / accelTau
+        const areaTotal = expTotal / k - accel * -Math.expm1(-m * duration) / m
+        const areaNow = expNow / k - accel * -Math.expm1(-m * flightTime) / m
+        travel = areaTotal > 1e-9 ? areaNow / areaTotal : t
+      } else {
+        travel = dragProgress
+      }
+      z = mix(from.z, 1.15, dragProgress) + (GRAVITY * duration / k) * (dragProgress - t)
+    } else {
+      travel += drag * t * (1 - t)
+      z = mix(from.z, 1.15, t) + .5 * GRAVITY * t * (1 - t) * duration ** 2
+    }
   } else if (kind === 'fly' || kind === 'ground') {
     const fly = kind === 'fly'
     const friction = fly ? 1.4 : 1.1
@@ -1566,7 +1623,8 @@ export class Game {
     const end = intercept || (relay ? { x: relay.x, y: relay.y } : bag(base))
     const from = this.byId.get(this.holder)
     const range = distance(from, end)
-    const timing = throwTiming(from, range, this.elapsed, this.play.transfer,this.play.plant)
+    const quick = phase === 'pickoff' || Boolean(relay && base)
+    const timing = throwTiming(from, range, this.elapsed, this.play.transfer, this.play.plant, quick)
     const recovery = Math.max(from.diveAt + DIVE_TIME, from.jumpAt + .72) - this.time
     if (recovery > 0) {
       timing.recovery = recovery
@@ -1620,7 +1678,7 @@ export class Game {
     // bag, then let the defense chase the loose ball like any other roller.
     const dx = range > .01 ? (to.x - from.x) / range : 0
     const dy = range > .01 ? (to.y - from.y) / range : (to.y > 0 ? 1 : -1)
-    const speed = Math.max(12, range / (this.duration - windup) * (1 - drag))
+    const speed = Math.max(12, throwArrivalSpeed(this.ballPath))
     const runout = Math.min(14, speed * .6, dy < 0 ? Math.max(1, to.y + 8) / -dy : Infinity)
     const end = { x: to.x + dx * runout, y: to.y + dy * runout }
     const duration = 2 * runout / speed
@@ -1695,7 +1753,7 @@ export class Game {
         if (partner) {
           // Both fielders work down the line. Each exchange shortens the
           // next one, even if the runner turns the instant the ball leaves.
-          const flight = throwTiming(f, distance(f, partner)).duration
+          const flight = throwTiming(f, distance(f, partner), 0, 0, 0, true).duration
           const room = distance(r, partner) / (this.runnerSpeed(r) * BASE_LENGTH) - flight
           // With another runner in play, leave a full turn and exchange
           // for the next throw. Against a lone runner, shorten the flip.
@@ -1718,11 +1776,12 @@ export class Game {
             // catch. Lead that glove *back* toward the bag if it can still
             // get there on foot and make a tag when the throw arrives.
             const speed = this.runnerSpeed(r) * BASE_LENGTH
+            const throwSpeed = 38 * (f.ratings?.arm || 1)
             const lead = Math.min(distance(partner, end), flight * FIELD_SPEED * .83,
-              (.04 - room) * speed / (1 - speed / (INFIELD_THROW_SPEED * (f.ratings?.arm || 1))))
+              (.04 - room) * speed / (1 - speed / throwSpeed))
             const t = lead / Math.max(.001, distance(partner, end))
             const point = { x: mix(partner.x, end.x, t), y: mix(partner.y, end.y, t) }
-            const arrival = throwTiming(f, distance(f, point)).duration
+            const arrival = throwTiming(f, distance(f, point), 0, 0, 0, true).duration
             if (lead > 0 && distance(r, point) >= (arrival - .025) * speed) {
               kind = 'toss'
               intercept = point
@@ -1832,8 +1891,9 @@ export class Game {
       play.carryBase = choice.n
       this.message = f.name + ' 持球跑向' + BASE_NAMES[choice.n]
     } else {
+      const transfer = play.transfer
       this.throwTo(choice.n)
-      if (f.bot && this.ballPath.windup > 0) play.watchRunner = choice.r
+      if (f.bot && (OUTFIELD.has(f.pos) || transfer > 0)) play.watchRunner = choice.r
     }
   }
 
