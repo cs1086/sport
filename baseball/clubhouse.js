@@ -2,8 +2,8 @@
 // names and numbers. This module puts it on the stock rigs once the model
 // and the portraits have arrived. Until then the stock athlete plays on.
 import * as T from 'three'
-import {clubKit,faceSheet,officialFace,officialSheet,rosterOf} from './players.js?v=sport39'
-import {CATCHER,FIRST} from './kit.js?v=sport39'
+import {clubKit,faceSheet,officialFace,officialSheet,rosterOf} from './players.js?v=sport40'
+import {CATCHER,FIRST} from './kit.js?v=sport40'
 
 const ghost=new T.MeshBasicMaterial({visible:false})
 // The three cushions are set square to the base lines and stand 11 cm high.

@@ -52,7 +52,7 @@ export function onClay(x, y) {
     (x + y >= 36.83 && x * x + (y - 18.44) ** 2 <= 28.1 ** 2)
 }
 
-import {handSign} from './delivery.mjs?v=sport39'
+import {handSign} from './delivery.mjs?v=sport40'
 
 // Aim is in strike-zone units. The height of the ball above the barrel
 // raises the launch angle and adds backspin. Early contact pulls toward the hitter's side.

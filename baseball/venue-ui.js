@@ -1,7 +1,14 @@
-import { VENUES } from './venues.mjs?v=sport39'
-import { ANNOUNCERS } from './announcers.js?v=sport39'
+import { VENUES } from './venues.mjs?v=sport40'
+import { ANNOUNCERS } from './announcers.js?v=sport40'
 
 const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)]
+
+// Fetched behind everything the lobby shows, so the sheet opens with its
+// pictures in place.
+export function preloadPictures() {
+  for (const name of [...Object.keys(VENUES).map(id => 'park-'+id), ...Object.keys(ANNOUNCERS).map(id => 'voice-'+id)])
+    Object.assign(new Image(), { fetchPriority:'low', src:'./venue/'+name+'.webp' })
+}
 
 // The parks and the people in the booth, on one sheet. Both pictures of the
 // parks are taken in the game itself.
