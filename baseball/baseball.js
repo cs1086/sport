@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { surfaceOf, venue, VENUES } from './venues.mjs?v=sport42'
+import { surfaceOf, venue, VENUES } from './venues.mjs?v=sport43'
 
 // Use an elevated view from behind home. Leave the chalk on the infield
 // side of the shot, but allow less side-to-side drift near a phone's HUD.

@@ -1,21 +1,21 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,spendable} from './economy.mjs?v=sport42';
-import * as field from './ballpark.js?v=sport42';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport42';
-import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport42';
-import { isVenue, venue, VENUES } from './venues.mjs?v=sport42';
-import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport42';
-import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport42';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport42';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport42';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport42';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport42';
-import {leaderboard} from './rankings.js?v=sport42';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport42';
-import { receiveFrames, streamVersion } from './stream.js?v=sport42';
-import { installReplay } from './replay.js?v=sport42';
-import { createHighlights } from './highlights.js?v=sport42';
-import { gameSlots } from './season-game.mjs?v=sport42';
-import { localGameSocket } from './local-game.js?v=sport42';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,spendable} from './economy.mjs?v=sport43';
+import * as field from './ballpark.js?v=sport43';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport43';
+import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport43';
+import { isVenue, venue, VENUES } from './venues.mjs?v=sport43';
+import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport43';
+import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport43';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport43';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport43';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport43';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport43';
+import {leaderboard} from './rankings.js?v=sport43';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport43';
+import { receiveFrames, streamVersion } from './stream.js?v=sport43';
+import { installReplay } from './replay.js?v=sport43';
+import { createHighlights } from './highlights.js?v=sport43';
+import { gameSlots } from './season-game.mjs?v=sport43';
+import { localGameSocket } from './local-game.js?v=sport43';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -395,7 +395,7 @@ function loadFailure(text){
 $('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中斷，請重新載入球場'));
 
 $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
-<h3>第一次玩</h3><p>封測採最簡單的入門規則，打擊自動瞄準，自己選時機揮棒。選擇球隊和守位，按「封測開打」。想先打擊就選烈日橘隊。也能到練習場選「開始打擊」練慢速正中直球。今天想和朋友比遠，試試今日十球。打完能複製挑戰連結。控球挑戰按投球後，等讀條滿格折返進綠黃區間時再按出手。</p>
+<h3>第一次玩</h3><p>封測採最簡單的入門規則。打擊時把黃圈移到藍色落點上，罩住就會自動瞄準，再抓時機揮棒。選擇球隊和守位，按「封測開打」。想先打擊就選烈日橘隊。也能到練習場選「開始打擊」練慢速正中直球。今天想和朋友比遠，試試今日十球。打完能複製挑戰連結。控球挑戰按投球後，等讀條滿格折返進綠黃區間時再按出手。</p>
 <h3>球場與主播</h3><p>在大廳點球場名稱，可選港灣球場或大巨蛋，再從海叔、小晴、阿翔挑一位主播。兩座球場大小相同，球路和全壘打距離一樣，成績一起排名。單人賽中途也能到「畫面與聲音設定」更換。連線比賽使用房主的球場，主播各選各的。</p>
 <h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，九項能力均為 0（含投手控球）。封測全員滿體力直球最快 170 km/h。球速拉到最右即可全力投球，快投降低 5 km/h。新秀直球起初沒有尾勁。升級直球或變化幅度會增加尾勁，升級控球可放大控球讀條的精準區間。每升一級得 1 點，最高 99 級。球威、控球、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
 <h3>球場轉蛋與經驗水</h3><p>從「球員生涯 → 商城 → 球場轉蛋」查看完整機率。每抽花費 1,000 球幣，獎品自動入帳。500 球幣可直接買一瓶小經驗水，每瓶增加目前等級升級門檻的 1%。</p>
@@ -406,7 +406,7 @@ $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>守備　W 跳接，S 撲球，360° 轉視角</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。拖曳球場畫面或按住 Z / X 可 360 度旋轉守備視角查看身後的球，按 Q 可立即轉向球的位置，按 C 回正面向本壘。按 V 切換全場視角，點球員名牌查看本場數據。</p>
 <h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘</h3><p>持球後可跑去踩壘，或按對應鍵、點場上壘包標籤傳球。壘包按鈕下方的青綠線表示已有隊友補位。距離太遠時，按 E 傳給沒在守壘的二壘手或游擊手中繼。</p>
 <h3>左右投打　H　　投球姿勢　J</h3><p>投手開始動作前，點選左投、右投或左打、右打，也可以按 H 換邊。投手點姿勢或按 J 可切換上肩、四分之三、低肩側投和下勾。放球高度與位置跟著姿勢改變，左右投的橫向變化相反。這場比賽會分別記住你的投球手與打擊側。</p>
-<h3>打擊　F 切換強振 / Contact，空白鍵揮棒</h3><p>藍色菱形會預告進壘位置。封測比賽自動瞄準，練習場可移動滑鼠、按方向鍵或觸碰九宮格瞄準。觀察球路，按空白鍵、點擊畫面或按揮棒出手。按一下 F 立即切換為 100% 最強力道，再按一次 F 恢復原來的 Contact 力道。打出全壘打會播放繞壘慶祝動畫。</p>
+<h3>打擊　F 切換強振 / Contact，空白鍵揮棒</h3><p>球一出手，藍色菱形就標出落點。用滑鼠或方向鍵移動黃圈，罩住菱形會變綠並自動瞄準，再按空白鍵、點擊畫面或按揮棒出手。沒罩住就照黃圈的位置打，球會比較弱。手機可直接點落點，或用拇指在九宮格旁拖曳黃圈，另一手按揮棒。按一下 F 立即切換為 100% 最強力道，黃圈會變小，再按一次 F 恢復原來的 Contact 力道。練習場全程手動瞄準。打出全壘打會播放繞壘慶祝動畫。</p>
 <h3>短打　按住 C 配合方向鍵</h3><p>按住 C 或短打鈕，對準來球並保持到球碰棒。用方向鍵調整，往左點向三壘，往右點向一壘。手機用另一指瞄準。球到本壘前放開可收棒。兩好球後短打界外會三振。</p>
 <h3>跑壘　W 進壘，S 退壘</h3><p>擊球後自動起跑。按 W 多跑一個壘包，按住連續推進，按 S 退回前一壘。被迫進壘時必須先踩壘。接近壘包時按 R 滑壘或 G 撲壘。深遠飛球可在原壘等待，按 W 預約接殺後起跑，S 取消。</p>
 <h3>盜壘　W 起跑，S 取消或回壘</h3><p>下一壘空著時，投球前按 W 會在投手抬腿時起跑，等投手出手再按也能跑。提早離壘要小心牽制，按 G 可撲回壘包。輪到你再打時，可用 W、S 或盜壘鈕指揮代跑，方向鍵照常瞄準。</p>
@@ -652,7 +652,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport42');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport43');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;

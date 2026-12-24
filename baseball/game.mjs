@@ -1,11 +1,11 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport42'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport43'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport42'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport43'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport42'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport42'
-import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport42'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport43'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport43'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport43'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -35,6 +35,11 @@ export function pitchSpeed(type, power, quick = false, adjustment = 0, fastBoost
 export function batRadius(power, vision=1) {
   return (1.28 - power * .6) * vision
 }
+// Auto-aim helps a batter who has found the pitch. It reaches a set distance
+// at the plate: 12 cm on the usual swing, 8 cm on a full one, and a little
+// further with a trained eye. Beyond that the bat goes where it was pointed.
+export const lockRadius = (power, vision=1) => batRadius(power, vision) * .099
+export const offTarget = (aim, goal) => Math.hypot((aim[0]-goal[0])*.30, (aim[1]-goal[1])*.42)
 export function pitchCondition(workload, skills, level=1, controlled=true) {
   const energy = Math.max(0, 1 - workload / (110 * skills.endurance))
   const tired = Math.max(0, (.55 - energy) / .55)
@@ -691,7 +696,9 @@ export class Game {
       // trust a timestamp or contact judgement sent by a remote batter.
       const subframe = Number.isFinite(sinceFrame) ? clamp(sinceFrame, 0, 1 / 30) : 0
       p.activity.add(this.inning)
-      this.swing(this.autoAim&&!p.bot&&!this.pitch.withdraw?this.pitch.aim:c.aim, c.power, (this.elapsed + subframe) / this.duration)
+      const found = this.autoAim && !p.bot && !this.pitch.withdraw &&
+        offTarget(c.aim, this.pitch.aim) <= lockRadius(c.power, p.ratings.vision)
+      this.swing(found ? this.pitch.aim : c.aim, c.power, (this.elapsed + subframe) / this.duration)
     } else if (msg.act === 'relay' && this.phase === 'held' && this.holder === id) {
       p.activity.add(this.inning)
       this.relay()

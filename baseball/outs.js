@@ -8,7 +8,7 @@
 // are metres in the chest's frame, from the middle of the hips: x to the
 // glove side, y up, z ahead; the glove is on the left and the rig mirrors a
 // left-hander. Hips and shoes are in the skeleton's frame.
-import {spline} from './stride.js?v=sport42'
+import {spline} from './stride.js?v=sport43'
 
 const {PI,sin,min,max,abs}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t

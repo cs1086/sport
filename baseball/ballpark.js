@@ -1,24 +1,24 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport42';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport42';
-import {jerseyFor} from './career.mjs?v=sport42';
-import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport42';
-import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport42';
-import {stayInside} from './physics.mjs?v=sport42';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport42';
-import {createBroadcast} from './broadcast.js?v=sport42';
-import {createLights} from './lighting.js?v=sport42';
-import {createGrounds} from './grounds.js?v=sport42';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport42';
-import {createCast,entrancePose} from './walkup.js?v=sport42';
-import {createClubhouse} from './clubhouse.js?v=sport42';
-import {createMover} from './stride.js?v=sport42';
-import {diveAge,diveAt,diveLead,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport42';
-import {arrival,meeting} from './glovework.js?v=sport42';
-import {createLane} from './basepath.js?v=sport42';
-import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport42';
-import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport42';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport42';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport43';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport43';
+import {jerseyFor} from './career.mjs?v=sport43';
+import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport43';
+import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport43';
+import {stayInside} from './physics.mjs?v=sport43';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport43';
+import {createBroadcast} from './broadcast.js?v=sport43';
+import {createLights} from './lighting.js?v=sport43';
+import {createGrounds} from './grounds.js?v=sport43';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport43';
+import {createCast,entrancePose} from './walkup.js?v=sport43';
+import {createClubhouse} from './clubhouse.js?v=sport43';
+import {createMover} from './stride.js?v=sport43';
+import {diveAge,diveAt,diveLead,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport43';
+import {arrival,meeting} from './glovework.js?v=sport43';
+import {createLane} from './basepath.js?v=sport43';
+import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport43';
+import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport43';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport43';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -168,7 +168,9 @@ function presentBall(now,game,filmed=!!reel){
   if(!filmed){
     target.style.left=(1+x)*50+'%';
     target.style.top=(1-y)*50+'%';
-    target.style.opacity=clamp((progress-.36)*6,0,1)*clamp((1-progress)*5,0,1);
+    // Auto-aim has to be reached in a match, so the mark is there from the
+    // release. Practice keeps its later cue.
+    target.style.opacity=clamp(game.autoAim?.4+progress*12:(progress-.36)*6,0,1)*clamp((1-progress)*5,0,1);
   }
   return {...game,time,elapsed,ball,swung:game.swung||!!pending,swingAim:game.swingAim||pending,pitch:{...game.pitch,where,progress}};
 }
