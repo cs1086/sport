@@ -2,15 +2,15 @@ import {
   completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
   signClub, skillEffect, velocityBonus, SKILLS, standings, train, upgradeCost, battingAverage, onBasePercentage
-} from './career.mjs?v=sport41'
-import {fulfill,orderFor} from './capsule.mjs?v=sport41'
-import {capsuleShop} from './capsule-shop.js?v=sport41'
-import {playSound} from './audio.js?v=sport41'
-import {BETA,buyPitch,buyPoint} from './economy.mjs?v=sport41'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport41'
-import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport41'
-import {dailyTrack} from './drills.mjs?v=sport41'
-import {highlightLimit} from './highlights.js?v=sport41'
+} from './career.mjs?v=sport42'
+import {fulfill,orderFor} from './capsule.mjs?v=sport42'
+import {capsuleShop} from './capsule-shop.js?v=sport42'
+import {playSound} from './audio.js?v=sport42'
+import {BETA,buyPitch,buyPoint,spendable} from './economy.mjs?v=sport42'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport42'
+import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport42'
+import {dailyTrack} from './drills.mjs?v=sport42'
+import {highlightLimit} from './highlights.js?v=sport42'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -397,7 +397,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport41')
+      const {openCard}=await import('./challenge-card.js?v=sport42')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{
@@ -487,10 +487,10 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
       const order=pending
       pending=null
       const ok=store.update(c=>{
-        if(c.coins!==order.coins)return false
+        if(spendable(c)!==order.coins)return false
         return order.key==='point'?buyPoint(c,order.rank):buyPitch(c,order.key,order.rank)
       })
-      notice=ok?order.label+'成功，剩餘 '+money(store.current.coins)+' 球幣。':'進度已更新，未扣款。請重新確認。'
+      notice=ok?order.label+'成功，剩餘 '+money(spendable(store.current))+' 球幣。':'進度已更新，未扣款。請重新確認。'
       redraw(active,true)
       return
     }

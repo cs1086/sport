@@ -2,7 +2,7 @@
 // 印花直接沿用 2D 紙娃娃的圖樣，球場上和商城看到的是同一塊布。
 // 'three' 由各遊戲頁面的 importmap 提供，模型和遊戲共用同一份函式庫。
 import * as T from 'three'
-import { PATTERNS } from './paint.js?v=4'
+import { PATTERNS } from './paint.js?v=5'
 
 const { PI, sin, cos, sqrt, max, min, abs } = Math
 export const TAU = PI * 2

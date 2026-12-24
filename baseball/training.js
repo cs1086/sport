@@ -1,6 +1,6 @@
-import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport41'
-import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins} from './economy.mjs?v=sport41'
-import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport41'
+import {PITCHES, RELEASE_DISTANCE, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport42'
+import {PITCH_CAP, PITCH_KEYS, MAX_BOUGHT, POINT_PRICE, priceForPitch, completionCoins, spendable} from './economy.mjs?v=sport42'
+import {playerBuild,traitsFor,skillsOf} from './career.mjs?v=sport42'
 
 export const money=n=>n.toLocaleString('en-US')
 const guide={
@@ -11,7 +11,7 @@ const guide={
   sinker:['內縮下沉','貼近打者手邊下沉。壘上有人時，試著製造滾地雙殺。'],
   split:['末段急墜','在本壘前明顯下墜，適合引誘打者追打低球。']
 }
-export const wallet=c=>`<span class="wallet"><i aria-hidden="true">G</i><b>${money(c.coins)}</b> 球幣</span>`
+export const wallet=c=>`<span class="wallet"><i aria-hidden="true">G</i><b>${money(spendable(c))}</b> 球幣</span>`
 
 // Plot a fixed-power pitch to the centre. Horizontal position follows flight
 // progress. The second axis follows the signed displacement along the break
@@ -53,23 +53,23 @@ export function quote(c,key){
   const point=key==='point',rank=point?c.boughtPoints:c.pitches[key]
   const price=point?(rank<MAX_BOUGHT?POINT_PRICE:Infinity):priceForPitch(rank,key)
   const label=point?'購買 1 點技能點':rank?'升級'+PITCHES[key].name+'至 Lv. '+(rank+1):'學習'+PITCHES[key].name
-  return {key,rank,price,label,coins:c.coins}
+  return {key,rank,price,label,coins:spendable(c)}
 }
 function offer(c,key,{pending,notice}){
   const {price,label}=quote(c,key)
-  const short=price-c.coins
+  const have=spendable(c),short=price-have
   const action=key==='point'?'購買 1 點技能點':c.pitches[key]?'提升 1 級':'永久學習'
   const message=notice?`<div class="shop-message" role="status">${notice}</div>`:''
   if(price===Infinity)return message+`<div class="shop-max">${key==='point'?'額外技能點已滿':'已達球種最高等級'}</div>`
   if(pending?.key===key)return `<section class="confirm-buy">
     <b>${label}</b>
-    <p>花費 ${money(price)} 球幣，剩餘 ${money(Math.max(0,c.coins-price))}。購買後無法退幣。</p>
+    <p>花費 ${money(price)} 球幣，剩餘 ${money(Math.max(0,have-price))}。購買後無法退幣。</p>
     <div><button id="cancelPurchase">取消</button><button id="confirmPurchase" class="gold">確認花費 ${money(price)}</button></div>
   </section>`
   return message+`<button class="gold shop-buy" data-buy="${key}" ${short>0?'disabled':''}>
       ${action}<strong>${money(price)} 球幣</strong></button>
     ${short>0?`<div class="shop-distance"><span>還差 ${money(short)} 球幣</span><small>九局完賽約 ${Math.ceil(short/completionCoins[9])} 場</small></div>
-    <div class="shop-progress"><i style="width:${100*c.coins/price}%"></i></div>`:''}`
+    <div class="shop-progress"><i style="width:${100*have/price}%"></i></div>`:''}`
 }
 export function pointsOffer(c,ctx){
   return `<section class="point-shop"><div>${wallet(c)}<p>每次可買 1 點。最高 99 級，額外技能點已取得 ${c.boughtPoints} / ${MAX_BOUGHT}。</p></div>
@@ -102,7 +102,7 @@ export function arsenal(c,ctx){
     </details>`
 }
 
-import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport41'
+import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport42'
 
 export const shopTabs=active=>`<div role="group" class="shop-tabs" aria-label="商城">
   <button data-tab="shop" aria-pressed="${active==='shop'}">球種商店</button>

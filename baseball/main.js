@@ -1,21 +1,21 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport41';
-import * as field from './ballpark.js?v=sport41';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport41';
-import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport41';
-import { isVenue, venue, VENUES } from './venues.mjs?v=sport41';
-import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport41';
-import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport41';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport41';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport41';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport41';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport41';
-import {leaderboard} from './rankings.js?v=sport41';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport41';
-import { receiveFrames, streamVersion } from './stream.js?v=sport41';
-import { installReplay } from './replay.js?v=sport41';
-import { createHighlights } from './highlights.js?v=sport41';
-import { gameSlots } from './season-game.mjs?v=sport41';
-import { localGameSocket } from './local-game.js?v=sport41';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,spendable} from './economy.mjs?v=sport42';
+import * as field from './ballpark.js?v=sport42';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport42';
+import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport42';
+import { isVenue, venue, VENUES } from './venues.mjs?v=sport42';
+import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport42';
+import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport42';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport42';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport42';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport42';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport42';
+import {leaderboard} from './rankings.js?v=sport42';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport42';
+import { receiveFrames, streamVersion } from './stream.js?v=sport42';
+import { installReplay } from './replay.js?v=sport42';
+import { createHighlights } from './highlights.js?v=sport42';
+import { gameSlots } from './season-game.mjs?v=sport42';
+import { localGameSocket } from './local-game.js?v=sport42';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -81,11 +81,11 @@ const setTempo=v=>{
 $('#tempo').onclick=()=>setTempo(!pace);
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
 const platform=!!document.querySelector('link[href*=home-link]');
-const closet=platform?import('../closet/reward.js?v=4').catch(()=>null):Promise.resolve(null);
+const closet=platform?import('../closet/reward.js?v=5').catch(()=>null):Promise.resolve(null);
 let shop=null;
 const myLook=()=>shop?.look();
 // 商城買的造型穿上場：3D 紙娃娃和上場動畫，載入前先用原本的球員。
-const wardrobe=platform?Promise.all([import('../closet/avatar.js?v=4'),import('../closet/entrance.js?v=4')]).catch(()=>null):Promise.resolve(null);
+const wardrobe=platform?Promise.all([import('../closet/avatar.js?v=5'),import('../closet/entrance.js?v=5')]).catch(()=>null):Promise.resolve(null);
 let staging=null,stage=null;
 const dressUp=()=>field.dressPlayers({
   me:shop?{look:shop.look(),name:playerName(),number:career.current.number}:null,
@@ -107,7 +107,7 @@ const asked=Promise.all([closet,wardrobe]).then(([m,parts])=>{
   dressUp();
   m.subscribe(dressUp);
   outfit=avatar.prepare(m.look()).catch(()=>{});
-  outfit.then(()=>import('../closet/squad.js?v=4')).then(field.dressClubs).catch(()=>{});
+  outfit.then(()=>import('../closet/squad.js?v=5')).then(field.dressClubs).catch(()=>{});
 });
 // A walk-up shows off the outfit, so the first match waits for it. `warming`
 // is null once there is nothing to wait for, also after a failed download.
@@ -652,7 +652,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport41');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport42');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -823,7 +823,7 @@ function finish(g){
   show('FINAL  /  '+g.inning+(g.inning===1?' INNING':' INNINGS'),result,finalReport(g,id,award,career.temporary)+'<div id="resultExtra" class="mg-slot"></div><div class="result-status"><div id="savedPlays" role="status"></div><div id="rankSync" role="status"></div></div>'+
     '<div class="result-actions"><button id="rankNow" class="recap-button">'+symbol('trophy')+' 全服排行榜</button>'+
     '<button id="scoreCard" class="recap-button">'+symbol('shield')+' 儲存賽果圖卡</button>'+reviewButton()+
-    (room.solo&&award?'<button id="shopNow" class="recap-button">球種商城 <small>'+career.current.coins.toLocaleString('en-US')+' 球幣</small></button>':'')+
+    (room.solo&&award?'<button id="shopNow" class="recap-button">球種商城 <small>'+spendable(career.current).toLocaleString('en-US')+' 球幣</small></button>':'')+
     (room.solo&&award?.after.points?'<button id="upgradeNow" class="recap-button">分配 '+award.after.points+' 點技能</button>':'')+'</div>'+
     '<div class="result-footer">'+(host?'<button class="primary" id="replay">'+(g.league?'返回球季':'再打一場')+'</button>':'<p>等待房主決定下一場</p>')+
     '<button id="home" class="link">回到選位</button></div>');

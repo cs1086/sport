@@ -17,7 +17,7 @@ if(invited && roomCode.test(invited)){
 // Keep the menu responsive while the browser downloads the WebGL engine.
 const arenaModule=import('./play.js?v=10').catch(error=>({error}))
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時照常對戰。
-const closet=import('../closet/reward.js?v=4').catch(()=>null)
+const closet=import('../closet/reward.js?v=5').catch(()=>null)
 let matchKey='',shop=null,chip=null
 const look=()=>shop?.look()
 try{sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off'}catch{}

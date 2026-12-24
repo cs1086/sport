@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport41'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport41'
-import {armAt,gaitAt,roof,sampleStride,trunkAt} from './stride.js?v=sport41'
-import {diveAge,diveAt} from './dive.js?v=sport41'
-import {riseAt} from './outs.js?v=sport41'
-import {REST,strut,thumbOf} from './twirl.js?v=sport41'
+import {rosters} from './rosters.js?v=sport42'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport42'
+import {armAt,gaitAt,roof,sampleStride,trunkAt} from './stride.js?v=sport42'
+import {diveAge,diveAt} from './dive.js?v=sport42'
+import {riseAt} from './outs.js?v=sport42'
+import {REST,strut,thumbOf} from './twirl.js?v=sport42'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math

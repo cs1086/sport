@@ -668,11 +668,12 @@
 #careerTabs button{padding-inline:clamp(9px,1.55vw,23px)}
 #clubBody .store-jump,.shop-head,.event-ledger,.event-row,.wallet,.shop-distance,.shop-tabs,
 #clubBody .shop-buy,.pitch-focus header,.pitch-plot>div,.confirm-buy>div{display:flex;align-items:center;gap:10px}
-#clubBody .store-jump{margin-top:9px}
+/* A balance with many digits moves the second button to a line of its own. */
+#clubBody .store-jump{margin-top:9px;flex-wrap:wrap}
 #clubBody .store-jump button{background:#183651;padding:0 10px;border:1px solid var(--line);border-radius:6px;
   font-size:14px;min-height:46px;color:var(--paper);gap:8px}
-#clubBody .store-jump button:first-child{flex:1;justify-content:space-between}
-#clubBody .store-jump button:last-child{color:var(--gold)}
+#clubBody .store-jump button:first-child{flex:999 0 auto;justify-content:space-between}
+#clubBody .store-jump button:last-child{flex:1 0 auto;color:var(--gold)}
 #clubBody .store-jump svg{width:14px;flex:none}
 .wallet{color:#ffdb7f;white-space:nowrap;font-size:13px;gap:5px;font-variant-numeric:tabular-nums}
 .wallet i{font:italic 800 16px/1 var(--latin);background:radial-gradient(circle at 40% 0%,#ffecaa,#ffbd32 75%);color:#73400b;width:21px;height:21px;display:inline-grid;place-items:center;border-radius:50%;box-shadow:inset 0 0 0 2px #ffe394,0 2px #845110}
@@ -1023,7 +1024,7 @@
 #modal .result-actions button{flex:1 1 28%;margin:0;padding:5px 8px}
 #modal #rankNow{color:var(--gold);border-color:#fac45178;background:#8c652d22}
 #modal #shopNow{flex-wrap:wrap;column-gap:7px;row-gap:0}
-#modal #shopNow small{color:#ffda7e;font-size:13px;font-weight:750}
+#modal #shopNow small{color:#ffda7e;font-size:13px;font-weight:750;white-space:normal}
 #modal .result-actions svg{width:18px;height:18px;flex:none}
 #modal .result-actions button:hover{background:#294761}
 @media(max-width:570px){

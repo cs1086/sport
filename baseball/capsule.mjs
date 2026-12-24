@@ -1,7 +1,7 @@
 // Shop prices are in earned game coins. The machine and the displayed
 // odds use the same integer tickets. There is no paid currency or cash-out.
 import {LEVEL_CAP,MAX_BOUGHT,PITCH_KEYS,PITCH_PRICE,POINT_PRICE,changeCoins,priceForPitch,progress,
-  validAmount,validRepertoire,xpForLevel,xpNeeded} from './economy.mjs?v=sport41'
+  spendable,validAmount,validRepertoire,xpForLevel,xpNeeded} from './economy.mjs?v=sport42'
 
 export const DRAW_PRICE=1000
 export const DRINK_PRICE=500
@@ -62,7 +62,7 @@ function drawIndex(n){
 export function orderFor(c,action){
   const {draws,drinks,hundredths}=c.inventory
   const price=action==='draw'?DRAW_PRICE:action==='buy'?DRINK_PRICE:0
-  const state=[c.coins,draws,drinks,hundredths,c.xp,c.boughtPoints,...PITCH_KEYS.map(k=>c.pitches[k])].join('/')
+  const state=[spendable(c),draws,drinks,hundredths,c.xp,c.boughtPoints,...PITCH_KEYS.map(k=>c.pitches[k])].join('/')
   return {action,price,state}
 }
 
@@ -71,7 +71,7 @@ export function orderFor(c,action){
 export function fulfill(c,order,random=drawIndex){
   if(!order||!validAmount(c.coins)||!validRepertoire(c.pitches)||!validAmount(c.boughtPoints,MAX_BOUGHT))return false
   const {action,price,state}=orderFor(c,order.action)
-  if(price!==order.price||state!==order.state||price>c.coins)return false
+  if(price!==order.price||state!==order.state||price>spendable(c))return false
   const inv=c.inventory,p=progress(c)
   if(action==='buy'){
     if(!p.need||inv.drinks>=1e7)return false

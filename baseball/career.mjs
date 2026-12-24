@@ -1,8 +1,8 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {newInventory,readInventory} from './capsule.mjs?v=sport41'
-import {claimsOf} from './campaigns.mjs?v=sport41'
-import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport41'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport41'
+import {newInventory,readInventory} from './capsule.mjs?v=sport42'
+import {claimsOf} from './campaigns.mjs?v=sport42'
+import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,KING_COINS,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport42'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport42'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -274,6 +274,7 @@ export function readCareer(raw) {
     c.inventory=readInventory(v.inventory)
     c.linked=claimsOf(v.linked)
     c.coins=v.coins;c.boughtPoints=v.boughtPoints;c.pitches=repertoire(v.pitches)
+    if(validAmount(v.gift,KING_COINS))c.gift=v.gift
     c.skills=skillsOf(v.skills)
   }
   c.totals=counters(v.totals,tallyKeys)

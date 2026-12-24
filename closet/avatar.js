@@ -2,17 +2,17 @@
 // 身體、臉和頭髮來自 human.js，衣服由 tailor.js 裁成貼合真人的版型，
 // pose.js 把每種球類的動作轉成真人骨架。裙襬、披風、髮尾跟著移動擺動。
 import * as T from 'three'
-import { THEMES, wornItems, outfitValue, rankFor } from './wardrobe.js?v=4'
-import { Shape, V, TAU, clamp, lerp, ease, shade, themed, basics, decal, printed, stage, starPath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=4'
-import { BONE, REST, scalp } from './body3d.js?v=4'
-import { WEAR, Piece, coverage, both, steps, RAISE, SHAFT, OPEN_SHOES } from './wear3d.js?v=4'
-import { GEAR, OPEN_HATS, ironHand, hatPress } from './gear3d.js?v=4'
-import { GUARD } from './guard3d.js?v=4'
-import { Fit, ORIGIN } from './fit.js?v=4'
-import { Batch, pattern, cut, sew, hemTube, refit, pipe, pressOn, smoothNormals, mixWeights } from './tailor.js?v=4'
-import { region, foldAt, loadFolds } from './folds.js?v=4'
-import { Rigging, Pose } from './pose.js?v=4'
-import * as human from './human.js?v=4'
+import { THEMES, wornItems, outfitValue, rankFor } from './wardrobe.js?v=5'
+import { Shape, V, TAU, clamp, lerp, ease, shade, themed, basics, decal, printed, stage, starPath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=5'
+import { BONE, REST, scalp } from './body3d.js?v=5'
+import { WEAR, Piece, coverage, both, steps, RAISE, SHAFT, OPEN_SHOES } from './wear3d.js?v=5'
+import { GEAR, OPEN_HATS, ironHand, hatPress } from './gear3d.js?v=5'
+import { GUARD } from './guard3d.js?v=5'
+import { Fit, ORIGIN } from './fit.js?v=5'
+import { Batch, pattern, cut, sew, hemTube, refit, pipe, pressOn, smoothNormals, mixWeights } from './tailor.js?v=5'
+import { region, foldAt, loadFolds } from './folds.js?v=5'
+import { Rigging, Pose } from './pose.js?v=5'
+import * as human from './human.js?v=5'
 
 export { printed, stage }
 // 穿在外面、下襬蓋住皮帶的上衣。

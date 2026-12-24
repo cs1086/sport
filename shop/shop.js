@@ -1,10 +1,10 @@
 // 貓哥商城：逛街、試穿、購買、衣櫃與角色設定。
-import { items, byId, CATEGORIES, TIERS, RANKS, GENDERS, HAIR_STYLES, SKINS, HAIR_COLORS, EYE_COLORS, STARTERS, rankFor, outfitValue } from '../closet/wardrobe.js?v=4'
-import { renderDoll, renderItem, DOLL_CSS } from '../closet/doll.js?v=4'
-import * as closet from '../closet/closet.js?v=4'
-import { MODES, entranceMode, setEntranceMode } from '../closet/entrance.js?v=4'
-import { makeCard } from './showoff.js?v=4'
-import { createFittingRoom } from './fitting-room.js?v=4'
+import { items, byId, CATEGORIES, TIERS, RANKS, GENDERS, HAIR_STYLES, SKINS, HAIR_COLORS, EYE_COLORS, STARTERS, rankFor, outfitValue } from '../closet/wardrobe.js?v=5'
+import { renderDoll, renderItem, DOLL_CSS } from '../closet/doll.js?v=5'
+import * as closet from '../closet/closet.js?v=5'
+import { MODES, entranceMode, setEntranceMode } from '../closet/entrance.js?v=5'
+import { makeCard } from './showoff.js?v=5'
+import { createFittingRoom } from './fitting-room.js?v=5'
 
 const $ = selector => document.querySelector(selector)
 const fmt = n => Math.round(n).toLocaleString('en-US')
@@ -28,7 +28,7 @@ const trying = new Map()
 const room = createFittingRoom({ figure: $('#figure'), canvas: $('#model'), zoom: $('#zoom') })
 let justTried = null // 剛試穿的部位，真人模型會推近或轉身給你看
 let selected = null
-let shownCoins = state.coins
+let shownCoins = closet.spendable(state)
 
 // ---------- 小工具 ----------
 
@@ -54,6 +54,7 @@ const mine = item => item.g === state.profile.g
 const isWorn = item => mine(item) && state.outfits[item.g].includes(item.id)
 const owns = item => closet.owns(state, item.id)
 const name = () => closet.nickname() || '小貓'
+const cash = () => closet.spendable(state)
 
 let toastTimer
 function toast(text, kind = '') {
@@ -138,14 +139,16 @@ function tryOn(item) {
 
 function renderWallet() {
   const el = $('#coins')
-  const from = shownCoins, to = state.coins
+  // 人馬王的餘額有十幾位數，手機頁首要換小一點的字。
+  const show = n => { el.textContent = fmt(n); $('#wallet').classList.toggle('long', n >= 1e9) }
+  const from = shownCoins, to = cash()
   shownCoins = to
-  if (from === to) { el.textContent = fmt(to); return }
+  if (from === to) return show(to)
   if (to > from) { $('#wallet').classList.remove('bump'); void $('#wallet').offsetWidth; $('#wallet').classList.add('bump') }
   const start = performance.now()
   const step = now => {
     const t = Math.min(1, (now - start) / 650)
-    el.textContent = fmt(from + (to - from) * (1 - (1 - t) ** 3))
+    show(from + (to - from) * (1 - (1 - t) ** 3))
     if (t < 1) requestAnimationFrame(step)
   }
   requestAnimationFrame(step)
@@ -225,7 +228,8 @@ function filtered() {
   if (filter.cat !== 'all') list = list.filter(item => item.cat === filter.cat)
   if (filter.tier >= 0) list = list.filter(item => item.tier === filter.tier)
   if (filter.unowned) list = list.filter(item => !owns(item))
-  if (filter.afford) list = list.filter(item => owns(item) || priceNow(item) <= state.coins)
+  const have = cash()
+  if (filter.afford) list = list.filter(item => owns(item) || priceNow(item) <= have)
   const badge = item => ({ limited: 3, hot: 2, new: 1 })[item.badge] ?? 0
   const by = {
     hot: (a, b) => (sale.has(b.id) - sale.has(a.id)) || badge(b) - badge(a) || b.tier - a.tier || b.price - a.price,
@@ -329,7 +333,9 @@ function saveNick(input) {
   if (drawing || input.value === input.defaultValue) return
   const value = closet.setNickname(input.value)
   input.value = input.defaultValue = value
-  toast(value ? `暱稱改為「${value}」` : '已清除暱稱')
+  const gift = closet.giftOf(state)
+  if (gift) sfx.coin()
+  toast(value ? `暱稱改為「${value}」${gift ? `，專屬貓幣 +${fmt(gift)}` : ''}` : '已清除暱稱', gift ? 'gain' : '')
 }
 
 // ---------- 單品詳情 ----------
@@ -350,7 +356,7 @@ function renderDetail() {
   if (tab === 'shop' && item.g === browse && !worn) actions.push(`<button data-act="try">${tried ? '取消試穿' : '試穿'}</button>`)
   const notes = []
   if (!mine(item)) notes.push(`${GENDERS[item.g]}專屬，切換成${GENDERS[item.g]}角色才能穿`)
-  if (!own && price > state.coins) notes.push(`還差 ${fmt(price - state.coins)} 貓幣`)
+  if (!own && price > cash()) notes.push(`還差 ${fmt(price - cash())} 貓幣`)
   el.style.setProperty('--tc', tier.color)
   el.innerHTML = `<button class="close" data-act="close" aria-label="關閉詳情">${X}</button>
     <span class="thumb" style="--tc:${tier.color}">${thumb(item)}</span>
@@ -395,7 +401,7 @@ function confirmBuy(list, total) {
     dialog(`${one ? `<span class="thumb big-thumb" style="--tc:${tier.color}">${thumb(one)}</span>` : ''}
       <h2 id="dialog-title">${one ? '確定買下？' : `一次買下 ${list.length} 件？`}</h2>
       <p>${one ? `<b style="color:${tier.color}">${tier.name}</b> ${esc(one.name)}` : list.map(item => esc(item.name)).join('、')}</p>
-      <div class="sum"><div><span>價格</span>${priceTag(total)}</div><div><span>目前貓幣</span>${priceTag(state.coins)}</div><div><span>購買後</span>${priceTag(state.coins - total)}</div></div>
+      <div class="sum"><div><span>價格</span>${priceTag(total)}</div><div><span>目前貓幣</span>${priceTag(cash())}</div><div><span>購買後</span>${priceTag(cash() - total)}</div></div>
       <div class="buttons"><button value="no">再想想</button><button class="gold" value="yes">買下！</button></div>`, value => resolve(value === 'yes'), { tc: tier.color })
   })
 }
@@ -403,7 +409,7 @@ function confirmBuy(list, total) {
 function broke(total) {
   sfx.error()
   dialog(`<h2 id="dialog-title">貓幣不足</h2>
-    <p>還差 <b>${fmt(total - state.coins)}</b> 貓幣。上場比賽就能賺貓幣，越厲害賺越多！</p>
+    <p>還差 <b>${fmt(total - cash())}</b> 貓幣。上場比賽就能賺貓幣，越厲害賺越多！</p>
     <ul><li>比賽勝利<b>+800 起</b></li><li>表現加成<b>最多 +700</b></li><li>每日首勝<b>+${fmt(closet.FIRST_WIN)}</b></li><li>連勝加成<b>每場最多 +1,250</b></li><li>每日簽到<b>最高 +${fmt(closet.DAILY.at(-1))}</b></li></ul>
     <div class="buttons"><button value="ok">知道了</button><button class="gold" value="play">去比賽賺貓幣</button></div>`, value => {
     if (value === 'play') location.href = '../'
@@ -453,7 +459,7 @@ async function purchase(ids, wearList) {
   const list = ids.map(id => byId.get(id)).filter(item => item && !owns(item))
   if (!list.length) return
   const total = list.reduce((sum, item) => sum + priceNow(item), 0)
-  if (total > state.coins) return broke(total)
+  if (total > cash()) return broke(total)
   if (total >= BIG || list.length > 1) {
     if (!await confirmBuy(list, total)) return
   }
@@ -529,9 +535,10 @@ function rankList() {
 
 function walletLog() {
   const s = state.stats
+  const gift = closet.giftOf(state)
   const recent = [...state.log].reverse().slice(0, 12)
   dialog(`<h2 id="dialog-title">貓幣收支</h2>
-    <div class="sum"><div><span>目前貓幣</span>${priceTag(state.coins)}</div><div><span>累積賺得</span>${priceTag(s.earned)}</div><div><span>累積花費</span>${priceTag(s.spent)}</div><div><span>買過的商品</span><b>${fmt(s.bought)} 件</b></div><div><span>最高連勝</span><b>${s.best} 場</b></div><div><span>連續簽到</span><b>${state.daily.streak} 天</b></div></div>
+    <div class="sum"><div><span>目前貓幣</span>${priceTag(cash())}</div>${gift ? `<div><span>其中人馬王專屬</span>${priceTag(gift)}</div>` : ''}<div><span>累積賺得</span>${priceTag(s.earned)}</div><div><span>累積花費</span>${priceTag(s.spent)}</div><div><span>買過的商品</span><b>${fmt(s.bought)} 件</b></div><div><span>最高連勝</span><b>${s.best} 場</b></div><div><span>連續簽到</span><b>${state.daily.streak} 天</b></div></div>
     <ul>${recent.map(e => `<li><span>${esc(e.note)}</span><b style="color:${e.amount >= 0 ? '#7ee2a0' : '#ff9db6'}">${e.amount >= 0 ? '+' : ''}${fmt(e.amount)}</b></li>`).join('') || '<li>還沒有紀錄</li>'}</ul>
     <div class="buttons"><button value="ok">關閉</button></div>`)
 }

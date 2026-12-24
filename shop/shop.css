@@ -267,6 +267,8 @@ dialog.win{max-width:min(460px,calc(100vw - 24px));text-align:center;overflow:vi
   .detail .thumb{width:64px}
   .detail .actions{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 }
+@media(max-width:480px){.wallet.long{font-size:min(4vw,17px);padding-right:11px}}
+@media(max-width:340px){header:has(.wallet.long) .brand{display:none}}
 @media(max-width:380px){
   .brand span{display:none}
   .wallet{font-size:18px;padding-right:11px}

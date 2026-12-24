@@ -1,4 +1,5 @@
-// All currency is earned in the game. Team facilities have a separate budget.
+// Currency is earned in the game, apart from the one gift below. Team
+// facilities have a separate budget.
 export const LEVEL_CAP=99, SKILL_CAP=20, PITCH_CAP=10
 export const PITCH_KEYS=['fast','curve','change','slider','sinker','split']
 export const PITCH_PRICE=500, BREAKING_PRICE=100, POINT_PRICE=500
@@ -9,9 +10,18 @@ export const RANK_SEASON='standard1'
 export const ACTIVE_SEASON=BETA?BETA_SEASON:RANK_SEASON
 export const activeRanks=c=>BETA?c.betaRanked:c.ranked
 export const emptyRanks=(season=RANK_SEASON)=>({season,games:0,ab:0,h:0,hr:0,rbi:0,coins:0})
+// A player called 人馬王 has a trillion coins on top of their own. `gift` is
+// what is left of it, all of it until the first purchase. It stays out of
+// `coins`, which older versions of the game and the standings cap far lower,
+// and it is out of reach under any other name.
+export const KING='人馬王', KING_COINS=1e12
+export const giftOf=c=>c.name===KING?c.gift??KING_COINS:0
+export const spendable=c=>c.coins+giftOf(c)
 // Keep a separate wallet total for standings. A reset must never erase
 // the player's money, or republish a pre-reset balance on the next purchase.
 export function changeCoins(c,amount,ranked=true){
+  const paid=Math.min(giftOf(c),Math.max(0,-amount))
+  if(paid){c.gift=giftOf(c)-paid;amount+=paid}
   const before=c.coins
   c.coins=Math.max(0,Math.min(1e9,before+amount))
   for(const [board,active] of [[c.ranked,!BETA],[c.betaRanked,BETA]]){
@@ -50,14 +60,14 @@ export function priceForPitch(rank,type){
 export function buyPitch(c,type,expected=c.pitches?.[type]){
   if(!PITCH_KEYS.includes(type)||!validRepertoire(c.pitches)||c.pitches[type]!==expected)return false
   const price=priceForPitch(expected,type)
-  if(!Number.isFinite(price)||!validAmount(c.coins)||c.coins<price)return false
+  if(!Number.isFinite(price)||!validAmount(c.coins)||spendable(c)<price)return false
   changeCoins(c,-price)
   c.pitches[type]++
   return true
 }
 export function buyPoint(c,expected=c.boughtPoints){
   if(!validAmount(c.boughtPoints,MAX_BOUGHT-1)||c.boughtPoints!==expected||
-    !validAmount(c.coins)||c.coins<POINT_PRICE)return false
+    !validAmount(c.coins)||spendable(c)<POINT_PRICE)return false
   changeCoins(c,-POINT_PRICE)
   c.boughtPoints++
   return true

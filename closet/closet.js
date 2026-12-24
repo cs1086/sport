@@ -1,5 +1,5 @@
 // 玩家的貓幣、衣櫃與角色設定。存在瀏覽器裡，五款遊戲和商城共用同一份資料。
-import { byId, items, STARTERS, SKINS, HAIR_COLORS, EYE_COLORS, outfitValue, rankFor, dealsFor } from './wardrobe.js?v=4'
+import { byId, items, STARTERS, SKINS, HAIR_COLORS, EYE_COLORS, outfitValue, rankFor, dealsFor } from './wardrobe.js?v=5'
 
 export const KEY = 'sport.closet'
 export const NAME_KEY = 'sport.nickname'
@@ -8,6 +8,10 @@ export const WELCOME = 1000000
 export const DAILY = [300, 500, 700, 900, 1200, 1500, 3000]
 export const FIRST_WIN = 1500
 const MAX_COINS = 999999999
+// 暱稱叫「人馬王」的玩家另有一兆貓幣。存檔的 gift 是剩下多少，還沒花過就是整筆。
+// 這筆錢和自己的貓幣分開記，改成別的名字就用不到。棒球的球幣在 economy.mjs 有同樣的規則。
+export const KING = '人馬王'
+export const KING_COINS = 1e12
 // 已經領過多少開局貓幣。開局金額調高時，老玩家補發差額；另外存一格，
 // 同時開著舊版分頁也不會重複補發。
 const START_KEY = 'sport.closet.start', FIRST_START = 12000
@@ -53,6 +57,7 @@ function clean(raw) {
   const s = fresh()
   if (!raw || typeof raw !== 'object') return s
   s.coins = count(raw.coins)
+  if (Number.isInteger(raw.gift) && raw.gift >= 0 && raw.gift <= KING_COINS) s.gift = raw.gift
   s.owned = [...new Set(Array.isArray(raw.owned) ? raw.owned.filter(id => byId.has(id) && !byId.get(id).starter) : [])]
   for (const g of ['m', 'f']) {
     const list = Array.isArray(raw.outfits?.[g]) ? raw.outfits[g] : STARTERS[g]
@@ -133,7 +138,7 @@ export function subscribe(fn) {
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', event => {
-    if (event.key !== KEY && event.key !== null) return
+    if (event.key !== KEY && event.key !== NAME_KEY && event.key !== null) return
     const state = read()
     for (const fn of listeners) fn(state)
   })
@@ -164,6 +169,10 @@ export function nickname() {
     return tidy(storage?.getItem('sunportName') || JSON.parse(storage?.getItem('rr.profile') ?? 'null')?.name)
   } catch { return '' }
 }
+// 現在能花的貓幣：自己的，加上人馬王還沒花完的。
+export const giftOf = state => nickname() === KING ? state.gift ?? KING_COINS : 0
+export const spendable = (state = read()) => state.coins + giftOf(state)
+
 // 在商城改名時各留一張字條，棒球和籃球開啟時才換上新名字。足球、排球會自動存下
 // 預設暱稱，直接共用會蓋掉老玩家原本的名字，連全服排行榜上的也一起改掉。
 export const RENAMED = 'sport.renamed.'
@@ -196,13 +205,16 @@ export function buy(ids, day = dayOf()) {
     if (!want.length) return { ok: false, reason: list.every(id => byId.has(id)) ? 'owned' : 'missing' }
     const sale = deals(day)
     const total = want.reduce((sum, item) => sum + (sale.get(item.id)?.price ?? item.price), 0)
-    if (total > state.coins) return { ok: false, reason: 'coins', need: total - state.coins, total }
-    state.coins -= total
+    const have = spendable(state)
+    if (total > have) return { ok: false, reason: 'coins', need: total - have, total }
+    const gift = giftOf(state), paid = Math.min(gift, total)
+    if (paid) state.gift = gift - paid
+    state.coins -= total - paid
     state.owned.push(...want.map(item => item.id))
     state.stats.spent += total
     state.stats.bought += want.length
     log(state, -total, want.length === 1 ? '購買 ' + want[0].name : `購買 ${want.length} 件商品`)
-    return { ok: true, items: want, total, coins: state.coins }
+    return { ok: true, items: want, total, coins: spendable(state) }
   })
 }
 
@@ -288,7 +300,7 @@ export function claimDaily(now = Date.now()) {
     state.daily.day = today
     state.daily.streak = streak
     earn(state, amount, `每日簽到第 ${streak} 天`)
-    return { amount, streak, coins: state.coins, next: DAILY[Math.min(streak + 1, DAILY.length) - 1] }
+    return { amount, streak, coins: spendable(state), next: DAILY[Math.min(streak + 1, DAILY.length) - 1] }
   })
 }
 
@@ -330,7 +342,7 @@ export function reward({ game = '', key, won = false, draw = false, perf = 0, mo
     }
     const total = lines.reduce((sum, line) => sum + line.amount, 0)
     earn(state, total, (game ? game + ' ' : '') + (mode === 'local' ? '友誼賽' : won ? '勝利' : draw ? '平手' : '比賽'))
-    return { lines, total, coins: state.coins, streak: state.stats.streak }
+    return { lines, total, coins: spendable(state), streak: state.stats.streak }
   })
   lastReward = { id, result }
   return result

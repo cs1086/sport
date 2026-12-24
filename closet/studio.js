@@ -1,8 +1,8 @@
 // 攝影棚：把穿著造型的真人角色放在打好燈的小舞台上。商城試穿和炫耀卡共用。
 import * as T from 'three'
-import { prepare, isReady, createAvatar, printed } from './avatar.js?v=4'
-import { createWalker } from './opening.js?v=4'
-import { wornItems } from './wardrobe.js?v=4'
+import { prepare, isReady, createAvatar, printed } from './avatar.js?v=5'
+import { createWalker } from './opening.js?v=5'
+import { wornItems } from './wardrobe.js?v=5'
 
 const { sin, cos, min, max, PI } = Math
 const lerp = (a, b, t) => a + (b - a) * t

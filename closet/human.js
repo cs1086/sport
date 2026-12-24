@@ -1,7 +1,7 @@
 // 真人模組：身體、臉、眼睛、頭髮的模型與材質。素材由 scripts/human 離線烘焙。
 import * as T from 'three'
-import { HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=4'
-import { unpack, sparse } from './unpack.js?v=4'
+import { HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=5'
+import { unpack, sparse } from './unpack.js?v=5'
 
 const at = name => new URL('./human/' + name, import.meta.url).href
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t

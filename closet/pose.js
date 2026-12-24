@@ -1,7 +1,7 @@
 // 真人骨架：各球類的球員由幾段硬骨頭組成，這裡把它們的姿勢轉成真人的 53 根骨頭。
 // 脊椎分三節彎、手臂帶動鎖骨、手肘和膝蓋用兩段反向運動學、手指會握棒或放鬆。
 import * as T from 'three'
-import { ease, clamp } from './fit.js?v=4'
+import { ease, clamp } from './fit.js?v=5'
 
 const { max, min, sqrt, acos, PI } = Math
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), M = () => new T.Matrix4()

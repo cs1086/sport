@@ -1,7 +1,7 @@
-import {prizes,prizeEstimate,DRAW_PRICE,DRINK_PRICE,TICKETS,missingPitches} from './capsule.mjs?v=sport41'
-import {MAX_BOUGHT,progress} from './economy.mjs?v=sport41'
-import {PITCHES} from './game.mjs?v=sport41'
-import {wallet,shopTabs,money} from './training.js?v=sport41'
+import {prizes,prizeEstimate,DRAW_PRICE,DRINK_PRICE,TICKETS,missingPitches} from './capsule.mjs?v=sport42'
+import {MAX_BOUGHT,progress,spendable} from './economy.mjs?v=sport42'
+import {PITCHES} from './game.mjs?v=sport42'
+import {wallet,shopTabs,money} from './training.js?v=sport42'
 
 const colors=['#55d8d6','#ffb63d','#ed6653','#368cde']
 const balls=[[73,100,1,-20],[104,104,0,31],[137,104,2,-14],[170,104,1,21],[201,100,3,-33],
@@ -75,7 +75,7 @@ function confirm(order){
 }
 
 export function capsuleShop(c,ctx){
-  const p=progress(c),inv=c.inventory,missing=missingPitches(c)
+  const p=progress(c),inv=c.inventory,missing=missingPitches(c),have=spendable(c)
   const {average,low,high}=prizeEstimate(c)
   const pitchValue=low===high?money(low):money(low)+'–'+money(high)
   const order=ctx.pending?.key==='capsule'?ctx.pending:null
@@ -93,14 +93,14 @@ export function capsuleShop(c,ctx){
         <div class="capsule-sign"><b> SUNPORT </b><span>${draw?'第 '+money(inv.draws)+' 抽':'球場限定'}</span></div>
         ${machine}
         <div class="capsule-result" role="status"><h2>${draw?token(result):''}${label}</h2><p>${sub}</p></div>
-        ${order?.action==='draw'?confirm(order):button('draw','抽一次 <b>'+money(DRAW_PRICE)+' 球幣</b>',c.coins<DRAW_PRICE,'gold capsule-draw')}
-        ${!order&&c.coins<DRAW_PRICE?`<small>還差 ${money(DRAW_PRICE-c.coins)} 球幣</small>`:''}
+        ${order?.action==='draw'?confirm(order):button('draw','抽一次 <b>'+money(DRAW_PRICE)+' 球幣</b>',have<DRAW_PRICE,'gold capsule-draw')}
+        ${!order&&have<DRAW_PRICE?`<small>還差 ${money(DRAW_PRICE-have)} 球幣</small>`:''}
       </section>
       <section class="capsule-bag">
         <header>${bottle}<div><h3>小經驗水 <b>× ${money(inv.drinks)}</b></h3>
           <small>${p.need?'每瓶增加本級 1% 經驗值，現在是 '+p.need/100+' XP。':'已滿級，每瓶可換回 '+DRINK_PRICE+' 球幣。'}</small></div></header>
         <div class="capsule-progress"><b>Lv. ${p.lv}</b><i><em style="width:${p.need?100*p.left/p.need:100}%"></em></i><small>${p.need?p.left+' / '+p.need+' XP':'MAX'}</small></div>
-        ${order?.action==='buy'?confirm(order):`<div class="capsule-buttons">${p.need?button('buy','買 1 瓶 · '+DRINK_PRICE,c.coins<DRINK_PRICE)+button('use','用 1 瓶',!inv.drinks)+
+        ${order?.action==='buy'?confirm(order):`<div class="capsule-buttons">${p.need?button('buy','買 1 瓶 · '+DRINK_PRICE,have<DRINK_PRICE)+button('use','用 1 瓶',!inv.drinks)+
           (inv.drinks>=10?button('use10','用 10 瓶',false):''):button('exchange','兌換 1 瓶',!inv.drinks)}</div>`}
         <div class="capsule-note" role="status">${ctx.notice||''}</div>
       </section>

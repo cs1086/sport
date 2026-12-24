@@ -1,10 +1,10 @@
 // 遊戲結算的貓幣面板與選單上的角色小卡，五款遊戲共用。
-import * as closet from './closet.js?v=4'
-import { rankFor, outfitValue, cleanLook } from './wardrobe.js?v=4'
-import { renderDoll } from './doll.js?v=4'
+import * as closet from './closet.js?v=5'
+import { rankFor, outfitValue, cleanLook } from './wardrobe.js?v=5'
+import { renderDoll } from './doll.js?v=5'
 
 const fmt = n => Math.round(n).toLocaleString('en-US')
-const short = n => n >= 1e8 ? Math.floor(n / 1e8) + '億' : n >= 1e5 ? (n / 1e4).toFixed(n >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '萬' : fmt(n)
+const short = n => n >= 1e12 ? Math.floor(n / 1e12) + '兆' : n >= 1e8 ? Math.floor(n / 1e8) + '億' : n >= 1e5 ? (n / 1e4).toFixed(n >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '萬' : fmt(n)
 const COIN = `url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"%3E%3Ccircle cx="12" cy="12" r="10.6" fill="%23ffce23" stroke="%23593d00" stroke-width="1.6"/%3E%3Ccircle cx="12" cy="12" r="7.6" fill="%23ffb400" stroke="%23ffe58a" stroke-width="1"/%3E%3Cpath fill="%23593d00" d="M12 11.2c2.3 0 4 1.7 4 3.2 0 1.2-1 1.7-2 1.5-.8-.2-1.3-.4-2-.4s-1.2.2-2 .4c-1 .2-2-.3-2-1.5 0-1.5 1.7-3.2 4-3.2Z"/%3E%3Ccircle cx="8.2" cy="9.6" r="1.35" fill="%23593d00"/%3E%3Ccircle cx="10.6" cy="7.6" r="1.35" fill="%23593d00"/%3E%3Ccircle cx="13.4" cy="7.6" r="1.35" fill="%23593d00"/%3E%3Ccircle cx="15.8" cy="9.6" r="1.35" fill="%23593d00"/%3E%3C/svg%3E')`
 
 const CSS = `
@@ -20,7 +20,7 @@ const CSS = `
 .mg-reward li{display:flex;gap:6px;align-items:baseline;padding:3px 9px;border-radius:99px;background:#00000040;font-size:12.5px;white-space:nowrap}
 .mg-reward li b{color:#ffe17a;font-weight:900}
 .mg-reward .mg-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-size:12.5px;color:#c9cdd6}
-.mg-reward a{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 14px;border-radius:99px;font:900 14px/1 'Noto Sans TC','PingFang TC',sans-serif;color:#1d1300;text-decoration:none;
+.mg-reward a{display:inline-flex;flex:none;align-items:center;gap:4px;min-height:36px;white-space:nowrap;padding:0 14px;border-radius:99px;font:900 14px/1 'Noto Sans TC','PingFang TC',sans-serif;color:#1d1300;text-decoration:none;
   background:linear-gradient(180deg,#ffe066,#ffb800);box-shadow:0 3px 0 #9a6b00}
 .mg-reward a:active{transform:translateY(2px);box-shadow:0 1px 0 #9a6b00}
 .mg-reward a:focus-visible,.mg-me:focus-visible{outline:3px solid #6fb3ff;outline-offset:2px}
@@ -93,23 +93,27 @@ export function settle(slot, info, options) {
 export function chip({ shop = '../shop/', compact = false } = {}) {
   style()
   const state = closet.read()
+  const coins = closet.spendable(state)
   const look = closet.look(state)
   const rank = rankFor(outfitValue(look), look.g)
   const name = closet.nickname() || '小貓'
-  return `<a class="mg-me${compact ? ' mg-compact' : ''}" href="${shop}" style="--mg-rank:${rank.color}" aria-label="貓哥商城：${name}，${rank.name}，${fmt(state.coins)} 貓幣" title="貓哥商城">
+  return `<a class="mg-me${compact ? ' mg-compact' : ''}" href="${shop}" style="--mg-rank:${rank.color}" aria-label="貓哥商城：${name}，${rank.name}，${fmt(coins)} 貓幣" title="貓哥商城">
     <span class="mg-face" aria-hidden="true">${renderDoll(look, { anim: false, view: 'bust', label: name })}</span>
     <span class="mg-who" aria-hidden="true">${name.replace(/[<>&"']/g, '')}<i>${rank.name}</i></span>
-    <span class="mg-cash" aria-hidden="true"><span class="mg-coin"></span>${short(state.coins)}</span>
+    <span class="mg-cash" aria-hidden="true"><span class="mg-coin"></span>${short(coins)}</span>
   </a>`
 }
 
 // 在指定容器內放角色小卡，資料改變時自動更新。
 export function mountChip(container, options) {
   if (!container) return () => {}
-  const draw = () => { container.innerHTML = chip(options) }
+  let name
+  const draw = () => { name = closet.nickname(); container.innerHTML = chip(options) }
   draw()
   const stop = closet.subscribe(draw)
   addEventListener('pageshow', draw)
+  // 各遊戲的暱稱欄直接存進瀏覽器，不會通知這裡。改完名字馬上重畫，人馬王才看得到錢。
+  for (const type of ['change', 'submit']) addEventListener(type, () => setTimeout(() => { if (name !== closet.nickname()) draw() }))
   return stop
 }
 
