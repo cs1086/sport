@@ -1,5 +1,5 @@
 // Independent music bus. Duck impacts without touching the user's preference.
-import { createMusic } from './music.js?v=sport35'
+import { createMusic } from './music.js?v=sport36'
 
 export function matchScore(context, output, sport) {
   const level=context.createGain()

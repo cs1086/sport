@@ -1,17 +1,17 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport35';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport35';
-import {jerseyFor} from './career.mjs?v=sport35';
-import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport35';
-import {onClay} from './physics.mjs?v=sport35';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport35';
-import {createBroadcast} from './broadcast.js?v=sport35';
-import {createLights} from './lighting.js?v=sport35';
-import {buildStadium} from './stadium.js?v=sport35';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport35';
-import {createCast,entrancePose} from './walkup.js?v=sport35';
-import {createClubhouse} from './clubhouse.js?v=sport35';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport35';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport36';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport36';
+import {jerseyFor} from './career.mjs?v=sport36';
+import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport36';
+import {onClay} from './physics.mjs?v=sport36';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport36';
+import {createBroadcast} from './broadcast.js?v=sport36';
+import {createLights} from './lighting.js?v=sport36';
+import {buildStadium} from './stadium.js?v=sport36';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport36';
+import {createCast,entrancePose} from './walkup.js?v=sport36';
+import {createClubhouse} from './clubhouse.js?v=sport36';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport36';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -32,9 +32,17 @@ let fieldYaw=0,fieldPitch=0,fieldSpin=0;
 const models=new Map(),dots=[];
 // The avatar outfit of everyone at the controls. Teammates and opponents run
 // by the computer keep the club models.
-const arrived=()=>{if(renderer&&!game)updateCard();rehearse()};
+const arrived=()=>{refreshCard();rehearse()};
 const cast=createCast(scene,arrived),studio=createCast(portrait);
 let wardrobe=null,mine=null,others=new Map(),stageCue=null;
+// Drawing the lobby card takes most of a second on a phone the first time.
+// Skip it while a match is about to start, and catch up back in the lobby.
+let leaving=false,cardDue=false;
+const refreshCard=()=>{if(renderer&&!game&&!leaving)updateCard();else cardDue=true};
+export function leaveLobby(value){
+  leaving=value;
+  if(!value&&cardDue)refreshCard();
+}
 const order=pos=>Object.keys(defaultPositions).indexOf(pos)+1;
 const lookOf=id=>id===localId||localId===undefined?mine:others.get(id);
 export function dressPlayers({module,me,guests}){
@@ -45,12 +53,12 @@ export function dressPlayers({module,me,guests}){
   }
   if(me!==undefined)mine=me;
   if(guests)others=guests;
-  if(renderer&&!game)updateCard();
-  module?.printed().then(()=>{if(renderer&&!game)updateCard()});
+  refreshCard();
+  module?.printed().then(refreshCard);
   if(module)setTimeout(rehearse,900);
-  // The rest of both clubs follow once the player's own avatar is in.
-  if(module?.squad)setTimeout(()=>module.squad().then(kit=>clubhouse.open(kit)).catch(()=>{}),300);
 }
+// The computer's players and the umpires, once their shared model has loaded.
+export const dressClubs=kit=>clubhouse.open(kit);
 // Draw the backstop and the avatar once behind the lobby. The first walk-up
 // then starts without stalling on shaders and crowd textures.
 let rehearsed=false,dressed=null;
@@ -281,11 +289,13 @@ function sit(model,...pose){
 }
 function updateCard(){
   if(!cardRenderer)return;
+  cardDue=false;
   if(portraitModel)portrait.remove(portraitModel.root);
   portraitModel=sitter(side,selected);
   portrait.add(portraitModel.root);
   sit(portraitModel,'portrait',0,0);
   const box=$('#portrait');
+  box.dataset.sitter=portraitModel.avatar?'avatar':'club';   // for tests
   const w=box.clientWidth,h=box.clientHeight;
   if(!w||!h)return;
   cardRenderer.setSize(w,h,false);
@@ -416,7 +426,7 @@ export function choose(team,pos){
   const changed=side!==team||selected!==pos;
   selected=pos;side=team;
   if(!renderer)return;
-  if(changed||!portraitModel?.avatar&&portraitModel!==portraits.get(side+selected))updateCard();
+  if(changed||cardDue&&!game||!portraitModel?.avatar&&portraitModel!==portraits.get(side+selected))updateCard();
   placeLobby();draw(performance.now(),true);
 }
 export function switchCamera(){
@@ -1393,7 +1403,9 @@ export function frame(g,id) {
   if(!game){camera.clearViewOffset();lastMode='';}
   game=g;localId=id;
 }
-export function init(positions){
+// `quiet` settles once the player's own outfit is in. The club players' photos
+// and the turf only start downloading then.
+export function init(positions,quiet=Promise.resolve()){
   defaultPositions=positions;
   umpires??=makeCrew(scene,bag,{robe:clubhouse.robe,size:obj=>headSize(obj)*renderer.getPixelRatio()});
   renderer=new T.WebGLRenderer({canvas:dom,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -1408,7 +1420,7 @@ export function init(positions){
   setAnisotropy(renderer.capabilities.getMaxAnisotropy());
 
   broadcast=createBroadcast(renderer);
-  park=buildStadium(scene,renderer.capabilities.getMaxAnisotropy());
+  park=buildStadium(scene,renderer.capabilities.getMaxAnisotropy(),quiet);
   cardRenderer=new T.WebGLRenderer({alpha:true,antialias:true});
   cardRenderer.setPixelRatio(Math.max(2,Math.min(devicePixelRatio,3)));
   cardRenderer.outputColorSpace=T.SRGBColorSpace;
@@ -1419,7 +1431,7 @@ export function init(positions){
   lights.setTime(timeOfDay);
   $('#portrait').append(cardRenderer.domElement);
   new ResizeObserver(()=>{if(!game)updateCard()}).observe($('#portrait'));
-  loadPlayerMaps(()=>{if(!game)updateCard()});
+  quiet.then(()=>loadPlayerMaps(refreshCard));
   resize();
   window.addEventListener('resize',resize);
   function tick(now){requestAnimationFrame(tick);draw(now);}

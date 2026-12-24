@@ -1,18 +1,18 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport35';
-import * as field from './ballpark.js?v=sport35';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport35';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport35';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport35';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport35';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport35';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport35';
-import {leaderboard} from './rankings.js?v=sport35';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport35';
-import { receiveFrames, streamVersion } from './stream.js?v=sport35';
-import { installReplay } from './replay.js?v=sport35';
-import { createHighlights } from './highlights.js?v=sport35';
-import { gameSlots } from './season-game.mjs?v=sport35';
-import { localGameSocket } from './local-game.js?v=sport35';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport36';
+import * as field from './ballpark.js?v=sport36';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport36';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport36';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport36';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport36';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport36';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport36';
+import {leaderboard} from './rankings.js?v=sport36';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport36';
+import { receiveFrames, streamVersion } from './stream.js?v=sport36';
+import { installReplay } from './replay.js?v=sport36';
+import { createHighlights } from './highlights.js?v=sport36';
+import { gameSlots } from './season-game.mjs?v=sport36';
+import { localGameSocket } from './local-game.js?v=sport36';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -40,7 +40,9 @@ const names={P:['投手','PITCHER'],C:['捕手','CATCHER'],'1B':['一壘手','FI
 const labels=Object.keys(names);
 const modal=$('#modal'),nickname=$('#nickname input');
 const pages=document.documentElement.hasAttribute('data-pages');
-let offline,peer,busy=false;
+// While the lobby waits, `busy` holds the words it shows.
+const CONNECTING='連線中…',DRESSING='造型準備中…';
+let offline,peer,busy='';
 let ws,id,room,team=1,pos='SS',innings=3,ready=false,sound=true,music=true,snapshot=null,timer;
 const stadium={voice:true,umpire:true,crowd:true};
 let storage,initialName,renamed;
@@ -72,26 +74,50 @@ const setTempo=v=>{
 };
 $('#tempo').onclick=()=>setTempo(!pace);
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
-const closet=document.querySelector('link[href*=home-link]')?import('../closet/reward.js?v=4').catch(()=>null):Promise.resolve(null);
+const platform=!!document.querySelector('link[href*=home-link]');
+const closet=platform?import('../closet/reward.js?v=4').catch(()=>null):Promise.resolve(null);
 let shop=null;
 const myLook=()=>shop?.look();
 // 商城買的造型穿上場：3D 紙娃娃和上場動畫，載入前先用原本的球員。
-const wardrobe=closet.then(m=>m&&Promise.all([import('../closet/avatar.js?v=4'),import('../closet/entrance.js?v=4')])).catch(()=>null);
+const wardrobe=platform?Promise.all([import('../closet/avatar.js?v=4'),import('../closet/entrance.js?v=4')]).catch(()=>null):Promise.resolve(null);
 let staging=null,stage=null;
 const dressUp=()=>field.dressPlayers({
   me:shop?{look:shop.look(),name:playerName(),number:career.current.number}:null,
   guests:new Map((room?.players||[]).filter(p=>p.id!==id&&p.look).map(p=>[p.id,{look:p.look}]))
 });
 const opening=()=>staging?staging.entranceMode():undefined;
-Promise.all([closet,wardrobe]).then(([m,parts])=>{
-  if(!parts)return;
+// Settles with the work or when time is up, whichever comes first.
+const soon=(work,ms)=>Promise.race([work,new Promise(done=>setTimeout(done,ms))]).catch(()=>{});
+// Downloads come in the order they are missed: the player's own outfit, then
+// the turf and the crowd, then the other thirty-six players. `asked` settles
+// as soon as the outfit is on its way.
+let outfit=null;
+const asked=Promise.all([closet,wardrobe]).then(([m,parts])=>{
+  if(!m||!parts)return;
   const [avatar,entrance]=parts;
   staging=entrance;
   stage=entrance.createStage(()=>send({type:'input',act:'skip'}));
-  field.dressPlayers({module:{createAvatar:avatar.createAvatar,prepare:avatar.prepare,isReady:avatar.isReady,kit:avatar.kit,printed:avatar.printed,stage:avatar.stage,shot:entrance.shot,squad:()=>import('../closet/squad.js?v=4')}});
+  field.dressPlayers({module:{createAvatar:avatar.createAvatar,prepare:avatar.prepare,isReady:avatar.isReady,kit:avatar.kit,printed:avatar.printed,stage:avatar.stage,shot:entrance.shot}});
   dressUp();
   m.subscribe(dressUp);
+  outfit=avatar.prepare(m.look()).catch(()=>{});
+  outfit.then(()=>import('../closet/squad.js?v=4')).then(field.dressClubs).catch(()=>{});
 });
+// A walk-up shows off the outfit, so the first match waits for it. `warming`
+// is null once there is nothing to wait for, also after a failed download.
+let warming=asked.then(()=>outfit).finally(()=>{warming=null});
+const walkOff=()=>{try{return storage.getItem('sport.entrance')==='off'}catch{return false}};
+// Only for a match started right after the page opens. After four seconds the
+// club model plays the part, and nobody waits a second time.
+async function changeKit(){
+  pending(DRESSING);
+  field.leaveLobby(true);
+  await soon(warming,4000);
+  warming=null;
+  pending('');
+  // By then the match is on. If it could not open, the lobby card catches up.
+  setTimeout(()=>field.leaveLobby(false),1000);
+}
 // 上場時蓋掉計分板和按鈕，報上名字和身上最貴的行頭。
 function introduce(g){
   const cue=g.phase==='ready'&&g.entrance?.find(e=>g.elapsed<e.to);
@@ -442,8 +468,6 @@ function renderSeats(){
     el.setAttribute('aria-pressed',String(p===pos));
     el.querySelector('span').textContent=occupant?occupant.name.slice(0,4):names[p][0];
   }
-  $('#people').hidden=!room&&!busy;
-  $('#people').textContent=busy?'連線中…':room?r.length+' / 18 人':'單人對戰';
   $('#people').classList.remove('off');
   $('#short').textContent=pos;$('#posName').textContent=names[pos][0];$('#english').textContent=names[pos][1];
   all('[data-team]').forEach(el=>{
@@ -455,10 +479,8 @@ function renderSeats(){
   $('#setup').hidden=!!room&&!host;
   $('#roomInfo').hidden=!room;
   $('#multi').hidden=!!room;
-  $('#careerDock').hidden=!!room||busy;
   $('#roomKey').textContent=room?.code||'';
-  $('#start').disabled=busy||!!room&&!host;
-  $('#start b').textContent=!room?'封測開打':host?'開始比賽':'等候房主開賽';
+  renderWait();
   $('#fill').innerHTML=icon('bot')+(room?(pages?'房主請保持分頁開啟，空位由 AI 補上':'分享房號邀請隊友，空位由 AI 補上'):'空缺守位由 AI 自動補上');
   field.choose(team,pos);
 }
@@ -508,16 +530,20 @@ window.addEventListener('storage',e=>{
     if(!snapshot&&!room){clubhouse.drawDock();nickname.value=career.current.name;if(e.key===SAVE_KEY)clubhouse.externalUpdate()}
   }
 });
-function pending(value){
-  busy=value;
+// The parts of the lobby that change while it waits.
+function renderWait(){
+  const host=room?.host===id;
   $('#people').hidden=!room&&!busy;
-  $('#careerDock').hidden=!!room||busy;
-  for(const el of all('#create,#join,#joinForm button'))el.disabled=value;
-  $('#start').disabled=value||!!room&&room.host!==id;
-  if(value){
-    $('#people').textContent='連線中…';
-    if($('#joinForm')&&modal.open)$('#error').textContent='正在連線…';
-  }else if(!room)$('#people').textContent='單人對戰';
+  $('#people').textContent=busy||(room?room.players.length+' / 18 人':'單人對戰');
+  $('#careerDock').hidden=!!(room||busy);
+  $('#start').disabled=!!busy||!!room&&!host;
+  $('#start b').textContent=busy===DRESSING?busy:!room?'封測開打':host?'開始比賽':'等候房主開賽';
+}
+function pending(reason){
+  busy=reason;
+  renderWait();
+  for(const el of all('#create,#join,#joinForm button'))el.disabled=!!busy;
+  if(busy===CONNECTING&&$('#joinForm')&&modal.open)$('#error').textContent='正在連線…';
 }
 function restoreLocal(){
   if(!peer)return;
@@ -525,10 +551,14 @@ function restoreLocal(){
   peer=null;
   ws=offline;
   ws.send('{"type":"hello"}');
-  pending(false);
+  pending('');
 }
 async function enter(type,code,custom){
   if(busy)return;
+  if(warming&&(type==='solo'||type==='start')&&!custom?.options?.practice&&!walkOff()){
+    await changeKit();
+    if(type==='start'&&!room)return;       // the room closed in the meantime
+  }
   if(type==='solo'||type==='start'&&room?.solo){
     career.refresh();
     const c=career.current;
@@ -541,7 +571,7 @@ async function enter(type,code,custom){
   career.refresh();
   const build=playerBuild(career.current);
   if(!pages&&(type==='join'||type==='create')){
-    pending(true);
+    pending(CONNECTING);
     const active=peer=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
     const expand=receiveFrames();
     active.onopen=()=>{if(active===peer)send({type,code,build,stream:streamVersion,team:type==='join'?undefined:team,pos,name:playerName(),innings,look:myLook()})};
@@ -549,7 +579,7 @@ async function enter(type,code,custom){
       if(active!==peer)return;
       const msg=expand(JSON.parse(e.data));
       if(!msg)return;
-      if(msg.type==='room'||msg.type==='error')pending(false);
+      if(msg.type==='room'||msg.type==='error')pending('');
       handle(msg);
       if(msg.type==='left'||msg.type==='error'&&!room)restoreLocal();
     };
@@ -561,17 +591,17 @@ async function enter(type,code,custom){
     return;
   }
   if(pages&&(type==='join'||type==='create')){
-    pending(true);
+    pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport35');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport36');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
       active.onmessage=e=>{
         if(active!==peer)return;
         const msg=JSON.parse(e.data);
-        if(msg.type==='room'||msg.type==='error')pending(false);
+        if(msg.type==='room'||msg.type==='error')pending('');
         handle(msg);
         // Let the transport deliver its reason for leaving before closing it.
         if(msg.type==='left')queueMicrotask(()=>{if(peer===active)restoreLocal()});
@@ -580,7 +610,7 @@ async function enter(type,code,custom){
     }catch(e){
       console.error(e);
       restoreLocal();
-      pending(false);
+      pending('');
       handle({type:'error',text:'多人連線載入失敗，可先選單人對戰'});
       return;
     }
@@ -774,7 +804,7 @@ function handle(m){
     id=m.id;
     if(!ready){
       renderSeats();
-      try{field.init(m.positions);ready=true}
+      try{field.init(m.positions,soon(warming,3000));ready=true}
       catch(e){console.error(e);loadFailure('球場載入失敗，請確認 WebGL 2 已啟用');return;}
       $('#load').hidden=true;
       if(clubhouse.initial)say('連動獎勵　+'+clubhouse.initial.toLocaleString('en-US')+' 球幣');
@@ -855,4 +885,6 @@ window.addEventListener('keydown',e=>{
   }
 });
 installGame(send,say,names);
-connect();
+// Ask for the outfit before the stadium starts drawing, but never hold the
+// lobby back for long.
+soon(asked,platform?250:0).then(connect);

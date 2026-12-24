@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport35'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport35'
+import {rosters} from './rosters.js?v=sport36'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport36'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math
@@ -292,8 +292,10 @@ function weave(map) {
 // club only when one of its players is actually built.
 const complexions=teams.map(()=>dress(complexion.clone(),skinDress))
 let repaint
+const early=new Map()                 // asked for before the photos may load
 function loadFaces(name,material) {
-  if(!repaint||material.userData.requested)return
+  if(!repaint){early.set(name,material);return}
+  if(material.userData.requested)return
   const portraits=new Image()
   material.userData.requested=true
   let finish
@@ -338,6 +340,7 @@ export function loadPlayerMaps(redraw) {
   loadFaces('portraits',complexion)
   clubFaces(0)
   clubFaces(1)
+  for(const [name,material] of early)loadFaces(name,material)
   const swatch=new Image()
   swatch.onload=()=>{
     folds=swatch

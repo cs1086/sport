@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport35'
-import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport35'
+import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport36'
+import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport36'
 
 const { PI, sin, cos, hypot } = Math
 const CREAM = 0xfff3d7
@@ -147,15 +147,18 @@ function boundary() {
   return path
 }
 
-function ground(group,outline,rand,anisotropy) {
-  const loader = new THREE.TextureLoader()
+function ground(group,outline,rand,anisotropy,quiet) {
+  const loader = new THREE.ImageLoader()
   // Keep the painted field usable until all four asynchronous textures arrive.
   const detail = { value: 0 }
   let loaded = 0
   const tile = (file,color=false)=>{
-    const map=loader.load(new URL('./venue/'+file+'.webp',import.meta.url).href,()=>{
+    const map=new THREE.Texture()
+    quiet.then(()=>loader.load(new URL('./venue/'+file+'.webp',import.meta.url).href,image=>{
+      map.image=image
+      map.needsUpdate=true
       if (++loaded===4) detail.value=1
-    })
+    }))
     map.wrapS=map.wrapT=THREE.RepeatWrapping
     map.anisotropy=anisotropy
     if(color)map.colorSpace=THREE.SRGBColorSpace
@@ -240,7 +243,7 @@ function pennant(m,x,y,z,color) {
   m.face(CREAM,a,b,[x+.35,y+2.76,z+.077],[x+.35,y+3.99,z+.077])
 }
 
-function stands(group,outline,rand,lights) {
+function stands(group,outline,rand,lights,quiet) {
   const m = new Scenery(), crowd = new Cards(), ads = new Cards()
   const lamps = new Scenery(), shade = new Scenery()
   const n = outline.length
@@ -426,13 +429,13 @@ function stands(group,outline,rand,lights) {
   shade.finish(group,'Stadium seats and press suites')
   lights.crowd = crowd.batch(group,'Sunport crowd',crowdAtlas(rand),.34)
   // The painted fans hold the seats until the photographed ones arrive.
-  if(typeof Image!=='undefined')new THREE.TextureLoader().load(new URL('./venue/crowd.webp',import.meta.url).href,map=>{
+  if(typeof Image!=='undefined')quiet.then(()=>new THREE.TextureLoader().load(new URL('./venue/crowd.webp',import.meta.url).href,map=>{
     map.colorSpace=THREE.SRGBColorSpace
     map.anisotropy=8
     lights.crowd.map.dispose()
     lights.crowd.map=map
     lights.crowd.needsUpdate=true
-  })
+  }))
   lights.ads = ads.batch(group,'Padded wall sponsors',adAtlas())
   lights.trim = lamps.finish(group,'Concourse lighting',false,true).material
 }
@@ -670,15 +673,17 @@ function harbor(group,rand,lights) {
   lights.windows=windows.finish(group,'Lighthouse and port windows',false,true).material
 }
 
-export function buildStadium(scene,anisotropy=8) {
+// The painted turf and fans fill in for two megabytes of photographs. `quiet`
+// settles once nothing more urgent is downloading.
+export function buildStadium(scene,anisotropy=8,quiet=Promise.resolve()) {
   let seed=15939
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const park=new THREE.Group()
   park.name='Sunport Park'
   const outline=boundary()
-  ground(park,outline,rand,Math.min(16,anisotropy))
+  ground(park,outline,rand,Math.min(16,anisotropy),quiet)
   const lights={}
-  stands(park,outline,rand,lights)
+  stands(park,outline,rand,lights,quiet)
   const m=new Scenery(), lamps=new Scenery(), glows=new Cards()
   videoboard(park,m,lights)
   for(const side of [-1,1]) {
