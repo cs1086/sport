@@ -1,4 +1,4 @@
-import {makeUmpire} from './players.js?v=sport34'
+import {makeUmpire} from './players.js?v=sport35'
 
 // Strike three can also start a live steal. Only leave the wide shot
 // when the pitch ended the play here, including a two-strike foul bunt.
@@ -30,7 +30,9 @@ export function station(base, g) {
   return {x:side*24.67,y:23.06}
 }
 
-export function makeCrew(scene,bag) {
+// robe puts the realistic model on an umpire; size tells how tall a head is
+// on screen, in pixels. Both come from the field and may be missing.
+export function makeCrew(scene,bag,{robe,size=()=>99}={}) {
   const crew=[4,1,2,3].map(base=>{
     const model=makeUmpire(base)
     scene.add(model.root)
@@ -83,8 +85,11 @@ export function makeCrew(scene,bag) {
         Math.hypot(camera.position.x-px,camera.position.z+py,camera.position.y-1)>1.8
       const pause=mode==='call'&&call?.runner&&age-g.elapsed<.91?Math.min(.67,g.elapsed):0
       if(!root.visible)continue
-      if(punch)official.update(g.time,'strikeout',live?g.time-live.at:g.elapsed)
-      else official.update(g.time,call?.kind,age-pause,official.set,official.gait,official.stride,turn*.24)
+      const kind=punch?'strikeout':call?.kind,since=punch?live?g.time-live.at:g.elapsed:age-pause
+      if(punch)official.update(g.time,kind,since)
+      else official.update(g.time,kind,since,official.set,official.gait,official.stride,turn*.24)
+      robe?.(official)
+      official.settle?.(g.time,dt,size(root),kind,since)
     }
   }
   return {crew,draw}

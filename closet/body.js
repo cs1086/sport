@@ -1,5 +1,5 @@
 // 紙娃娃的身體、臉和髮型。男生肩膀較寬，女生腰線較高、睫毛較長。
-import { INK, r1, smooth, ribbon, mirror, ellipse, circle, darker, lighter, mix } from './paint.js?v=3'
+import { INK, r1, smooth, ribbon, mirror, ellipse, circle, darker, lighter, mix } from './paint.js?v=4'
 
 export const BODY = {
   m: {

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport34'
-import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport34'
+import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport35'
+import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport35'
 
 const { PI, sin, cos, hypot } = Math
 const CREAM = 0xfff3d7
@@ -425,6 +425,14 @@ function stands(group,outline,rand,lights) {
   m.finish(group,'Grandstand structure',true)
   shade.finish(group,'Stadium seats and press suites')
   lights.crowd = crowd.batch(group,'Sunport crowd',crowdAtlas(rand),.34)
+  // The painted fans hold the seats until the photographed ones arrive.
+  if(typeof Image!=='undefined')new THREE.TextureLoader().load(new URL('./venue/crowd.webp',import.meta.url).href,map=>{
+    map.colorSpace=THREE.SRGBColorSpace
+    map.anisotropy=8
+    lights.crowd.map.dispose()
+    lights.crowd.map=map
+    lights.crowd.needsUpdate=true
+  })
   lights.ads = ads.batch(group,'Padded wall sponsors',adAtlas())
   lights.trim = lamps.finish(group,'Concourse lighting',false,true).material
 }

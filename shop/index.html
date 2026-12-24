@@ -10,8 +10,9 @@
   <meta name="description" content="用比賽贏來的貓幣買下帽子、飾品、上衣、下衣、襪子、鞋子、手套、球棒和整套服裝，打扮你的紙娃娃球員。">
   <link rel="icon" href="../art/cat.svg">
   <link rel="stylesheet" href="../fonts/tc.css">
-  <link rel="stylesheet" href="./shop.css?v=3">
-  <script type="module" src="./shop.js?v=3"></script>
+  <link rel="stylesheet" href="./shop.css?v=4">
+  <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+  <script type="module" src="./shop.js?v=4"></script>
 </head>
 <body>
   <header>
@@ -27,7 +28,14 @@
   <main>
     <section class="stage" aria-label="角色預覽">
       <div class="spot" aria-hidden="true"></div>
-      <div class="doll-box" id="doll"></div>
+      <div class="figure" id="figure">
+        <div class="doll-box" id="doll"></div>
+        <canvas id="model" aria-hidden="true"></canvas>
+        <button class="zoom" id="zoom" type="button" aria-pressed="false" aria-label="近看" title="近看">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/><path class="plus" d="M10.5 7.5v6"/><path d="M7.5 10.5h6"/></svg>
+        </button>
+        <p class="spin" aria-hidden="true">左右拖曳轉身</p>
+      </div>
       <div class="id-card">
         <div class="who"><b id="name">小貓</b><button class="rank" id="rank" type="button" aria-haspopup="dialog"></button></div>
         <div class="worth"><span>身價</span><b id="worth">0</b></div>

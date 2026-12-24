@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {createCourt} from './game/court.js?v=sport9'
-import {createPlayers} from './game/players.js?v=sport9'
-import {roster} from './game/roster.js?v=sport9'
+import {createCourt} from './game/court.js?v=sport10'
+import {createPlayers} from './game/players.js?v=sport10'
+import {roster} from './game/roster.js?v=sport10'
 
 const clamp = (n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 const floorLayer = 1
@@ -260,14 +260,29 @@ export function arena(container,team,index,wardrobe) {
   renderer.shadowMap.type=T.PCFShadowMap
   container.prepend(renderer.domElement)
   if(qa)Object.assign(qa,{renderer,scene,camera})
-  const avatars=team.map((p,i)=>{
-    if(!wardrobe||p.bot||!p.look)return null
-    const kit=i%2?{main:'#194fd1',trim:'#f7f8f4',dark:'#071c53'}:{main:'#ffbb0e',trim:'#15181f',dark:'#15181f'}
+  let gone=false
+  const suit=i=>{
+    const p=team[i],kit=i%2?{main:'#194fd1',trim:'#f7f8f4',dark:'#071c53'}:{main:'#ffbb0e',trim:'#15181f',dark:'#15181f'}
     const number=Number(roster[p.character].num)
     return wardrobe.createAvatar(p.look,{uniform:wardrobe.sportKit('basketball',{...kit,number,name:p.name,team:'TAIPEI'}),
       print:{name:p.name,number},glow:.26,without:['bat','gloves']})
+  }
+  const wearing=()=>{renderer.domElement.dataset.wearing=avatars[index]?avatars[index].items.map(i=>i.id).join(' ')||'uniform':''}
+  const avatars=team.map((p,i)=>{
+    if(!wardrobe||p.bot||!p.look)return null
+    if(wardrobe.isReady(p.look))return suit(i)
+    // The model is still downloading. The stock athlete starts, and the
+    // avatar steps in when it arrives.
+    wardrobe.prepare(p.look).then(()=>{
+      if(gone||avatars[i])return
+      const avatar=avatars[i]=suit(i)
+      players.wear(i,avatar)
+      avatar.each(node=>node.layers.enable(floorLayer))
+      wearing()
+    }).catch(()=>{})
+    return null
   })
-  renderer.domElement.dataset.wearing=avatars[index]?avatars[index].items.map(i=>i.id).join(' ')||'uniform':''
+  wearing()
   wardrobe?.stage.rim.value.set(0xfff0d8).multiplyScalar(.5)
   const players=createPlayers(scene,team.map(p=>p.character),avatars)
   players.dress()
@@ -357,6 +372,7 @@ export function arena(container,team,index,wardrobe) {
   }
   const gaze=new T.Vector3()
   function dispose() {
+    gone=true
     opening?.dispose()
     for(const avatar of avatars)avatar?.dispose()
     const resources=new Set()

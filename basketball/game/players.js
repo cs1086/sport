@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport9'
-import { SHOOT_HOLD, FAKE_DURATION } from './sim.js?v=sport9'
+import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport10'
+import { SHOOT_HOLD, FAKE_DURATION } from './sim.js?v=sport10'
 
 const { sin, cos, PI, min, max, abs, sqrt, atan2, exp } = Math
 const vec=(x,y,z)=>new T.Vector3(x,y,z)
@@ -610,5 +610,7 @@ export function createPlayers(scene,characters,avatars=[]) {
     ball.visible=ballShadow.visible=on
   }
   update.dress=()=>{for(const actor of rigs)actor.dress?.()}
+  // An avatar whose model finished downloading after tip-off steps in.
+  update.wear=(i,avatar)=>{wear(rigs[i],avatar,scene);rigs[i].dress()}
   return update
 }

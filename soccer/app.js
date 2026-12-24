@@ -1,10 +1,10 @@
-import {config as c} from './config.js?v=9'
-import {lineup,cleanName} from './roster.js?v=9'
-import {pagesChannel} from './peer.js?v=9'
-import {createGame} from './sim.js?v=9'
-import {startMatch} from './match.js?v=9'
-import {play,unlock,setSound,setMatchMusic} from './sound.js?v=9'
-import {$,icon,escape,square,toast} from './ui.js?v=9'
+import {config as c} from './config.js?v=10'
+import {lineup,cleanName} from './roster.js?v=10'
+import {pagesChannel} from './peer.js?v=10'
+import {createGame} from './sim.js?v=10'
+import {startMatch} from './match.js?v=10'
+import {play,unlock,setSound,setMatchMusic} from './sound.js?v=10'
+import {$,icon,escape,square,toast} from './ui.js?v=10'
 
 const pages = document.documentElement.hasAttribute('data-pages')
 const modal = $('dialog')
@@ -14,10 +14,12 @@ const store = (key,value) => { try {localStorage.setItem(key,value)} catch {} }
 const read = key => { try {return localStorage.getItem(key)} catch {return null} }
 const code = new URL(location.href).searchParams.get('room')?.toUpperCase()
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時比賽照常進行。
-const closet = import('../closet/reward.js?v=3').catch(() => null)
+const closet = import('../closet/reward.js?v=4').catch(() => null)
 // 商城買的造型穿上場：3D 紙娃娃和開賽前的上場亮相，載入失敗就用原本的球員。
 let wardrobe = null, openings = 0
-const dressing = closet.then(m => m && Promise.all(['avatar','entrance','opening'].map(name => import('../closet/'+name+'.js?v=3')))).then(parts => { if (parts) wardrobe = Object.assign({}, ...parts) }).catch(() => {})
+const dressing = closet.then(m => m && Promise.all(['avatar','entrance','opening'].map(name => import('../closet/'+name+'.js?v=4')))).then(parts => { if (parts) wardrobe = Object.assign({}, ...parts) }).catch(() => {})
+// 真人模組先在選單背景下載，按開始時就已經穿好。
+const fitting = () => dressing.then(() => shop && wardrobe?.prepare?.(shop.look())).catch(() => {})
 function entrance(){
   if ((wardrobe?.entranceMode?.() ?? 'off')==='off') return null
   return openings++ ? 'brief' : 'full'
@@ -45,6 +47,7 @@ tools()
 closet.then(m=>{
   if(!m)return
   shop=m
+  fitting();m.subscribe(fitting)
   chip=document.createElement('span')
   chip.className='me'
   m.mountChip(chip,{compact:true})
@@ -236,7 +239,7 @@ async function begin(g,team,index,network){
   close()
   // 造型模組通常在選單就載好了；網路慢時最多等兩秒半。
   const ticket=starting={g}
-  await Promise.race([dressing,new Promise(done=>setTimeout(done,2500))])
+  await Promise.race([dressing.then(()=>wardrobe?.prepareAll?.(team.filter(p=>p.look&&!p.bot).map(p=>p.look))),new Promise(done=>setTimeout(done,6000))])
   if(starting!==ticket)return
   g=ticket.g
   starting=null

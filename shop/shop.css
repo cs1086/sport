@@ -43,8 +43,22 @@ main{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:20
   background:radial-gradient(60% 46% at 50% 36%,#ffffff26,transparent 70%),radial-gradient(50% 10% at 50% 88%,#00000080,transparent 70%),
   repeating-linear-gradient(115deg,#ffffff06 0 14px,transparent 14px 28px)}
 .stage.r7 .spot,.stage.r8 .spot{background:radial-gradient(60% 46% at 50% 36%,#ffd34d40,transparent 70%),radial-gradient(50% 10% at 50% 88%,#00000080,transparent 70%),conic-gradient(from 0deg at 50% 38%,#ffffff00,#ffffff14,#ffffff00 8%,#ffffff12 16%,#ffffff00 24%,#ffffff14 32%,#ffffff00 40%,#ffffff12 48%,#ffffff00 56%,#ffffff14 64%,#ffffff00 72%,#ffffff12 80%,#ffffff00 88%,#ffffff14 96%,#ffffff00)}
-.doll-box{flex:1;min-height:0;display:grid;place-items:center;padding:10px 10px 0}
-.doll-box svg{height:100%;max-height:100%;width:auto;max-width:100%;filter:drop-shadow(0 10px 14px #0007)}
+.figure{position:relative;flex:1;min-height:0;display:grid}
+.doll-box{min-height:0;display:grid;place-items:center;padding:10px 10px 0}
+.doll-box svg{height:100%;max-height:100%;width:auto;max-width:100%;filter:drop-shadow(0 10px 14px #0007);transition:opacity .4s}
+/* 真人模型蓋在紙娃娃上面，載入後紙娃娃淡出。 */
+#model{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .45s;touch-action:pan-y;cursor:grab;
+  -webkit-mask-image:linear-gradient(90deg,#0000,#000 6%,#000 94%,#0000);mask-image:linear-gradient(90deg,#0000,#000 6%,#000 94%,#0000)}
+#model.held{cursor:grabbing}
+.figure.live #model{opacity:1;pointer-events:auto}
+.figure.live .doll-box svg{opacity:0}
+.zoom,.spin{visibility:hidden}
+.figure.live .zoom,.figure.live .spin{visibility:visible}
+.zoom{position:absolute;right:12px;bottom:10px;width:42px;height:42px;padding:9px;border-radius:50%;border:1.5px solid #ffffff38;background:#120e19a6}
+.zoom svg{display:block;width:100%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.zoom[aria-pressed=true]{border-color:#ffce23;color:#ffce23}
+.zoom[aria-pressed=true] .plus{display:none}
+.spin{position:absolute;left:14px;bottom:14px;margin:0;font-size:12px;font-weight:700;color:#ffffff8c;pointer-events:none}
 .id-card{padding:12px 18px 16px;background:linear-gradient(180deg,transparent,#0000004d 30%);display:grid;gap:6px}
 .who{display:flex;align-items:center;gap:10px;min-width:0}
 .who b{font:900 22px/1.2 var(--heavy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -227,7 +241,10 @@ dialog.win{max-width:min(460px,calc(100vw - 24px));text-align:center;overflow:vi
   .brand{font-size:19px}
   main{grid-template-columns:1fr;gap:12px;padding-top:10px}
   .stage{flex-direction:row;height:min(37svh,330px);min-height:220px;top:calc(var(--head) + env(safe-area-inset-top) + 6px);z-index:10;border-radius:20px}
-  .doll-box{flex:0 0 45%;padding:6px 0 0}
+  .figure{flex:0 0 45%}
+  .doll-box{padding:6px 0 0}
+  .zoom{right:4px;bottom:6px;width:38px;height:38px;padding:8px}
+  .spin{display:none}
   .id-card{flex:1;min-width:0;align-content:center;padding:10px 12px 10px 0;background:none;gap:5px}
   .who{flex-wrap:wrap;gap:4px 8px}
   .who b{font-size:18px;max-width:100%}
@@ -265,7 +282,7 @@ dialog.win{max-width:min(460px,calc(100vw - 24px));text-align:center;overflow:vi
   :root{--head:52px}
   main{grid-template-columns:minmax(240px,34vw) minmax(0,1fr)}
   .stage{flex-direction:column;height:calc(100svh - var(--head) - 20px);min-height:0}
-  .doll-box{flex:1}
+  .figure{flex:1}
   .id-card{padding:8px 12px 10px}
   .next,.meter{display:none}
 }

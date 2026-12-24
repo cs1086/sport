@@ -1,9 +1,9 @@
-import {createArena} from './arena.js?v=9'
-import {config as c} from './config.js?v=9'
-import {controls} from './input.js?v=9'
-import {play} from './sound.js?v=9'
-import {icon,escape,$} from './ui.js?v=9'
-import * as engine from './sim.js?v=9'
+import {createArena} from './arena.js?v=10'
+import {config as c} from './config.js?v=10'
+import {controls} from './input.js?v=10'
+import {play} from './sound.js?v=10'
+import {icon,escape,$} from './ui.js?v=10'
+import * as engine from './sim.js?v=10'
 
 const soccer=c.id==='soccer'
 let arena

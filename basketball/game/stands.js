@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { crest, lettering, paint, randomSequence } from './timber.js?v=sport9'
+import { crest, lettering, paint, randomSequence } from './timber.js?v=sport10'
 
 const navy = '#071129'
 const metal = '#343d4a'

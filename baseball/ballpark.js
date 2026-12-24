@@ -1,16 +1,17 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport34';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport34';
-import {jerseyFor} from './career.mjs?v=sport34';
-import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport34';
-import {onClay} from './physics.mjs?v=sport34';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport34';
-import {createBroadcast} from './broadcast.js?v=sport34';
-import {createLights} from './lighting.js?v=sport34';
-import {buildStadium} from './stadium.js?v=sport34';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport34';
-import {createCast,entrancePose} from './walkup.js?v=sport34';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport34';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport35';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport35';
+import {jerseyFor} from './career.mjs?v=sport35';
+import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport35';
+import {onClay} from './physics.mjs?v=sport35';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport35';
+import {createBroadcast} from './broadcast.js?v=sport35';
+import {createLights} from './lighting.js?v=sport35';
+import {buildStadium} from './stadium.js?v=sport35';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport35';
+import {createCast,entrancePose} from './walkup.js?v=sport35';
+import {createClubhouse} from './clubhouse.js?v=sport35';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport35';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -31,7 +32,8 @@ let fieldYaw=0,fieldPitch=0,fieldSpin=0;
 const models=new Map(),dots=[];
 // The avatar outfit of everyone at the controls. Teammates and opponents run
 // by the computer keep the club models.
-const cast=createCast(scene),studio=createCast(portrait);
+const arrived=()=>{if(renderer&&!game)updateCard();rehearse()};
+const cast=createCast(scene,arrived),studio=createCast(portrait);
 let wardrobe=null,mine=null,others=new Map(),stageCue=null;
 const order=pos=>Object.keys(defaultPositions).indexOf(pos)+1;
 const lookOf=id=>id===localId||localId===undefined?mine:others.get(id);
@@ -46,12 +48,14 @@ export function dressPlayers({module,me,guests}){
   if(renderer&&!game)updateCard();
   module?.printed().then(()=>{if(renderer&&!game)updateCard()});
   if(module)setTimeout(rehearse,900);
+  // The rest of both clubs follow once the player's own avatar is in.
+  if(module?.squad)setTimeout(()=>module.squad().then(kit=>clubhouse.open(kit)).catch(()=>{}),300);
 }
 // Draw the backstop and the avatar once behind the lobby. The first walk-up
 // then starts without stalling on shaders and crowd textures.
 let rehearsed=false,dressed=null;
 function rehearse(){
-  if(rehearsed||game||reel||!renderer||!width||!mine?.look)return;
+  if(rehearsed||game||reel||!renderer||!width||!mine?.look||!cast.fits(mine.look))return;
   rehearsed=true;
   const star=cast.find('me',order(selected),mine.look,side,mine.number||order(selected),mine.name);
   camera.clearViewOffset();
@@ -69,7 +73,7 @@ function rehearse(){
 }
 function starFor(p,team,number){
   const wear=wardrobe&&!p.bot&&lookOf(p.id);
-  if(!wear?.look)return null;
+  if(!wear?.look||!cast.fits(wear.look))return null;
   const star=cast.find(p.id===localId?'me':p.id,order(p.pos),wear.look,team,number||order(p.pos),p.name);
   // What the player bought and has on, for screen tests.
   if(p.id===localId&&dressed!==star.outfit){dressed=star.outfit;dom.dataset.wearing=star.avatar.items.map(i=>i.id).join(' ')||'uniform'}
@@ -234,6 +238,8 @@ for(let i=0;i<5;i++){
   const m=new T.Mesh(new T.SphereGeometry(.046,8,6),new T.MeshBasicMaterial({color:0xffecb9,transparent:true,depthWrite:false,opacity:.35-i*.062}));
   scene.add(m);dots.push(m);
 }
+const clubhouse=createClubhouse(scene);
+let fittings=0;
 function teamPerson(team,pos) {
   const key=team+pos;
   if(!models.has(key)){
@@ -243,11 +249,18 @@ function teamPerson(team,pos) {
     models.set(key,player);
     scene.add(player.root);
   }
-  return models.get(key);
+  const model=models.get(key);
+  // Two fittings a frame at most, so nobody notices the change of kit.
+  if(!model.avatar&&fittings>0&&clubhouse.suit(model,team,order(pos))){
+    fittings--;
+    // How many of the computer's players wear the realistic model, for tests.
+    dom.dataset.squad=[...models.values()].filter(m=>m.avatar).length;
+  }
+  return model;
 }
 // The studio shows the player's own avatar once the wardrobe has loaded.
 function sitter(team,pos,number,name){
-  if(wardrobe&&mine?.look){
+  if(wardrobe&&mine?.look&&cast.fits(mine.look)){
     studio.hide();
     const star=studio.find('me',order(pos),mine.look,team,number||mine.number||order(pos),name||mine.name);
     star.root.visible=true;
@@ -261,7 +274,7 @@ function sitter(team,pos,number,name){
 function sit(model,...pose){
   model.update(...pose);
   if(!model.avatar)return;
-  model.avatar.helmet(model.helmet.visible);
+  model.avatar.guard(model.guarded);model.avatar.helmet(model.helmet.visible);
   model.avatar.mood('still');model.avatar.glow(.34);
   for(let i=0;i<24;i++)model.avatar.update(5+i/60,1/60,{height:460});
   studio.settle();
@@ -798,10 +811,10 @@ function coverOffset(g,p) {
   }
   return null;
 }
-// Full face detail only when the head covers about 24px or more on screen.
-function nearCamera(obj){
+// Height of a head on screen in pixels. Full face detail needs about 24.
+function headSize(obj){
   const d=Math.max(.1,camera.position.distanceTo(obj.position));
-  return .25*obj.scale.y*height/(2*d*Math.tan(camera.fov*Math.PI/360))>24;
+  return .25*obj.scale.y*height/(2*d*Math.tan(camera.fov*Math.PI/360));
 }
 function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}){
   const obj=player.root;
@@ -837,11 +850,15 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
   else obj.rotation.y+=Math.atan2(Math.sin(facing-obj.rotation.y),Math.cos(facing-obj.rotation.y))*(1-Math.exp(-dt*(pose==='throw'?38:22)));
   motion.reset=reset;
   motion.gaze=phase==='lobby'?null:gaze;
-  player.detail(nearCamera(obj));
+  const seen=headSize(obj);
+  if(!player.avatar)player.detail(seen>24);
   player.update(pose,t,progress,attack,player.gait,player.stride,player.batAim,motion);
   const {avatar}=player;
   if(!avatar)return;
   player.freeHand=pose==='walkup';
+  avatar.detail?.(seen*renderer.getPixelRatio());
+  avatar.guard(player.guarded);
+  avatar.ball(motion.ball||pose==='pitch'&&progress<PITCH_RELEASE||pose==='throw'&&progress<THROW_RELEASE);
   avatar.helmet(player.helmet.visible);
   avatar.mood(pose==='cheer'||motion.show>.12&&motion.show<.95?'happy':'calm');
   avatar.glow(motion.glow??.28);
@@ -902,6 +919,7 @@ function renderScene(now,force,game){
   lastPaint=now;
   const t=now/1000;
   for(const p of models.values())p.root.visible=false;
+  fittings=2;
   cast.hide();
   if(droppedBat)droppedBat.visible=false;
   drop.visible=edge.visible=ball.visible=shadow.visible=meRing.visible=false;
@@ -909,7 +927,7 @@ function renderScene(now,force,game){
   if(!game){
     umpires?.draw(null);particles.draw(null,dt);
     for(const [pos,[x,y]] of Object.entries(defaultPositions)){
-      const p=pos===selected&&wardrobe&&mine?.look?cast.find('me',order(pos),mine.look,side,mine.number||order(pos),mine.name):teamPerson(side,pos);
+      const p=pos===selected&&wardrobe&&mine?.look&&cast.fits(mine.look)?cast.find('me',order(pos),mine.look,side,mine.number||order(pos),mine.name):teamPerson(side,pos);
       if(!p.avatar)p.uniformFor();
       p.root.scale.setScalar(pos===selected?1.65:1.32);
       person(p,x,y,t,pos===selected?'cheer':'idle',0,pos==='C'?Math.PI:0,false,dt);
@@ -974,8 +992,9 @@ function renderScene(now,force,game){
       if(!attack&&p.pos==='C'&&((batMode&&!reversed()&&lastMode!=='dugout')||homer))continue;
       const club=g.clubs?.[p.team]??p.team;
       const model=starFor(p,club,p.id===me.id?g.jersey:0)||teamPerson(club,p.pos);
-      if(model.avatar);
-      else if(g.jersey&&me.team===p.team)model.uniformFor(jerseyFor(p.pos,me.pos,g.jersey),p.id===me.id?p.name:undefined);
+      const number=g.jersey&&me.team===p.team?jerseyFor(p.pos,me.pos,g.jersey):0;
+      if(model.avatar)model.avatar.label?.(number||model.slot,number&&p.id===me.id?p.name:model.surname);
+      else if(number)model.uniformFor(number,p.id===me.id?p.name:undefined);
       else model.uniformFor();
       model.root.scale.setScalar(1);
       const location=r||(!attack&&coverOffset(g,p))||((g.carryBase&&g.holder===p.id)?g.ball:p);
@@ -985,7 +1004,7 @@ function renderScene(now,force,game){
       if(lastMode==='mound'&&y>26&&Math.abs(x)<5)continue;
       let yaw=p.id===g.holder?model.root.rotation.y:Math.atan2(g.ball.x-x,y-g.ball.y);
       let pose='ready', progress=0;
-      const motion={windup:windup-recovery,quick:delivery<.6,mask:!attack&&p.pos==='C'};
+      const motion={windup:windup-recovery,quick:delivery<.6,mask:!attack&&p.pos==='C',ball:p.id===g.holder&&!idle&&g.phase!=='throw'};
       if(p.id===g.pitcher){
         motion.armSlot=g.armSlot;
         motion.left=g.throwHand==='L';
@@ -1191,7 +1210,8 @@ function renderScene(now,force,game){
         const cue=entrancePose(g,stageCue.act,p);
         // Cut to the opening position, then keep the feet on their marks.
         if(model.cue!==stageCue.act.from+':'+g.turn){model.cue=stageCue.act.from+':'+g.turn;model.phase=null}
-        person(model,cue.x,cue.y,t,cue.pose,0,cue.yaw,attack,dt,g.phase,{...motion,...cue.motion,left:attack?g.batHand==='L':motion.left,glow:stageCue.glow});
+        // The catcher shows their face first and puts the mask on for the game.
+        person(model,cue.x,cue.y,t,cue.pose,0,cue.yaw,attack,dt,g.phase,{...motion,...cue.motion,mask:false,ball:false,left:attack?g.batHand==='L':motion.left,glow:stageCue.glow});
         continue;
       }
       // Leave the stage on a cut, not on a blend across two camera angles.
@@ -1375,7 +1395,7 @@ export function frame(g,id) {
 }
 export function init(positions){
   defaultPositions=positions;
-  umpires??=makeCrew(scene,bag);
+  umpires??=makeCrew(scene,bag,{robe:clubhouse.robe,size:obj=>headSize(obj)*renderer.getPixelRatio()});
   renderer=new T.WebGLRenderer({canvas:dom,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.outputColorSpace=T.SRGBColorSpace;
   // The neutral curve keeps both kits, the clay and every skin tone true to

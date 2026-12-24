@@ -2,35 +2,21 @@
 // paper-doll outfit on the baseball skeleton and stages the walk to the
 // plate or the run out to a position.
 import * as T from 'three'
-import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport34'
-import {handSign} from './delivery.mjs?v=sport34'
-import {START} from './game.mjs?v=sport34'
+import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport35'
+import {handSign} from './delivery.mjs?v=sport35'
+import {START} from './game.mjs?v=sport35'
+import {uniform} from './kit.js?v=sport35'
+import {rigOf} from './clubhouse.js?v=sport35'
 
 const STRIDE=1.2                    // metres covered by one full walking cycle
 const ghost=new T.MeshBasicMaterial({visible:false})
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
 const ease=(v,a=0,b=1)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
 
-// Slots without a bought item wear the club kit: home colours, the player's
-// own name and number, cap in the field and helmet at bat.
-function uniform(kit,team,number,name){
-  const {main,dark,light,name:club}=clubKit(team),cream='#fff4df',cloth='#f1eee4'
-  return {
-    top:{tpl:'jersey',theme:kit(main,light,dark),print:{team:club,name,number,fill:cream,line:dark}},
-    bottom:{tpl:'baseball',theme:kit(cloth,main,main)},
-    socks:{tpl:'team',theme:kit(dark,main,'#ffffff')},
-    shoes:{tpl:'cleats',theme:kit('#252d3d','#e9edf3',main)},
-    hat:{tpl:'cap',theme:kit(main,'#fff6d9',light)},
-    helmet:{tpl:'helmet',theme:kit(main,'#fff6d9',light)},
-    gloves:{tpl:'mitt',theme:kit('#a5652f','#f0d9a8','#7b4219')},
-    bat:{tpl:'wood',theme:kit('#d8a45c','#7b4a22',dark)}
-  }
-}
-
 // One rig per player and position. The outfit is rebuilt only when the look,
 // club, number or name changes.
-export function createCast(scene){
-  const cast=new Map()
+export function createCast(scene,arrived=()=>{}){
+  const cast=new Map(),waiting=new Set()
   let tailor=null
   function dress(player,look,team,number,name){
     const tag=JSON.stringify([look,team,number,name])
@@ -38,16 +24,8 @@ export function createCast(scene){
     player.avatar?.dispose()
     player.outfit=tag
     const avatar=player.avatar=tailor.createAvatar(look,{
-      uniform:uniform(tailor.kit,team,number,name),print:{name,number},glow:.3})
-    const {natural}=player,undo=(scale,size=1)=>scale.map(v=>size/v)
-    avatar.mount({
-      root:player.root,world:scene,torso:player.body,hips:player.hips,head:player.face,bat:player.club,mitt:player.glove,
-      sides:player.sides.map(p=>({s:p.side,upper:p.upper,fore:p.lower,thigh:p.thigh,shin:p.shin,foot:p.foot})),
-      shoulder:player.shoulder,lengths:{upper:.326,fore:.326,thigh:.438,shin:.438},
-      fit:{torso:undo(natural.torso),hips:undo(natural.hips),leg:[1/natural.leg[0],1/natural.leg[2]],
-        head:undo(natural.head,1.07),headAt:[0,-.014/natural.head[1],-.016/natural.head[2]]},
-      hold:s=>player.club.visible&&(s<0||!player.freeHand)?player.club.quaternion:null
-    })
+      uniform:uniform(tailor.kit,clubKit(team),number,name,player.slot),print:{name,number},glow:.3})
+    avatar.mount(rigOf(player,scene))
     if(avatar.trail){const c=new T.Color(avatar.trail);player.streak=[c.r+.25,c.g+.25,c.b+.25]}
     else player.streak=[1,.9,.7]
     return player
@@ -55,15 +33,24 @@ export function createCast(scene){
   return {
     use(module){tailor=module},
     get ready(){return !!tailor},
+    // The body, face and hair download once. Until they arrive the club model
+    // plays the part, then the avatar takes over between frames.
+    fits(look){
+      if(!tailor)return false
+      if(tailor.isReady(look))return true
+      const key=look.g+look.h
+      if(!waiting.has(key)){
+        waiting.add(key)
+        tailor.prepare(look).then(()=>{waiting.delete(key);arrived()},()=>setTimeout(()=>waiting.delete(key),5000))
+      }
+      return false
+    },
     find(id,index,look,team,number,name){
       const key=id+':'+index
       let player=cast.get(key)
       if(!player){
         player=makePlayer(team,index)
-        // The club rig has its own build. Note it before the first pose, so
-        // the outfit fits whatever those proportions are.
-        player.natural={torso:player.body,hips:player.hips,head:player.face,leg:player.sides[0].thigh}
-        for(const part in player.natural)player.natural[part]=player.natural[part].scale.toArray()
+        player.slot=index
         player.hollow(ghost)
         player.root.visible=false
         scene.add(player.root)

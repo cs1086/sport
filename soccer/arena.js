@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {config as c} from './config.js?v=9'
-import {createAthletes,createCrowd} from './athletes.js?v=9'
-import {buildVenue} from './venue.js?v=9'
-import {FIELD} from './sim.js?v=9'
+import {config as c} from './config.js?v=10'
+import {createAthletes,createCrowd} from './athletes.js?v=10'
+import {buildVenue} from './venue.js?v=10'
+import {FIELD} from './sim.js?v=10'
 
 const football=c.id==='soccer'
 const clamp=(v,min,max)=>Math.max(min,Math.min(v,max))
@@ -199,9 +199,12 @@ export function createArena(){
   function dress(players,index,wardrobe){
     opening?.dispose();opening=null
     lineup=players
+    let late=false
     const [white,ink]=['#f7f8f4','#15181f']
     avatars=players.map((p,i)=>{
       if(!wardrobe||p.bot||!p.look)return null
+      // Until the model has downloaded the stock athlete plays on.
+      if(!wardrobe.isReady(p.look)){late=true;return null}
       const side=i%2,main=c.colors[side],bright=!football&&side===1
       const number=[7,23,34][p.character]??7
       return wardrobe.createAvatar(p.look,{uniform:wardrobe.sportKit(c.id,{main,trim:bright?ink:white,dark:ink,
@@ -210,6 +213,7 @@ export function createArena(){
     canvas.dataset.wearing=avatars[index]?avatars[index].items.map(i=>i.id).join(' ')||'uniform':''
     wardrobe?.stage.rim.value.set(venue.rim??'#ffd9a8').multiplyScalar(football?.5:.6)
     athletes.dress(avatars)
+    if(late)wardrobe.prepareAll(players.filter(p=>p.look&&!p.bot).map(p=>p.look)).then(done=>{if(lineup===players&&!opening&&done.every(r=>r.status==='fulfilled'))dress(players,index,wardrobe)})
   }
   // Each side's players at the controls walk on before the first whistle.
   function introduce(wardrobe,options){

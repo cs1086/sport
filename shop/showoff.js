@@ -1,5 +1,5 @@
 // 炫耀卡：把目前的穿搭、稱號與身價畫成一張 1080 × 1350 的圖片，可以下載或分享。
-import { TIERS } from '../closet/wardrobe.js?v=3'
+import { TIERS } from '../closet/wardrobe.js?v=4'
 
 const W = 1080, H = 1350
 const HEAVY = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'
@@ -42,7 +42,8 @@ function coin(g, x, y, r) {
   g.restore()
 }
 
-export async function makeCard({ svg, name, rank, worth, top, have, total, gender }) {
+// photo 是真人模型的定格照（透明背景），沒有就畫紙娃娃。
+export async function makeCard({ svg, photo, name, rank, worth, top, have, total, gender }) {
   const texts = [name, rank.name, '貓哥體育炫耀卡身價最貴單品收藏一起來打扮你的球員', ...top.map(item => item.name)].join('')
   try {
     await Promise.all([document.fonts.load(`900 40px ${HEAVY}`, texts), document.fonts.load(`italic 900 60px ${NUM}`, '0123456789,')])
@@ -72,12 +73,10 @@ export async function makeCard({ svg, name, rank, worth, top, have, total, gende
   glow.addColorStop(1, rank.color + '00')
   g.fillStyle = glow
   g.fillRect(0, 0, W, H)
-  // 舞台
-  g.fillStyle = '#00000066'
-  g.beginPath(); g.ellipse(380, 1185, 260, 40, 0, 0, Math.PI * 2); g.fill()
+  // 舞台。真人照自己有影子。
+  if (!photo) { g.fillStyle = '#00000066'; g.beginPath(); g.ellipse(380, 1185, 260, 40, 0, 0, Math.PI * 2); g.fill() }
 
-  const img = await svgImage(svg, 700, 1055)
-  g.drawImage(img, 30, 130, 700, 1055)
+  g.drawImage(photo ?? await svgImage(svg, 700, 1055), 30, 130, 700, 1055)
 
   // 標題
   g.fillStyle = '#ffce23'

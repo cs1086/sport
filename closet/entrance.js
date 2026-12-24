@@ -1,6 +1,6 @@
 // 球員上場的亮相：鏡頭路線和畫面上的名牌，各種球類共用。
-import { TIERS, wornItems, rankFor, outfitValue } from './wardrobe.js?v=3'
-import { renderItem } from './doll.js?v=3'
+import { TIERS, wornItems, rankFor, outfitValue } from './wardrobe.js?v=4'
+import { renderItem } from './doll.js?v=4'
 
 const { sin, cos, tan, atan, hypot, min, max, PI } = Math
 const lerp = (a, b, t) => a + (b - a) * t

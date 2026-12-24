@@ -1,9 +1,10 @@
 // 貓哥商城：逛街、試穿、購買、衣櫃與角色設定。
-import { items, byId, CATEGORIES, TIERS, RANKS, GENDERS, HAIR_STYLES, SKINS, HAIR_COLORS, EYE_COLORS, STARTERS, rankFor, outfitValue } from '../closet/wardrobe.js?v=3'
-import { renderDoll, renderItem, DOLL_CSS } from '../closet/doll.js?v=3'
-import * as closet from '../closet/closet.js?v=3'
-import { MODES, entranceMode, setEntranceMode } from '../closet/entrance.js?v=3'
-import { makeCard } from './showoff.js?v=3'
+import { items, byId, CATEGORIES, TIERS, RANKS, GENDERS, HAIR_STYLES, SKINS, HAIR_COLORS, EYE_COLORS, STARTERS, rankFor, outfitValue } from '../closet/wardrobe.js?v=4'
+import { renderDoll, renderItem, DOLL_CSS } from '../closet/doll.js?v=4'
+import * as closet from '../closet/closet.js?v=4'
+import { MODES, entranceMode, setEntranceMode } from '../closet/entrance.js?v=4'
+import { makeCard } from './showoff.js?v=4'
+import { createFittingRoom } from './fitting-room.js?v=4'
 
 const $ = selector => document.querySelector(selector)
 const fmt = n => Math.round(n).toLocaleString('en-US')
@@ -24,6 +25,8 @@ let tab = 'shop'
 let browse = state.profile.g
 const filter = { cat: 'all', tier: -1, sort: 'hot', unowned: false, afford: false }
 const trying = new Map()
+const room = createFittingRoom({ figure: $('#figure'), canvas: $('#model'), zoom: $('#zoom') })
+let justTried = null // 剛試穿的部位，真人模型會推近或轉身給你看
 let selected = null
 let shownCoins = state.coins
 
@@ -128,6 +131,7 @@ function tryOn(item) {
   if (item.slot === 'set') trying.delete('top'), trying.delete('bottom')
   if (item.slot === 'top' || item.slot === 'bottom') trying.delete('set')
   trying.set(item.slot, item.id)
+  justTried = item.slot
 }
 
 // ---------- 舞台 ----------
@@ -150,6 +154,8 @@ function renderWallet() {
 function renderStage() {
   const look = previewLook()
   $('#doll').innerHTML = renderDoll(look, { anim: true, label: `${name()}的紙娃娃` })
+  room.dress(look, justTried)
+  justTried = null
   const real = closet.look(state)
   const worth = outfitValue(real)
   const rank = rankFor(worth, state.profile.g)
@@ -540,7 +546,8 @@ async function brag() {
   dialog(`<h2 id="dialog-title">炫耀卡</h2><p>產生中…</p>`)
   let canvas
   try {
-    canvas = await makeCard({ svg: renderDoll(look, { anim: false, view: 'card' }), name: name(), rank, worth, top, have: all.have, total: all.total, gender: look.g })
+    const photo = await room.photo(look, 1000, 1507)
+    canvas = await makeCard({ photo, svg: renderDoll(look, { anim: false, view: 'card' }), name: name(), rank, worth, top, have: all.have, total: all.total, gender: look.g })
   } catch {
     toast('炫耀卡產生失敗')
     $('#dialog').close('close')

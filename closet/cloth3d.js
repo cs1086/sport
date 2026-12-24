@@ -2,7 +2,7 @@
 // 印花直接沿用 2D 紙娃娃的圖樣，球場上和商城看到的是同一塊布。
 // 'three' 由各遊戲頁面的 importmap 提供，模型和遊戲共用同一份函式庫。
 import * as T from 'three'
-import { PATTERNS } from './paint.js?v=3'
+import { PATTERNS } from './paint.js?v=4'
 
 const { PI, sin, cos, sqrt, max, min, abs } = Math
 export const TAU = PI * 2
@@ -17,8 +17,10 @@ export const blend = (a, b, k) => '#' + new T.Color(a).lerp(new T.Color(b), k).g
 export const stage = {
   time: { value: 0 },
   rim: { value: new T.Color(0xffffff).multiplyScalar(.45) },
-  // 主光方向上的膚色散射，和各遊戲原本的球員一致。
+  // 布料皺褶的法線圖，載入前先用一張平的。
+  folds: { value: null },
 }
+{ const flat = new T.DataTexture(new Uint8Array([128, 128, 242, 255]), 1, 1); flat.needsUpdate = true; stage.folds.value = flat }
 
 // ---------- 印花 ----------
 
@@ -29,13 +31,15 @@ const tiles = new Map(), loading = new Set()
 export const printed = () => Promise.all(loading)
 // 賽車線要落在衣服正中央，3D 版的圖樣以布料中心線為原點。
 const CENTRED = { racing: c => ({ w: 62, h: 12, body: `<rect x="3" width="3.4" height="12" fill="${c[4]}"/><rect x="55.6" width="3.4" height="12" fill="${c[4]}"/>` }) }
+// 織法類的圖樣在真人身上要縮到布紋的大小。
+const FINE = { denim: .075 }
 function patternTexture(theme) {
   const make = CENTRED[theme.pattern] ?? PATTERNS[theme.pattern]
   if (!make) return null
   const key = theme.pattern + theme.c.join()
   if (tiles.has(key)) return tiles.get(key)
   const { w, h, body, rotate = 0, opacity = 1 } = make(theme.c)
-  const out = { map: null, size: new T.Vector2(w * UNIT, h * UNIT), turn: rotate * PI / 180 }
+  const fine = FINE[theme.pattern] ?? 1, out = { map: null, size: new T.Vector2(w * UNIT * fine, h * UNIT * fine), turn: rotate * PI / 180 }
   tiles.set(key, out)
   if (typeof document === 'undefined') return out
   const px = w > 100 ? [512, 32] : [256, Math.round(256 * h / w)]
@@ -63,6 +67,17 @@ function patternTexture(theme) {
 
 // ---------- 材質 ----------
 
+// 皺褶：法線往貼圖記錄的方向偏，凹處變暗。vFold 是 [圖上座標, 強度]。
+const CREASE = `
+  vec3 mgCrease(vec3 n,out float ao){
+    // 取樣和微分要放在分支外面，不然強度剛好歸零的邊界會出現黑點。
+    vec3 m=texture2D(folds,vFold.xy).xyz,q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition);vec2 st0=dFdx(vFold.xy),st1=dFdy(vFold.xy);
+    ao=1.;if(vFold.z<.01)return n;
+    ao=mix(1.,m.z*1.052,min(1.,vFold.z));
+    vec2 s=m.xy*2.-1.;s*=vFold.z*1.15/sqrt(max(.18,1.-dot(s,s)));
+    vec3 q1p=cross(q1,n),q0p=cross(n,q0),t=q1p*st0.x+q0p*st1.x,b=q1p*st0.y+q0p*st1.y;
+    float det=max(dot(t,t),dot(b,b)),k=det<1e-20?0.:inversesqrt(det);
+    return normalize(n+t*(s.x*k)+b*(s.y*k));}`
 const NOISE = `
   float mgH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float mgN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
@@ -116,26 +131,31 @@ const PHYSICAL = {
 }
 const finishes = Object.keys(FINISH)
 
-function fabricShader(material, key, { uniforms, before, body, glow = '' }) {
+function fabricShader(material, key, { uniforms, before, body, glow = '', weave = '0.', inside = '' }) {
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, uniforms, { time: stage.time, mgRim: stage.rim })
+    Object.assign(shader.uniforms, uniforms, { time: stage.time, mgRim: stage.rim, folds: stage.folds })
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 rest;varying vec3 vRest;varying vec2 vCloth;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=rest;vCloth=uv;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 rest,fold;varying vec3 vRest,vFold;varying vec2 vCloth;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=rest;vCloth=uv;vFold=fold;')
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float time;uniform vec3 mgRim;varying vec3 vRest;varying vec2 vCloth;${before}${NOISE}`)
+      .replace('#include <common>', `#include <common>\nuniform float time;uniform vec3 mgRim;uniform sampler2D folds;varying vec3 vRest,vFold;varying vec2 vCloth;${before}${CREASE}${NOISE}`)
       .replace('#include <color_fragment>', `
         vec3 mgView=normalize(vViewPosition),mgNormal=normalize(vNormal);
         if(dot(mgNormal,mgView)<0.)mgNormal=-mgNormal;
+        float mgAo;mgNormal=mgCrease(mgNormal,mgAo);
         float ndv=saturate(dot(mgNormal,mgView));
         vec3 refl=reflect(-mgView,mgNormal),q=vRest,base=vec3(1.),lit=vec3(0.);
         ${body}
-        diffuseColor.rgb*=base*vColor.rgb;`)
+        // 近看有織紋，拉遠就淡掉。
+        vec2 mgWeave=vCloth*3600.;float mgNear=1.-smoothstep(.5,1.7,max(fwidth(mgWeave.x),fwidth(mgWeave.y)));
+        diffuseColor.rgb*=base*vColor.rgb*mgAo*(1.+${weave}*mgNear*sin(mgWeave.x)*sin(mgWeave.y));${inside}`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(vFold.z>.01)normal=mgNormal;')
+      .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\nclearcoatNormal=normal;\n#endif')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=lit*vColor.rgb;')
       .replace('#include <opaque_fragment>', `
         float mgEdge=smoothstep(.5,1.,1.-ndv);
         float mgBack=saturate(dot(mgNormal,normalize(vec3(.34,.46,-1.)))*.75+.25);
-        outgoingLight+=mgRim*mix(vec3(1.),diffuseColor.rgb,.5)*mgEdge*mgEdge*mgBack;
+        outgoingLight+=mgRim*mix(vec3(1.),diffuseColor.rgb,.5)*mgEdge*mgEdge*mgBack${inside ? '*(gl_FrontFacing?1.:.12)' : ''}; // 袖子裡面照不到背光
         ${glow}
         #include <opaque_fragment>`)
   }
@@ -146,8 +166,9 @@ function fabricShader(material, key, { uniforms, before, body, glow = '' }) {
 
 const fabrics = new Map()
 // range 是這件衣服在身體座標裡的上下範圍，漸層主題會從頭鋪到尾。
-export function themed(theme, range = [1.56, .06], { scale = 1, side = T.FrontSide } = {}) {
-  const key = (theme.id ?? theme.c.join()) + (theme.finish ?? '') + (theme.pattern ?? '') + range.join() + scale + side
+// 衣服裡面看得到的那一面比較暗；翅膀、披風、裙子這種薄片（thin）兩面一樣亮。
+export function themed(theme, range = [1.56, .06], { scale = 1, thin = false } = {}) {
+  const side = T.DoubleSide, key = (theme.id ?? theme.c.join()) + (theme.finish ?? '') + (theme.pattern ?? '') + range.join() + scale + thin
   if (fabrics.has(key)) return fabrics.get(key)
   const finish = finishes.includes(theme.finish) ? theme.finish : 'plain'
   const print = theme.pattern ? patternTexture(theme) : null
@@ -158,19 +179,23 @@ export function themed(theme, range = [1.56, .06], { scale = 1, side = T.FrontSi
   uniforms.glowColor = { value: new T.Color(theme.glow ?? '#000') }
   let before = 'uniform vec3 c0,c1,c2,c3,c4,glowColor;uniform vec2 span;'
   let body = `float vh=saturate((q.y-span.x)*span.y);${FINISH[finish]}`
+  // 丹寧布：大腿正面洗白、深淺不均。
+  if (theme.pattern === 'denim') body += `float wash=exp(-pow((q.y-.71)/.17,2.))*smoothstep(.0,.066,q.z)*.42+exp(-pow((q.y-.47)/.05,2.))*smoothstep(.02,.068,q.z)*.16;base=mix(base,vec3(.47,.58,.74),wash);base*=.86+.28*mgN(q*vec3(46.,11.,46.));`
   if (print?.map) {
     uniforms.pat = { value: print.map }
     uniforms.patSize = { value: print.size.clone().multiplyScalar(scale) }
     uniforms.patTurn = { value: new T.Vector2(cos(print.turn), sin(print.turn)) }
     before += 'uniform sampler2D pat;uniform vec2 patSize,patTurn;'
     body += `vec2 pu=vec2(vCloth.x*patTurn.x-vCloth.y*patTurn.y,vCloth.x*patTurn.y+vCloth.y*patTurn.x)/patSize;
-      vec4 ink=texture2D(pat,vec2(pu.x,-pu.y));base=mix(base,ink.rgb/max(ink.a,.001),ink.a);
+      vec4 ink=texture2D(pat,vec2(pu.x,-pu.y));${theme.pattern === 'denim' ? 'ink.a*=.32;' : ''}base=mix(base,ink.rgb/max(ink.a,.001),ink.a);
       ${hot ? 'lit+=ink.rgb*(.55+.35*sin(time*2.4+q.y*9.+q.x*5.));' : ''}`
   }
   const material = fabricShader(new T.MeshPhysicalMaterial({
     vertexColors: true, side, sheenRoughness: .7, sheenColor: new T.Color('#d3d8e2'), ...PHYSICAL[finish],
-  }), [finish, print?.map ? theme.pattern : '', hot, glowing].join(), {
+  }), [finish, print?.map ? theme.pattern : '', hot, glowing, thin].join(), {
+    inside: thin ? '' : 'if(!gl_FrontFacing)diffuseColor.rgb*=.46;',
     uniforms, before, body,
+    weave: ['plain', 'soft', 'sunset', 'velvet'].includes(finish) ? '.07' : '0.',
     glow: glowing ? 'outgoingLight+=glowColor*pow(1.-ndv,2.4)*(.62+.16*sin(time*2.1));' : '',
   })
   fabrics.set(key, material)
@@ -180,12 +205,23 @@ export function themed(theme, range = [1.56, .06], { scale = 1, side = T.FrontSi
 // 不隨主題變化的共用材質：顏色寫在頂點上，所有角色一起用。
 const solid = (name, options, body = '', extra = {}) => fabricShader(
   new T.MeshPhysicalMaterial({ vertexColors: true, ...options }), 'solid-' + name, { uniforms: {}, before: '', body, ...extra })
+// 電腦球員的整套制服只用一種材質：皺褶強度寫成負的就是皮帶、頭盔那種亮面。
+let club
+export function clubCloth() {
+  if (club) return club
+  club = fabricShader(new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .82, sheen: .22, sheenColor: 0xd3d8e2, sheenRoughness: .7, side: T.DoubleSide }), 'club', { uniforms: {}, before: '', body: '', weave: '(vFold.z<-.5?0.:.07)', inside: 'if(!gl_FrontFacing)diffuseColor.rgb*=.46;' })
+  const compile = club.onBeforeCompile
+  club.onBeforeCompile = shader => { compile(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(vFold.z<-.5)roughnessFactor=.27;') }
+  return club
+}
 let shared
 export function basics() {
   if (shared) return shared
   shared = {
-    cloth: solid('cloth', { roughness: .82, sheen: .22, sheenColor: 0xd3d8e2, sheenRoughness: .7, side: T.DoubleSide }),
-    gloss: solid('gloss', { roughness: .3, clearcoat: .8, clearcoatRoughness: .16 }),
+    cloth: solid('cloth', { roughness: .82, sheen: .22, sheenColor: 0xd3d8e2, sheenRoughness: .7, side: T.DoubleSide }, '', { weave: '.07' }),
+    // 縫在衣服上的羅紋和滾邊，緊貼布面也不會閃爍。
+    trim: solid('trim', { roughness: .86, sheen: .2, sheenColor: 0xd3d8e2, sheenRoughness: .7, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -3 }, '', { weave: '.1' }),
+    gloss: solid('gloss', { roughness: .3, clearcoat: .8, clearcoatRoughness: .16, side: T.DoubleSide }),
     // 金屬小零件：用假反射，讓沒有環境貼圖的球場也有金屬光澤。
     metal: solid('metal', { roughness: .24, metalness: .3, clearcoat: .7, clearcoatRoughness: .12 },
       'float h=refl.y*.5+.5;base=vec3(mix(.4,1.,smoothstep(.16,.47,h)));base+=vec3(.42)*smoothstep(.5,.6,h)*(1.-smoothstep(.68,.88,h));'),
@@ -414,22 +450,26 @@ export const heartPath = (s, n = 22) => Array.from({ length: n }, (_, i) => {
 export const circlePath = (r, n = 20, sy = 1) => Array.from({ length: n }, (_, i) => [cos(TAU * i / n) * r, sin(TAU * i / n) * r * sy])
 
 // 把一張畫布貼在曲面上：球衣字樣、徽章、印章。surface(u,v) 回傳曲面座標。
-export function decal(draw, surface, { w = 256, h = 256, nu = 10, nv = 8, origin = [0, 0, 0] } = {}) {
+// split 給背後的印花用：正中央那一直排放兩份，左右兩半的皺褶座標才接得起來。
+export function decal(draw, surface, { w = 256, h = 256, nu = 10, nv = 8, origin = [0, 0, 0], split = false } = {}) {
   const g = new T.BufferGeometry(), pos = [], uv = [], idx = [], rest = []
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-    const p = surface(i / nu, j / nv)
+  const cols = Array.from({ length: nu + 1 }, (_, i) => i / nu)
+  if (split) cols.splice(nu / 2, 0, .5)
+  const wide = cols.length
+  for (let j = 0; j <= nv; j++) cols.forEach((u, i) => {
+    const p = surface(u, j / nv)
     pos.push(...p)
     rest.push(p[0] + origin[0], p[1] + origin[1], p[2] + origin[2])
-    uv.push(i / nu, 1 - j / nv)
-    if (i && j) { const d = j * (nu + 1) + i; idx.push(d - nu - 2, d - 1, d - nu - 1, d - nu - 1, d - 1, d) }
-  }
+    uv.push(u, 1 - j / nv)
+    if (i && j && cols[i - 1] !== u) { const d = j * wide + i; idx.push(d - wide - 1, d - 1, d - wide, d - wide, d - 1, d) }
+  })
+  g.userData.wide = wide
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setAttribute('rest', new T.Float32BufferAttribute(rest, 3))
   g.setIndex(idx)
   g.computeVertexNormals()
-  const material = new T.MeshStandardMaterial({ transparent: true, roughness: .75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-  material.userData.ibl = 0
+  const material = printCloth()
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas')
     canvas.width = w
@@ -443,6 +483,11 @@ export function decal(draw, surface, { w = 256, h = 256, nu = 10, nv = 8, origin
   mesh.receiveShadow = true
   mesh.userData.own = true
   return mesh
+}
+
+// 印在布上的字和圖案：跟著底下的布一起起皺。
+export function printCloth(map) {
+  return fabricShader(new T.MeshPhysicalMaterial({ ...map && { map }, vertexColors: true, transparent: true, roughness: .75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'print' + !!map, { uniforms: {}, before: '', body: '', weave: '.04' })
 }
 
 export { sqrt, sin, cos, abs, max, min, PI }

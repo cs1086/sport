@@ -1,17 +1,19 @@
 // 3D 配件：帽子、飾品、手套和球棒。頭部座標以兩眼中間為原點，球棒沿 +Y 從握把到棒頭。
-import { Shape, TAU, clamp, lerp, ease, shade, blend, starPath, heartPath, circlePath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=3'
-import { scalp, armAt, torsoAt, chest, BONE, REST } from './body3d.js?v=3'
-import { surface, panel, bow, ribbonBow, both, steps, grow, GOLD, INK, W } from './wear3d.js?v=3'
+import { Shape, TAU, clamp, lerp, ease, shade, blend, starPath, heartPath, circlePath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=4'
+import * as T from 'three'
+import { scalp, armAt, torsoAt, BONE, REST } from './body3d.js?v=4'
+import { refit, shellAt } from './tailor.js?v=4'
+import { surface, panel, bow, ribbonBow, around, both, steps, grow, GOLD, INK, W } from './wear3d.js?v=4'
 
 // 這些帽子不壓住頭髮，髮量照常顯示。
 export const OPEN_HATS = ['headband', 'hairband', 'catears', 'bunny', 'bow', 'tiara', 'flowercrown', 'horns', 'visor', 'crown', 'minitop']
 // 帽緣高度 [正面, 側面, 背面]，以上的頭髮收進帽子裡。
-const LINES = { cap: [.083, .07, .052], backcap: [.076, .07, .066], beanie: [.074, .062, .05], catbeanie: [.074, .062, .05], bucket: [.094, .094, .094], cowboy: [.093, .093, .093], fedora: [.093, .093, .093], tophat: [.093, .093, .093], straw: [.095, .095, .095], sunhat: [.096, .096, .096],
-  helmet: [.088, .02, .012], pirate: [.088, .088, .088], wizard: [.094, .094, .094], witch: [.094, .094, .094], kabuto: [.09, .088, .06], crown: [.12, .12, .12], beret: [.106, .1, .098] }
+const LINES = { cap: [.06, .043, .028], backcap: [.052, .046, .04], beanie: [.074, .062, .05], catbeanie: [.074, .062, .05], bucket: [.094, .094, .094], cowboy: [.093, .093, .093], fedora: [.093, .093, .093], tophat: [.093, .093, .093], straw: [.095, .095, .095], sunhat: [.096, .096, .096],
+  helmet: [.07, .012, 0], pirate: [.088, .088, .088], wizard: [.094, .094, .094], witch: [.094, .094, .094], kabuto: [.09, .088, .06], crown: [.12, .12, .12], beret: [.106, .1, .098] }
 const BANDS = { headband: [.082, .126, .01], hairband: [.095, .133, .012], visor: [.081, .119, .011], tiara: [.108, .13, .012], flowercrown: [.106, .128, .012] }
 export function hatPress(tpl) {
   const line = LINES[tpl], flat = BANDS[tpl]
-  return { line: line && (a => { const c = cos(a); return c > 0 ? lerp(line[1], line[0], c * c) : lerp(line[1], line[2], c * c) }), bands: flat ? [flat] : [] }
+  return { deep: ['cap', 'backcap', 'helmet'].includes(tpl) ? -.004 : .002, line: line && (a => { const c = cos(a); return c > 0 ? lerp(line[1], line[0], c * c) : lerp(line[1], line[2], c * c) }), bands: flat ? [flat] : [] }
 }
 // 女裝點綴色常是白色，改用副色才有對比。
 const accent = c => c[3].toLowerCase() === '#ffffff' && c[4].toLowerCase() !== '#ffffff' ? c[4] : c[3]
@@ -50,7 +52,7 @@ export function pawMark(S, at, rot, size, tint, bucket = 'cloth') {
   for (const [x, y, r] of [[-.56, .16, .2], [-.2, .46, .21], [.2, .46, .21], [.56, .16, .2]]) S.ball(bucket, [x * size, y * size, 0], [r * size, r * size * 1.25, size * .1], { tint, n: 9, m: 6 })
   S.free()
 }
-const visor = (S, bucket, o) => brim(S, bucket, { from: -1.02, to: 1.02, n: 22, y: .082, inner: .124, out: .082, drop: .024, depth: 1.02, shape: a => .35 + .65 * cos(a * 1.42) ** .7, curl: a => -.05 * (sin(a) ** 2) * .5, ...o })
+const visor = (S, bucket, o) => brim(S, bucket, { from: -1.1, to: 1.1, n: 28, y: .082, inner: .124, out: .084, drop: .024, depth: 1.02, shape: a => .03 + .97 * max(0, cos(a * 1.42)) ** .62, curl: (a, v) => -.026 * sin(a) ** 2 * (.3 + .7 * v), ...o })
 const flowerAt = (S, at, r, tint, core = '#ffd83d') => {
   const [x, y, z] = at, a = Math.atan2(x, z)
   S.at(x, y, z, -.25, a, 0)
@@ -75,7 +77,7 @@ function cone(S, { h = .3, r = .118, bend = .1, base = .1, bucket = 'main', lean
 const buckleAt = (S, y, r, tint = GOLD) => { S.box('metal', [0, y, r], [.05, .038, .01], { tint }); S.box('cloth', [0, y, r + .005], [.028, .018, .006], { tint: INK }) }
 
 const HATS = {
-  cap(P) { capBase(P); visor(P.on('head'), 'main', { under: P.c[1] }); pawMark(P.on('head'), scalp(0, .98, .021), [-.52, 0, 0], .021, P.c[3]) },
+  cap(P) { capBase(P); visor(P.on('head'), 'main', { under: P.c[1] }); const q = scalp(0, 1.02, .0205); stiff(q, 0, 1.02 / 1.45); pawMark(P.on('head'), q, [-.36, 0, 0], .021, P.c[3]) },
   backcap(P) {
     const S = P.on('head'); capBase(P, true); S.at(0, 0, 0, 0, PI, 0); visor(S, 'main', { y: .066, under: P.c[1], z: -.002 }); S.free()
     S.at(0, .1, .1265, -.42); S.prism('cloth', [[-.036, -.018], [.036, -.018], [.03, .006], [.016, .02], [-.016, .02], [-.03, .006]], .004, { tint: '#2b2430' }); S.box('cloth', [0, -.0165, .004], [.078, .0105, .006], { tint: accent(P.c) }); S.free()
@@ -124,11 +126,13 @@ const HATS = {
     S.tube('metal', steps(-1.5, 1.5, 15).map(x => [r * sin(x), .115 + .012 * (1 - abs(x) / 1.35), r * cos(x)]), .004, { tint: c[3], n: 6, steps: 40, up: [0, 1, 0] })
   },
 }
+// 球帽正面兩片有硬襯：帽簷上方先直直往上，再往後彎到帽頂。
+const stiff = (q, a, v, back) => { const f = max(0, cos(back ? PI - a : a)) ** 1.5 * sin(PI * clamp(v * .92 + .04)) ** 1.2; q[2] += (back ? -1 : 1) * .013 * f; q[1] += .012 * f * (1 - v) }
 function capBase(P, back) {
   const S = P.on('head'), { c } = P
-  dome(S, 'main', .019, level(back ? 1.42 : 1.45, back ? 1.48 : 1.56), { m: 18, warp: (q, a, v) => { const seam = Math.exp(-((((a / (PI / 3)) % 1 + 1) % 1 - .5) ** 2) / .0012); q[0] *= 1 - .008 * seam * sin(v * PI); q[2] *= 1 - .008 * seam * sin(v * PI) } })
+  dome(S, 'main', .019, level(back ? 1.42 : 1.45, back ? 1.48 : 1.56), { m: 18, warp: (q, a, v) => { const seam = Math.exp(-((((a / (PI / 3)) % 1 + 1) % 1 - .5) ** 2) / .0012); q[0] *= 1 - .008 * seam * sin(v * PI); q[2] *= 1 - .008 * seam * sin(v * PI); stiff(q, a, v, back) } })
   S.ball('cloth', [0, .1975, -.002], [.011, .006, .011], { tint: c[1] })
-  for (let i = 0; i < 6; i++) { const a = PI / 6 + i * PI / 3; S.tube('cloth', steps(.12, 1.4, 9).map(p => scalp(a, p, .0195)), .0013, { tint: shade(c[1], .9), n: 4 }); const e = scalp(a + PI / 6, .78, .0198); S.ball('cloth', e, .0034, { tint: c[1], n: 6, m: 4 }) }
+  for (let i = 0; i < 6; i++) { const a = PI / 6 + i * PI / 3, line = level(back ? 1.42 : 1.45, back ? 1.48 : 1.56); S.tube('cloth', steps(.12, 1.4, 9).map(p => { const q = scalp(a, p, .0195); stiff(q, a, p / line(a), back); return q }), .0013, { tint: shade(c[1], .9), n: 4 }); const e = scalp(a + PI / 6, .78, .0198); S.ball('cloth', e, .0034, { tint: c[1], n: 6, m: 4 }) }
 }
 function knit(P) { const S = P.on('head'); dome(S, 'main', .024, level(1.18, 1.4), { ribs: .24, n: 72, tall: 1.05 }); S.sheet('main', 72, 5, (u, v) => { const a = -PI + TAU * u, p = lerp(1.02, 1.34, v) + .14 * (.5 - .5 * cos(a)), q = scalp(a, p, .034 + .006 * sin(PI * v) - .004 * (.5 + .5 * cos(a * 36))); return [...q, .84 + .16 * (.5 - .5 * cos(a * 36))] }, { wrap: true, uv: (u, v) => [(u - .5) * .8, v * .04] }) }
 const ribbon = (S, h, y0, y1, tint, bucket = 'cloth') => { const row = (y, k) => { const r = lerp(.098, .124, clamp((h - .012 - y) / (h - .106))) + k; return [y, r, r * 1.05] }; S.loft(bucket, [row(y1, .001), row(y1 - .002, .0042), row(y0 + .002, .0042), row(y0, .001)], { n: 44, tint }) }
@@ -142,7 +146,7 @@ export function helmet(P, c, mark = true) {
   const edge = a => 1.345 + .32 * ease(abs(sin(a)), .55, .95) * (cos(a) > -.5 ? 1 : .6) + .42 * ease(-cos(a), .3, 1)
   dome(S, 'main', .032, edge, { n: 48, m: 20 })
   both(s => {
-    S.sheet('main', 12, 10, (u, v) => { const x = lerp(-1, 1, u), y = lerp(.07, -.062, v), w = .058 * sqrtc(1 - ((v - .38) / .72) ** 2 * .9); return [s * (.146 + .014 * sin(PI * v) - .012 * x * x), y, -.002 + x * w] })
+    S.sheet('main2', 12, 10, (u, v) => { const x = lerp(-1, 1, u), y = lerp(.07, -.062, v), w = .058 * sqrtc(1 - ((v - .38) / .72) ** 2 * .9); return [s * (.146 + .014 * sin(PI * v) - .012 * x * x), y, -.002 + x * w] })
     S.ball('cloth', [s * .163, -.008, .002], [.004, .02, .02], { tint: INK, n: 14, m: 8 }); S.ring('gloss', [s * .162, -.008, .002], .022, .0035, { tint: shade(c[1], .9), rot: [0, 0, PI / 2], n: 22, m: 6 })
     for (let i = 0; i < 3; i++) { const q = scalp(s * (.9 + i * .42), .72, .0325); S.ball('cloth', q, [.0085, .0035, .0085], { tint: INK, n: 8, m: 5 }) }
   })
@@ -190,44 +194,65 @@ const rimAt = (S, s, tint) => S.tube('metal', [...circlePath(1, 16), [1, 0], cir
 
 // ---------- 頸部 ----------
 
-// 從後頸繞過肩頸、垂到胸前的路徑。low 是最低點的高度。
-const front = (g, x, y, lift) => { const [rx, rz, z] = torsoAt(g, y), k = clamp(x / (rx + lift), -.99, .99), p = [x, y, z + (rz + lift) * Math.sqrt(1 - k * k)]; chest(g, p, Math.asin(k), y, true); return p }
-const drape = (g, low, lift, { n = 34, w = .074, sharp = 1.25 } = {}) => steps(-PI, PI, n).map(t => {
-  const k = cos(t), x = w * (g === 'f' ? .86 : 1) * sin(t)
-  if (k <= 0) return [x * 1.04, .608 + .004 * -k, -.004 + (g === 'f' ? .06 : .068) * k]
-  const y = lerp(.608, low, k ** sharp), p = front(g, x * (1 + .16 * sin(PI * k)), min(y, .592), lift)
-  return [p[0], y, lerp(-.004, p[2], ease(k, 0, .42))]
-})
-const beadsOn = (S, bucket, pts, r, tint, o = {}) => pts.slice(0, -1).forEach((p, i) => S.ball(bucket, p, r * (o.size?.(i, pts.length) ?? 1), { tint: typeof tint === 'function' ? tint(i) : tint, n: 9, m: 6 }))
+// 項鍊、獎牌、毛巾直接用真人身上的位置畫（P.on('real')，單位公尺），壓在最外面那件衣服上。
+const V3 = p => new T.Vector3(p[0], p[1], p[2]), minus = (a, b) => a.map((v, i) => v - b[i])
+const surfaceOf = P => {
+  const top = P.top, chest = refit(P.fit, top ? 'front' : 'under', 0, top ? { torso: top } : {})
+  return { chest, neck: (t, d, l) => P.fit.neckPoint(t, d, l + (top ? shellAt(P.fit, top, t, d) * ease(d, -.014, .004) + .0014 : .0015)), side: (a, y, l) => P.fit.torsoPoint(a, y, l + (top ? 0 : .002), top?.grid) }
+}
+// 一條線上的位置、法線和方向，用來排珠子、鍊子和緞帶。
+const track = list => list.map((q, i) => { const n = V3(minus(q.up, q.p)).normalize(), d = V3(minus(list[min(list.length - 1, i + 1)].p, list[max(0, i - 1)].p)).normalize(), b = new T.Vector3().crossVectors(n, d).normalize(); return { p: q.p, n, d, b } })
+// 從後頸繞過鎖骨垂到胸前，low 是最低點。
+const necklace = (P, low, { n = 60, lift = .003, bow: sharp = 1.4, turn = 1.2, out = .016 } = {}) => {
+  const { chest, neck } = surfaceOf(P), at = (a, l) => {
+    const s = a < 0 ? -1 : 1, u = abs(a) / (PI / 2)
+    if (u >= 1) return neck(s * lerp(turn, PI, u - 1), lerp(out, .004, u - 1), l)
+    const c = neck(s * turn, out, l), x = c[0] * sin(u * PI / 2), y = low + (c[1] - .94 - low) * sin(u * PI / 2) ** sharp, q = chest(x, y, l)
+    return q.map((v, i) => lerp(v, c[i], ease(u, .82, 1)))
+  }
+  return track(steps(-PI, PI, n + 1).map(a => ({ p: at(a, lift), up: at(a, lift + .01) })))
+}
+const place = (S, { p, n, d, b }, lift = 0, spin = 0) => { const m = new T.Matrix4().makeBasis(b, d, n).setPosition(p[0] + n.x * lift, p[1] + n.y * lift, p[2] + n.z * lift); S.pin = spin ? m.multiply(new T.Matrix4().makeRotationY(spin)) : m; return S }
+const lying = (S, P, x, y, lift = 0, turn = 0) => { const { chest } = surfaceOf(P), p = chest(x, y, .002), n = V3(minus(chest(x, y, .012), p)).normalize(), d = new T.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(), b = new T.Vector3().crossVectors(d, n).normalize(); S.pin = new T.Matrix4().makeBasis(b, d, n).setPosition(p[0] + n.x * lift, p[1] + n.y * lift, p[2] + n.z * lift).multiply(new T.Matrix4().makeRotationZ(turn)); return S }
+const ribbonOn = (S, line, w, { tint = '#fff', bucket = 'cloth', lift = .001, wave = 0 } = {}) => S.sheet(bucket, 6, line.length - 1, (u, v, i, j) => { const { p, n, b } = line[j], x = (u - .5) * (typeof w === 'function' ? w(v) : w), h = lift + .0016 * sin(PI * u) + wave * sin(u * 7 + v * 5); return [p[0] + b.x * x + n.x * h, p[1] + b.y * x + n.y * h, p[2] + b.z * x + n.z * h, .94 + .06 * sin(PI * u)] }, { tint, uv: (u, v) => [u * .05, v * .6] })
+const beadsOn = (S, bucket, line, r, tint, o = {}) => line.slice(0, -1).forEach(({ p, n }, i) => { const k = r * (o.size?.(i, line.length) ?? 1); S.ball(bucket, [p[0] + n.x * k, p[1] + n.y * k, p[2] + n.z * k], k, { tint: typeof tint === 'function' ? tint(i) : tint, n: o.n ?? 10, m: o.m ?? 7 }) })
+const cord = (S, line, r, o) => S.tube(o.bucket ?? 'metal', line.map(({ p, n }) => [p[0] + n.x * r, p[1] + n.y * r, p[2] + n.z * r]), r, { n: 7, steps: line.length, up: [0, 1, 0], ...o })
 const NECKS = {
-  chain(P) { const S = P.on('torso'), pts = drape(P.g, .43, .03, { n: 44 }); for (let i = 0; i < pts.length - 1; i++) { const p = pts[i], q = pts[i + 1]; S.at(...p, 0, Math.atan2(p[0], p[2]), Math.atan2(q[1] - p[1], (q[0] - p[0]) * (p[2] > 0 ? 1 : -1)) + PI / 2); S.ring('metal', [0, 0, 0], .0098, .0038, { tint: P.c[0], rot: [PI / 2, i % 2 ? 1.1 : 0, 0], n: 12, m: 6, sy: 1.25 }); S.free() } S.ball('metal', front(P.g, 0, .425, .038), .015, { tint: P.c[0] }) },
-  medal(P) {
-    const S = P.on('torso'), { c, g } = P, tint = c[4] === c[0] || c[4] === W ? '#d63c3a' : c[4], w = .066 * (g === 'f' ? .9 : 1)
-    both(s => S.sheet('cloth', 3, 14, (u, v) => { const y = lerp(.604, .4, v), x = s * (lerp(w, .012, v ** .9) + (u - .5) * s * .026), p = front(g, x, min(y, .592), .026); return [p[0], y, lerp(.01, p[2], ease(v, 0, .2))] }, { tint }))
-    S.tube('cloth', steps(-1.5, 1.5, 9).map(a => [w * sin(a), .607, -.002 - .066 * cos(a)]), .012, { tint, flat: .2, n: 8, up: [0, 1, 0] })
-    S.at(...front(g, 0, .365, .036)); S.prism('metal', circlePath(.046, 30), .013, { tint: GOLD, bevel: .005 }); S.prism('main', circlePath(.035, 26), .018, { bevel: .003 }); S.prism('metal', starPath(.021), .024, { tint: GOLD, bevel: .003 }); S.free()
+  chain(P) {
+    const S = P.on('real'), line = necklace(P, .415, { n: 66, lift: .002 })
+    line.slice(0, -1).forEach((q, i) => { place(S, q, .0042, i % 2 ? 1.15 : 0); S.ring('metal', [0, 0, 0], .0056, .0021, { tint: P.c[0], rot: [PI / 2, 0, 0], n: 14, m: 7, sy: 1.5 }) })
+    S.free(); lying(S, P, 0, .402, .008); S.ball('metal', [0, 0, 0], .0125, { tint: P.c[0], n: 16, m: 12 }); S.free()
   },
-  bowtie(P) { const S = P.on('torso'); S.at(...front(P.g, 0, .562, .032)); both(s => S.ball('main', [s * .032, 0, 0], [.03, .021, .012], { n: 12, m: 8, warp: a => 1 - .4 * Math.exp(-(((a + s * PI / 2) / .7) ** 2)) })); S.ball('main', [0, 0, .004], [.01, .012, .01], {}); S.free() },
-  tie(P) { const S = P.on('torso'), { g } = P; panel(S, 'main2', g, { a: [v => -.045 - .1 * v * (v > .9 ? (1 - v) * 10 : 1), v => .045 + .1 * v * (v > .9 ? (1 - v) * 10 : 1)], y: [.545, .13], lift: .034, nu: 4, nv: 18, thick: .004 }); S.ball('main', front(g, 0, .562, .03), [.019, .017, .014], {}); S.tube('main', drape(g, .572, .02, { n: 24 }), .0075, { n: 6, flat: .7, steps: 60, up: [0, 1, 0] }) },
+  medal(P) {
+    const S = P.on('real'), { c } = P, tint = c[4] === c[0] || c[4] === W ? '#d63c3a' : c[4], line = necklace(P, .372, { n: 64, bow: 1.05, out: .02 })
+    ribbonOn(S, line, .025, { tint }); ribbonOn(S, line, .0065, { tint: W, lift: .0022 })
+    lying(S, P, 0, .338, .006); S.prism('metal', circlePath(.034, 40), .0075, { tint: GOLD, bevel: .0026 }); S.prism('main', circlePath(.0262, 36), .0098, { bevel: .0016 }); S.prism('metal', starPath(.0168), .013, { tint: GOLD, bevel: .002 }); S.ring('metal', [0, .036, 0], .006, .0016, { tint: GOLD, rot: [PI / 2, 0, 0], n: 16 }); S.free()
+  },
+  bowtie(P) { const S = P.on('real'), y = P.g === 'f' ? .535 : .54; lying(S, P, 0, y, .012); both(s => S.ball('main', [s * .03, 0, 0], [.027, .0195, .0105], { n: 16, m: 10, warp: a => 1 - .42 * Math.exp(-(((a + s * PI / 2) / .7) ** 2)) })); S.ball('main', [0, 0, .004], [.0095, .0115, .0095], { n: 12, m: 8 }); S.free(); cord(S, necklace(P, y, { n: 40, bow: 1, out: .006, turn: 1 }), .0036, { bucket: 'main', flat: .6 }) },
+  tie(P) {
+    const S = P.on('real'), { chest } = surfaceOf(P), y0 = P.g === 'f' ? .53 : .535, long = track(steps(0, 1, 22).map(v => { const y = lerp(y0 - .018, .125, v); return { p: chest(0, y, .005), up: chest(0, y, .015) } }))
+    ribbonOn(S, long, v => (v > .93 ? lerp(.073, .004, (v - .93) / .07) : lerp(.029, .073, v ** .8)), { bucket: 'main2', lift: .002 })
+    lying(S, P, 0, y0 - .004, .006); S.sheet('main2', 10, 5, (u, v) => { const k = 2 * u - 1, h = lerp(.0205, .0135, v); return [k * h, lerp(.016, -.017, v), .011 * Math.sqrt(max(0, 1 - k * k))] }); S.free()
+    cord(S, necklace(P, y0 + .008, { n: 44, bow: 1, out: .006, turn: 1 }), .0055, { bucket: 'main', flat: .55 })
+  },
   towel(P) {
-    const S = P.on('torso'), { g } = P, w = g === 'f' ? .074 : .086
-    S.tube('main', steps(-1.72, 1.72, 13).map(a => [w * 1.02 * sin(a), .6 - .012 * cos(a), -.004 - .084 * cos(a)]), .026, { flat: .55, n: 12, steps: 34, up: [0, 1, 0] })
-    both(s => {
-      S.sheet('main2', 6, 14, (u, v) => { const y = lerp(.6, .2, v), x = s * (w + .012 * v) + (u - .5) * .074, p = front(g, x, min(y, .59), .03 + .006 * sin(PI * u)); return [x, y, lerp(.02, p[2], ease(v, 0, .16)), .9 + .1 * sin(u * 9 + v * 4)] })
-      for (const y of [.236, .222]) S.sheet('cloth', 5, 1, (u, v) => front(g, s * (w + .011) + (u - .5) * .075, y - v * .007, .0385), { tint: accent(P.c) })
-    })
+    const S = P.on('real'), { chest, neck } = surfaceOf(P), side = P.g === 'f' ? .078 : .088, at = (v, l) => { const s = v < 0 ? -1 : 1, k = abs(v); if (k < .4) return neck(s * lerp(PI, 1.32, k / .4) + (s < 0 ? TAU : 0), .02, l); const q = chest(s * (side + .012 * (k - .4)), lerp(.555, .2, (k - .4) / .6), l), c = neck(s * 1.32, .02, l); return q.map((x, i) => lerp(c[i], x, ease(k, .4, .52))) }
+    const line = track(steps(-1, 1, 56).map(v => ({ p: at(v, .004), up: at(v, .014) })))
+    ribbonOn(S, line, .078, { bucket: 'main2', lift: .003, wave: .0022 })
+    for (const k of [1, 2]) for (const part of [line.slice(k, k + 2), line.slice(-k - 2, -k)]) ribbonOn(S, part, .079, { tint: accent(P.c), lift: .0055 })
   },
   headphones(P) {
-    const S = P.on('torso'), { c, g } = P, k = g === 'f' ? .88 : 1
-    S.tube('main', [[-.075, .566, .078], [-.1, .592, .03], [-.088, .61, -.045], [0, .616, -.088], [.088, .61, -.045], [.1, .592, .03], [.075, .566, .078]].map(([x, y, z]) => [x * k, y, z * k]), .0115, { flat: .62, n: 9, steps: 44, up: [0, 1, 0] })
-    both(s => { S.at(s * .068 * k, .538, .112 * k, -.5, s * .5, 0); S.prism('main', circlePath(.041, 24), .03, { bevel: .008 }); S.prism('gloss', circlePath(.027, 22), .04, { tint: accent(c), bevel: .006 }); S.free() })
+    const S = P.on('real'), { c } = P, { neck } = surfaceOf(P)
+    const band = track(steps(.74, TAU - .74, 40).map(t => ({ p: neck(t, .022, .009), up: neck(t, .022, .02) })))
+    cord(S, band, .0085, { bucket: 'main', flat: .7, n: 10 }); cord(S, band.slice(8, -7), .0098, { bucket: 'cloth', flat: .62, tint: accent(c), n: 10 })
+    both(s => { const p = neck(s * .66, .05, .012), n = V3(minus(neck(s * .66, .05, .03), p)).normalize(), d = new T.Vector3(-s * .35, .9, .1).addScaledVector(n, -(-s * .35 * n.x + .9 * n.y + .1 * n.z)).normalize(), b = new T.Vector3().crossVectors(d, n); S.pin = new T.Matrix4().makeBasis(b, d, n).setPosition(...p); S.prism('cloth', circlePath(.036, 30, 1.12), .016, { tint: shade(c[1], .6), bevel: .006 }); S.pin.multiply(new T.Matrix4().makeTranslation(0, 0, .012)); S.prism('main', circlePath(.033, 30, 1.1), .016, { bevel: .006 }); S.prism('gloss', circlePath(.02, 24), .021, { tint: accent(c), bevel: .003 }); S.free() })
   },
-  dogtag(P) { const S = P.on('torso'); beadsOn(S, 'metal', drape(P.g, .4, .026, { n: 72 }), .0034, '#cfd4dc'); for (const k of [0, 1]) { S.at(...front(P.g, .008 * k, .374 - k * .012, .03 + k * .006), 0, 0, k * .25); S.prism('main', roundRect(.017, .028, .013), .005, { bevel: .0016 }); S.free() } },
-  pearls(P) { beadsOn(P.on('torso'), 'gloss', drape('f', .515, .026, { n: 38, sharp: 1.05 }), .0115, P.c[0] === '#f6f5f1' ? '#fdf8f2' : P.c[0], { size: (i, n) => .74 + .46 * cos((i / n - .5) * TAU * .5) ** 2 }) },
+  dogtag(P) { const S = P.on('real'); beadsOn(S, 'metal', necklace(P, .4, { n: 120, bow: 1.15, lift: .001 }), .0019, '#cfd4dc', { n: 7, m: 5 }); for (const k of [0, 1]) { lying(S, P, .006 * k, .374 - k * .008, .003 + k * .0032, k * .22); S.prism('main', roundRect(.0135, .0225, .0105), .003, { bevel: .001 }); S.free() } },
+  pearls(P) { beadsOn(P.on('real'), 'gloss', necklace(P, .497, { n: 46, bow: 1.7 }), .0072, P.c[0] === '#f6f5f1' ? '#fdf8f2' : P.c[0], { size: (i, n) => .74 + .46 * cos((i / n - .5) * TAU * .5) ** 2, n: 14, m: 10 }) },
   choker(P) { const S = P.on('torso'); S.loft('main', [[.634, .0545, .0555, .003], [.632, .057, .058, .003], [.614, .058, .059, .002], [.612, .0555, .0565, .002]], { n: 28 }); S.ball('gloss', [0, .612, .066], [.009, .012, .007], { tint: accent(P.c) }); S.ring('metal', [0, .612, .064], .0115, .0024, { tint: GOLD, rot: [PI / 2, 0, 0], n: 16 }) },
   ribbon(P) { const S = P.on('torso'); S.at(...surface('f', 0, .548, .038)); bowMain(S, .052, P.c); S.free() },
   scarf(P) { const S = P.on('torso'), { g } = P; S.ring('main', [0, .592, .004], .082, .031, { n: 36, m: 10, flat: 1, sy: .98 }); S.ring('main', [0, .572, .006], .096, .024, { n: 36, m: 9, sy: .94 }); S.tube('main', [[.05, .575, .088], surface(g, .3, .46, .036), surface(g, .28, .32, .036), surface(g, .3, .2, .036)], [.026, .036, .038, .038], { flat: .3, n: 9, steps: 18, up: [0, 0, 1] }); for (let i = 0; i < 6; i++) { const p = surface(g, .3 + (i - 2.5) * .06, .19, .036); S.tube('cloth', [p, [p[0], p[1] - .03, p[2]]], .0035, { tint: P.c[0], n: 5 }) } },
-  pendant(P) { const S = P.on('torso'); S.tube('metal', drape('f', .44, .024, { n: 30 }), .0026, { tint: GOLD, n: 5, steps: 90, up: [0, 1, 0] }); S.at(...front('f', 0, .42, .03)); S.prism('main', heartPath(.022, 26), .016, { bevel: .006 }); rim(S, heartPath(.0235, 26), .0022, GOLD, 'metal'); S.free() },
+  pendant(P) { const S = P.on('real'); cord(S, necklace(P, .438, { n: 70, bow: 1.25, lift: .001 }), .0014, { tint: GOLD }); lying(S, P, 0, .42, .005); S.prism('main', heartPath(.0165, 30), .009, { bevel: .0035 }); rim(S, heartPath(.0178, 30), .0016, GOLD, 'metal'); S.free() },
 }
 
 // ---------- 背部 ----------
@@ -263,8 +288,24 @@ const flutter = (S, s, points, z, { tint = '#fff', rim: border, veins, scallop =
   for (const u of veins) S.tube('cloth', steps(.06, .93, 6).map(v => { const p = at(u, v); return [p[0], p[1], p[2] + .001] }), .0032, { tint: border, n: 5, flat: .6 })
 }
 const BACKS = {
-  cape(P) { const { c, g } = P; P.capes.push({ tint: '#fff', len: g === 'f' ? .62 : .94, wide: g === 'f' ? .4 : .5, bucket: 'main2' }); const S = P.on('torso'); S.tube('metal', steps(-.5, .5, 9).map(a => { const p = surface(g, a, .548 - .02 * cos(a * 3), .036); return p }), .0045, { tint: accent(c), n: 6, up: [0, 1, 0] }); both(s => S.ball('metal', surface(g, s * .56, .55, .038), [.014, .014, .009], { tint: accent(c) })); if (g === 'f') S.ball('main', [0, .52, -.13], [.1, .08, .05], { n: 16, m: 10 }); else S.loft('main2', [[.616, ...grow(g, .612, .026)], [.596, ...grow(g, .594, .034)], [.568, ...grow(g, .568, .038)], [.53, ...grow(g, .53, .039)], [.49, ...grow(g, .49, .038)]], { n: 34, from: .72, to: TAU - .72, warp: (p, a) => .94 + .06 * cos(a * 14) }) },
-  backpack(P) { const { c, g } = P, S = P.on('torso'), w = g === 'f' ? .2 : .26, h = g === 'f' ? .24 : .33; S.box('main', [0, .31, -.215], [w, h, .13], { bevel: .038 }); S.box('main', [0, .25, -.292], [w * .72, h * .44, .045], { bevel: .016 }); S.box('cloth', [0, .31 + h * .28, -.284], [w * .7, .008, .006], { tint: accent(c) }); S.tube('cloth', [[-.03, .31 + h / 2, -.2], [0, .345 + h / 2, -.2], [.03, .31 + h / 2, -.2]], .006, { tint: c[1], n: 6 }); both(s => { S.tube('cloth', [[s * .08, .47, -.14], [s * .1, .56, -.05], surface(g, s * .55, .5, .034), surface(g, s * .72, .36, .034), surface(g, s * 1.5, .22, .034), [s * .1, .19, -.15]], .017, { tint: shade(c[0], .72), flat: .3, n: 8, steps: 30, up: [1, 0, 0] }); S.ball('metal', surface(g, s * .56, .44, .042), [.01, .01, .006], { tint: accent(c) }) }) },
+  cape(P) { // 披風：肩上一圈披領，胸前用鍊子扣住
+    const { c, g } = P, long = g === 'f' ? .62 : .94
+    P.capes.push({ tint: '#fff', len: long, wide: g === 'f' ? .42 : .52, bucket: 'main2' })
+    around(P, 'main2', [[.082, .0215], [.081, .0245], [.055, .024], [.02, .0205], [-.004, .0205], [-.02, .0175], [-.0215, .0145]], { from: .8, to: TAU - .8, n: 84, tint: '#fff', warp: (q, u, v, j) => { q[2] += .0016 * cos(q[0] * 17) * (j < 4 ? 1 : 0) } })
+    const S = P.on('real'), { chest, neck } = surfaceOf(P), pin = s => neck(s * .92, .03, .02), a = pin(-1), b = pin(1), low = chest(0, .475, .014)
+    S.tube('metal', steps(-1, 1, 11).map(t => { const k = 1 - t * t; return [lerp(a[0], b[0], (t + 1) / 2), lerp((a[1] + b[1]) / 2, low[1], k), lerp(a[2], low[2], k ** .8)] }), .0034, { tint: accent(c), n: 7, steps: 40, up: [0, 1, 0] })
+    both(s => { const p = pin(s); S.ball('metal', p, [.014, .014, .009], { tint: accent(c), n: 16, m: 10 }); S.ball('gloss', [p[0], p[1], p[2] + .006], [.0068, .0068, .005], { tint: c[1], n: 12, m: 8 }) })
+  },
+  backpack(P) {
+    const { c, g } = P, S = P.on('torso'), w = g === 'f' ? .2 : .26, h = g === 'f' ? .24 : .33
+    S.box('main', [0, .31, -.215], [w, h, .13], { bevel: .038 }); S.box('main', [0, .25, -.292], [w * .72, h * .44, .045], { bevel: .016 }); S.box('cloth', [0, .31 + h * .28, -.284], [w * .7, .008, .006], { tint: accent(c) }); S.tube('cloth', [[-.03, .31 + h / 2, -.2], [0, .345 + h / 2, -.2], [.03, .31 + h / 2, -.2]], .006, { tint: c[1], n: 6 })
+    const R = P.on('real'), { chest, neck, side } = surfaceOf(P), x = g === 'f' ? .082 : .098
+    both(s => {
+      const at = l => [neck(s * (PI - .52), .075, l + .006), neck(s * 2.35, .06, l), neck(s * 1.62, .05, l), neck(s * 1.12, .052, l), chest(s * x, .47, l), chest(s * (x + .004), .41, l), chest(s * (x + .02), .34, l), side(s * 1.3, .27, l), side(s * 1.9, .22, l), side(s * 2.45, .19, l + .004)], smoothed = l => { const curve = new T.CatmullRomCurve3(at(l).map(V3)); return steps(0, 1, 44).map(t => curve.getPoint(t).toArray()) }, a = smoothed(.005), b = smoothed(.016), line = track(a.map((p, i) => ({ p, up: b[i] })))
+      ribbonOn(R, line, v => lerp(.036, .02, ease(v, .55, .75)), { tint: shade(c[0], .72), lift: .004 }); ribbonOn(R, line.slice(3, 26), .024, { tint: shade(c[0], .9), lift: .0068 })
+      place(R, line[27], .008); R.box('cloth', [0, 0, 0], [.03, .017, .005], { tint: '#26232b', bevel: .0015 }); R.free()
+    })
+  },
   angelwings: P => wings(P, (S, s) => feathered(S, s, '#ffffff', P.c[1], P.g === 'f' ? .98 : 1.1)),
   demonwings: P => wings(P, (S, s) => membrane(S, s, [[.42, .33], [.5, .1], [.42, -.1], [.25, -.2]], { claw: P.c[3], size: 1.02 })),
   dragonwings: P => wings(P, (S, s) => { membrane(S, s, [[.4, .42], [.56, .2], [.52, -.04], [.36, -.2], [.2, -.25]], { claw: P.c[3], size: 1.12 }); for (let i = 0; i < 4; i++) S.tube('metal', [[s * (.03 + i * .042), .03 + i * .042, -.02], [s * (.025 + i * .042), .075 + i * .046, -.034]], [.009, .001], { tint: P.c[3], n: 6 }) }),

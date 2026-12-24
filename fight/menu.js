@@ -1,7 +1,7 @@
-import { roster } from './roster.js?v=9'
-import {unlock,play,setSound} from './sound.js?v=9'
-import {$,square,icon,toast} from './ui.js?v=9'
-import {connectRoom,roomCode} from './online.js?v=9'
+import { roster } from './roster.js?v=10'
+import {unlock,play,setSound} from './sound.js?v=10'
+import {$,square,icon,toast} from './ui.js?v=10'
+import {connectRoom,roomCode} from './online.js?v=10'
 
 let mode='cpu',side=0,level=1,sound=true
 let connection,room,session
@@ -15,9 +15,9 @@ if(invited && roomCode.test(invited)){
   joinCode.value=invited
 }
 // Keep the menu responsive while the browser downloads the WebGL engine.
-const arenaModule=import('./play.js?v=9').catch(error=>({error}))
+const arenaModule=import('./play.js?v=10').catch(error=>({error}))
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時照常對戰。
-const closet=import('../closet/reward.js?v=3').catch(()=>null)
+const closet=import('../closet/reward.js?v=4').catch(()=>null)
 let matchKey='',shop=null,chip=null
 const look=()=>shop?.look()
 try{sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off'}catch{}

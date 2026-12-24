@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport34'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport34'
+import {rosters} from './rosters.js?v=sport35'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport35'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math
@@ -320,6 +320,19 @@ function clubFaces(team){
   loadFaces(teams[team].name.toLowerCase(),complexions[team])
   return complexions[team]
 }
+// The portrait sheet of a club, for the realistic athletes. Landmarks are in
+// the 1254 px contact sheet; the canvas has a white margin on the right.
+export async function faceSheet(team) {
+  const material=clubFaces(team)
+  return await material.userData.ready&&{map:material.map,size:[1320,1254]}
+}
+export const rosterOf=team=>teams[team].roster
+// The four officials share the first portrait sheet, two by two.
+export async function officialSheet() {
+  loadFaces('portraits',complexion)
+  return await complexion.userData.ready&&{map:complexion.map,size:[1320,1254]}
+}
+export const officialFace=base=>({...faces[(base+4)%faces.length],hair:0x221a1b})
 export function loadPlayerMaps(redraw) {
   repaint=redraw
   loadFaces('portraits',complexion)
@@ -1619,7 +1632,7 @@ export function makePlayer(team,number) {
     for(const part of parts)if(part)part.material=material
     grip?.hand.traverse(o=>{if(o.isMesh)o.material=material})
   }
-  const api={root,update,uniformFor,releasePoint,body,hips,face,helmet,club,glove,sides,build,shoulder,hollow,trail:0,streak:[1,.9,.7],detail,get grip(){return grip?.hand}}
+  const api={root,update,uniformFor,releasePoint,body,hips,face,helmet,club,glove,sides,build,shoulder,hollow,trail:0,streak:[1,.9,.7],detail,get grip(){return grip?.hand},get guarded(){return cage.visible}}
   update()
   return api
 }

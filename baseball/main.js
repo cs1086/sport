@@ -1,18 +1,18 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport34';
-import * as field from './ballpark.js?v=sport34';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport34';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport34';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport34';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport34';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport34';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport34';
-import {leaderboard} from './rankings.js?v=sport34';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport34';
-import { receiveFrames, streamVersion } from './stream.js?v=sport34';
-import { installReplay } from './replay.js?v=sport34';
-import { createHighlights } from './highlights.js?v=sport34';
-import { gameSlots } from './season-game.mjs?v=sport34';
-import { localGameSocket } from './local-game.js?v=sport34';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport35';
+import * as field from './ballpark.js?v=sport35';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport35';
+import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport35';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport35';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport35';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport35';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport35';
+import {leaderboard} from './rankings.js?v=sport35';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport35';
+import { receiveFrames, streamVersion } from './stream.js?v=sport35';
+import { installReplay } from './replay.js?v=sport35';
+import { createHighlights } from './highlights.js?v=sport35';
+import { gameSlots } from './season-game.mjs?v=sport35';
+import { localGameSocket } from './local-game.js?v=sport35';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -72,11 +72,11 @@ const setTempo=v=>{
 };
 $('#tempo').onclick=()=>setTempo(!pace);
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
-const closet=document.querySelector('link[href*=home-link]')?import('../closet/reward.js?v=3').catch(()=>null):Promise.resolve(null);
+const closet=document.querySelector('link[href*=home-link]')?import('../closet/reward.js?v=4').catch(()=>null):Promise.resolve(null);
 let shop=null;
 const myLook=()=>shop?.look();
 // 商城買的造型穿上場：3D 紙娃娃和上場動畫，載入前先用原本的球員。
-const wardrobe=closet.then(m=>m&&Promise.all([import('../closet/avatar.js?v=3'),import('../closet/entrance.js?v=3')])).catch(()=>null);
+const wardrobe=closet.then(m=>m&&Promise.all([import('../closet/avatar.js?v=4'),import('../closet/entrance.js?v=4')])).catch(()=>null);
 let staging=null,stage=null;
 const dressUp=()=>field.dressPlayers({
   me:shop?{look:shop.look(),name:playerName(),number:career.current.number}:null,
@@ -88,7 +88,7 @@ Promise.all([closet,wardrobe]).then(([m,parts])=>{
   const [avatar,entrance]=parts;
   staging=entrance;
   stage=entrance.createStage(()=>send({type:'input',act:'skip'}));
-  field.dressPlayers({module:{createAvatar:avatar.createAvatar,kit:avatar.kit,printed:avatar.printed,stage:avatar.stage,shot:entrance.shot}});
+  field.dressPlayers({module:{createAvatar:avatar.createAvatar,prepare:avatar.prepare,isReady:avatar.isReady,kit:avatar.kit,printed:avatar.printed,stage:avatar.stage,shot:entrance.shot,squad:()=>import('../closet/squad.js?v=4')}});
   dressUp();
   m.subscribe(dressUp);
 });
@@ -564,7 +564,7 @@ async function enter(type,code,custom){
     pending(true);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport34');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport35');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
