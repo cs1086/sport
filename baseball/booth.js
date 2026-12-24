@@ -1,4 +1,6 @@
-import { calls, plateCalls } from './calls.js?v=sport38'
+import { plateCalls } from './calls.js?v=sport39'
+import { ANNOUNCERS } from './announcers.js?v=sport39'
+import { venue, VENUES } from './venues.mjs?v=sport39'
 
 // One short field call per ruling. A steal may continue after that ruling.
 // Do not call a foul at contact, or repeat a call when the steal ends.
@@ -46,8 +48,7 @@ export function commentary(before, state, variant = false) {
   if (phase === 'over') {
     if(score[0]===score[1])return 'draw'
     const winner=score[1]>score[0]?1:0
-    const club=state.clubs?.[winner]??winner
-    return club===0?'away':club===1?'win':null
+    return ['away','win','falcons','thunder'][state.clubs?.[winner]??winner]??null
   }
   if (phase === 'ready') {
     if (before.batting !== batting) return batting && state.inning === state.innings ? 'last' : 'change'
@@ -61,7 +62,7 @@ export function commentary(before, state, variant = false) {
     if (state.bunted) return 'bunt'
     if (message === '平飛球') return 'line'
     if (state.ballPath?.range > 85 && message === '高飛球') return 'deep'
-    if (state.contactReport?.quality > 72) return variant ? 'solid' : 'solid2'
+    if (state.contactReport?.quality > 72) return 'solid'
     if (message === '滾地球' && state.ballPath?.range < 42) return 'ground'
     return message === '高飛球' ? 'fly' : 'contact'
   }
@@ -71,13 +72,13 @@ export function commentary(before, state, variant = false) {
       const walkoff = batting === 1 && state.inning >= state.innings && before.score[0] === before.score[1]
       return walkoff ? 'walkoffIbb' : 'loadedIbb'
     }
-    return variant ? 'ibbAlt' : 'ibb'
+    return 'ibb'
   }
   if (message.includes('觸身球')) return 'hitByPitch'
   if (message.includes('閃過') && !message.includes('保送') && !state.stealReport) return 'dodge'
   if (message.includes('場內全壘打')) return 'inpark'
   const runs = score[batting] - before.score[batting]
-  if (message.includes('全壘打')) return runs === 4 ? 'slam' : variant ? 'hr' : 'hr2'
+  if (message.includes('全壘打')) return runs === 4 ? 'slam' : 'hr'
   if (message.includes('盜壘失敗')) return message.includes('三振') ? 'punch' : 'caught'
   if (message.includes('盜壘成功')) return 'stolen'
   if (message.includes('三殺')) return 'tp'
@@ -89,14 +90,14 @@ export function commentary(before, state, variant = false) {
   }
   if (message.includes('牽制出局')) return 'picked'
   if (message.includes('安全回壘') || message.includes('失誤上壘')) return 'safe'
-  if (message.includes('三振')) return !state.swung && !state.bunted ? 'looking' : variant ? 'strikeout' : 'strikeout2'
+  if (message.includes('三振')) return !state.swung && !state.bunted ? 'looking' : 'strikeout'
   if (message.includes('保送')) return 'walk'
   if (message.includes('犧牲')) return 'sac'
-  if (message.includes('界外')) return variant ? 'foul' : 'foul2'
-  if (message.includes('接殺')) return variant ? 'catch' : 'catch2'
+  if (message.includes('界外')) return 'foul'
+  if (message.includes('接殺')) return 'catch'
   if (message.includes('二壘安打')) return 'double'
   if (message.includes('三壘安打')) return 'triple'
-  if (message.includes('安打')) return variant ? 'single' : 'single2'
+  if (message.includes('安打')) return 'single'
   if (message.includes('出局') || message.includes('野手選擇')) {
     if (state.outs === 3) return 'changeover'
     if (state.fieldOut === '觸殺出局') return 'tag'
@@ -105,9 +106,9 @@ export function commentary(before, state, variant = false) {
   if (message === '好球') {
     if (state.strikes === 2 && state.balls === 3) return 'full'
     if (pitch?.aim.every(n => Math.abs(n) > .67)) return 'corner'
-    return variant ? 'strike' : 'strike2'
+    return 'strike'
   }
-  if (message === '揮棒落空') return variant ? 'miss' : 'miss2'
+  if (message === '揮棒落空') return 'miss'
   if (message === '壞球') {
     if (state.balls === 3 && state.strikes === 2) return 'full'
     return pitch?.aim[1] > 1 ? 'high' : pitch?.aim[1] < -1 ? 'low' : 'ball'
@@ -116,10 +117,9 @@ export function commentary(before, state, variant = false) {
 }
 
 const tracks = {
-  booth: './sound/booth.mp3?v=sport38',
-  plate: './sound/plate.mp3?v=sport38',
-  stands: './sound/stands.mp3?v=sport38',
-  bat: './sound/crack.wav?v=sport38',
+  plate: './sound/plate.mp3?v=sport39',
+  stands: './sound/stands.mp3?v=sport39',
+  bat: './sound/crack.wav?v=sport39',
 }
 
 export function createBooth(context, output, musicBus) {
@@ -127,19 +127,97 @@ export function createBooth(context, output, musicBus) {
   const crowdBus = context.createGain()
   crowdBus.connect(output)
   let voice, umpire, bedUntil = 0, chantAt = 0, variant = false
+  let person = null, hall = null, introduced = null
+  const spoken = {}
   let enabled = false, speaking = true, calling = true, fans = true, latest = null
 
   // Start decoding once after a user gesture. The game never waits on audio.
-  for (const [key, path] of Object.entries(tracks)) {
-    fetch(new URL(path, import.meta.url))
-      .then(response => response.ok ? response.arrayBuffer() : Promise.reject())
-      .then(data => context.decodeAudioData(data))
-      .then(buffer => {
-        buffers[key] = buffer
-        if (key === 'booth' && latest?.phase === 'ready' && latest.time < 1.4 && enabled && speaking) {
-          announce(commentary(null,latest), 1)
-        }
-      }).catch(() => {}) // Synthesised effects still work if a sample is unavailable.
+  // Synthesised effects still work if a sample is unavailable.
+  const load = path => fetch(new URL(path, import.meta.url))
+    .then(response => response.ok ? response.arrayBuffer() : Promise.reject())
+    .then(data => context.decodeAudioData(data))
+  for (const [key, path] of Object.entries(tracks)) load(path).then(buffer => { buffers[key] = buffer }).catch(() => {})
+
+  // A decoded track takes some thirty megabytes. Keep the one on duty.
+  function choose(id) {
+    if (id === person) return
+    if (voice) stop(voice)
+    voice = null
+    delete buffers.booth
+    person = id
+    load(ANNOUNCERS[id].track).then(buffer => {
+      if (id !== person) return
+      buffers.booth = buffer
+      const answer = introduced
+      introduced = null
+      if (answer) answer(hello())
+      else if (latest?.phase === 'ready' && latest.time < 1.4 && enabled && speaking) announce(commentary(null, latest), 1)
+    }).catch(() => {
+      if (id !== person) return
+      person = null
+      introduced?.(0)
+    })
+  }
+
+  // The announcer says hello in the lobby, as soon as the track is in. Gives
+  // the seconds it takes, or 0 if nothing can be heard.
+  function hello() {
+    introduced?.(0)
+    introduced = null
+    if (!enabled) return 0
+    if (person && !buffers.booth) return new Promise(done => { introduced = done })
+    if (voice) stop(voice)
+    voice = speak('hello', context.currentTime + .03)
+    if (!voice) return 0
+    voice.preview = true
+    return voice.end - context.currentTime
+  }
+
+  // Take turns through the recordings of a line. It never follows itself.
+  function takeOf(key) {
+    const lines = ANNOUNCERS[person]?.lines[key]
+    if (!lines) return null
+    let i = Math.floor(Math.random()*lines.length)
+    if (lines.length > 1 && i === spoken[key]) i = (i+1) % lines.length
+    spoken[key] = i
+    return lines[i]
+  }
+  function speak(key, start) {
+    const line = buffers.booth && takeOf(key)
+    return line ? clip('booth', start, line[0], line[1], 1.04) : null
+  }
+
+  // A roof holds the sound in. Under the dome the crowd, the bat and the
+  // umpire ring on for two seconds. The announcer stays close to the microphone.
+  function ring() {
+    const indoors = !!VENUES[venue()].indoors
+    if (indoors === !!hall || !context.createConvolver) return
+    if (!indoors) {
+      crowdBus.disconnect(hall)
+      hall.disconnect()
+      hall = null
+      return
+    }
+    const rate = context.sampleRate, length = Math.floor(rate*2.2)
+    const impulse = context.createBuffer(2, length, rate)
+    for (let side=0; side<2; side++) {
+      const data = impulse.getChannelData(side)
+      let low = 0
+      for (let i=0; i<length; i++) {
+        // The far seats answer first, then a tail that darkens as it fades.
+        const t = i/rate, soften = .62*Math.exp(-t*1.9)+.05
+        low += soften*(Math.random()*2-1-low)
+        data[i] = low*Math.exp(-t*3)*Math.min(1, t/.028)
+      }
+      for (const [at, level] of [[.061,.5],[.118,.36],[.187,.27]]) data[Math.floor(rate*(at+side*.004))] += level
+    }
+    hall = context.createConvolver()
+    hall.buffer = impulse
+    const wet = context.createGain()
+    wet.gain.value = .3
+    hall.connect(wet)
+    wet.connect(output)
+    crowdBus.connect(hall)
   }
 
   function clip(key, start, offset, duration, level, rate = 1, attack = .004, release = .035) {
@@ -154,6 +232,7 @@ export function createBooth(context, output, musicBus) {
     gain.gain.linearRampToValueAtTime(0, end)
     src.connect(gain)
     gain.connect(key === 'stands' ? crowdBus : output)
+    if (hall && (key === 'bat' || key === 'plate')) gain.connect(hall)
     const sound = { src, gain, end, key }
     active.add(sound)
     src.onended = () => {
@@ -202,19 +281,19 @@ export function createBooth(context, output, musicBus) {
   }
 
   function announce(key, priority) {
-    const track = Object.hasOwn(calls, key) ? 'booth' : 'plate'
-    if (!speaking || !buffers[track] || !enabled) return
-    const [offset, duration] = (track === 'plate' ? plateCalls : calls)[key]
+    if (!speaking || !buffers.booth || !enabled) return
     const now = context.currentTime
     let start = now + .07
     const afterCall = umpire && umpire.end > start
     if (afterCall) start = umpire.end + .045
+    if (voice?.preview) { stop(voice); voice = null }
     if (voice && voice.end > start) {
       if (priority < voice.priority || priority === 1) return
       if (priority === 4 || voice.end - start < .32) start = voice.end + .07
       else stop(voice)
     }
-    voice = clip(track, start, offset, duration, 1.04, 1.045)
+    voice = speak(key === 'open' ? VENUES[venue()].greeting : key, start)
+    if (!voice) return
     voice.priority = priority
     makeRoom(afterCall ? now : start, voice.end)
   }
@@ -225,13 +304,14 @@ export function createBooth(context, output, musicBus) {
     speaking = commentaryOn
     calling = umpireOn
     fans = standsOn
+    ring()
     if (enabled && state && speaking && calling && fans) return
     for (const sound of active) {
       const silenced = sound.fieldCall ? !calling :
         sound.key === 'stands' ? !fans : sound.key !== 'bat' && !speaking
-      if (!enabled || !state || silenced) stop(sound)
+      if (!enabled || !sound.preview && (!state || silenced)) stop(sound)
     }
-    if (!enabled || !state || !speaking) voice = null
+    if (!enabled || !voice?.preview && (!state || !speaking)) voice = null
     if (!enabled || !state || !calling) umpire = null
     if (!(voice?.end > context.currentTime || umpire?.end > context.currentTime)) {
       for (const bus of [musicBus, crowdBus]) {
@@ -255,7 +335,7 @@ export function createBooth(context, output, musicBus) {
     const key = commentary(before, state, variant)
     // Let the field call stand alone for routine pitches. Chinese commentary
     // follows for context such as a corner, a walk, a full count or a strikeout.
-    const duplicate = ruling && ['ball','strike','strike2','foul','foul2'].includes(key)
+    const duplicate = ruling && ['ball','strike','foul'].includes(key)
     if (key && !(duplicate && calling && buffers.plate)) {
       const priority = state.phase === 'over' ? 4 : state.phase === 'result' ? 3 : state.phase === 'ready' ? 1 : 2
       announce(key, priority)
@@ -298,5 +378,5 @@ export function createBooth(context, output, musicBus) {
     const rate = (mitt ? 1.035 : fly ? .94 : .99) + .055 * (Math.random() - .5)
     return !!clip('bat', t, offset, .245, mitt ? .99 : .89, rate, .001, .025)
   }
-  return { sync, update, crack, glove }
+  return { sync, update, crack, glove, choose, hello }
 }

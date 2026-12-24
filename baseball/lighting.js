@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {playerLook} from './players.js?v=sport38'
+import {playerLook} from './players.js?v=sport39'
 
 // All hues are specified in display sRGB. Shader math and light mixing stay
 // linear and the renderer applies one tone curve. Warm key against a cool fill at
@@ -23,9 +23,17 @@ const times={
     fog:[0x16213a,80,290],air:0x0e1730,env:.42,exposure:1.04,sky:1,
     rim:[0xd4e6ff,.7],zenith:[.008,.014,.04],horizon:[.05,.06,.11],ground:[.05,.07,.04],
     sun:[0,0,0],stands:[.04,.045,.07]
+  },
+  // A ring of floodlights under a closed roof: neutral, high and even, with a
+  // green bounce off the turf. There is no sky to load.
+  dome:{
+    key:[0xfffaf0,2.75,-24,74,34],hemi:[0xe6ecf4,0x7f8a52,.92],fill:[0xe8f0ff,.8,46,44,-36],
+    fog:[0x23262a,150,620],air:0x08090b,env:.55,exposure:1.04,sky:0,indoors:true,
+    rim:[0xffffff,.6],zenith:[.014,.015,.018],horizon:[.15,.145,.13],ground:[.13,.17,.06],
+    sun:[0,0,0],stands:[.1,.1,.1]
   }
 }
-const order=['day','sunset','night']
+const order=['day','sunset','night','dome']
 
 // The sky dome and the reflection probe share one tint so helmets, bats and
 // the fog line read as the same afternoon.
@@ -109,6 +117,12 @@ export function createLights(scene,portrait,renderer,park,cardRenderer){
           float bank=smoothstep(.985,.998,cos(6.*atan(v.x,-v.z)))*smoothstep(.18,.26,v.y)*(1.-smoothstep(.34,.42,v.y));
           c+=vec3(9.,9.6,10.5)*bank;
         }
+        if(period==3){
+          float a=atan(v.x,-v.z);
+          c+=vec3(8.6,8.8,9.)*smoothstep(.2,.9,cos(18.*a))*smoothstep(.27,.31,v.y)*(1.-smoothstep(.35,.39,v.y));
+          // Pale shell under the lamps and the lattice above them.
+          c=mix(c,vec3(.2,.19,.17),smoothstep(.02,.1,v.y)*(1.-smoothstep(.24,.28,v.y))*.8);
+        }
         gl_FragColor=vec4(c,1.);
       }`
   })))
@@ -169,6 +183,7 @@ export function createLights(scene,portrait,renderer,park,cardRenderer){
     probeUniforms.hasSky.value=0
     bakeProbe()
     const ticket=++request
+    if(cfg.indoors){sky.visible=false;return}
     const url=new URL('./venue/'+time+'.webp',import.meta.url).href
     loader.load(url,tex=>{
       if(request!==ticket){tex.dispose();return}

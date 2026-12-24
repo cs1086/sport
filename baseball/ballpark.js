@@ -1,21 +1,22 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport38';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport38';
-import {jerseyFor} from './career.mjs?v=sport38';
-import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport38';
-import {onClay,stayInside} from './physics.mjs?v=sport38';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport38';
-import {createBroadcast} from './broadcast.js?v=sport38';
-import {createLights} from './lighting.js?v=sport38';
-import {buildStadium} from './stadium.js?v=sport38';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport38';
-import {createCast,entrancePose} from './walkup.js?v=sport38';
-import {createClubhouse} from './clubhouse.js?v=sport38';
-import {createMover} from './stride.js?v=sport38';
-import {diveAge,diveLead,GETUP,LAND,travelled,UPRIGHT} from './dive.js?v=sport38';
-import {arrival,meeting} from './glovework.js?v=sport38';
-import {createLane} from './basepath.js?v=sport38';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport38';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport39';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport39';
+import {jerseyFor} from './career.mjs?v=sport39';
+import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport39';
+import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport39';
+import {stayInside} from './physics.mjs?v=sport39';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport39';
+import {createBroadcast} from './broadcast.js?v=sport39';
+import {createLights} from './lighting.js?v=sport39';
+import {createGrounds} from './grounds.js?v=sport39';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport39';
+import {createCast,entrancePose} from './walkup.js?v=sport39';
+import {createClubhouse} from './clubhouse.js?v=sport39';
+import {createMover} from './stride.js?v=sport39';
+import {diveAge,diveLead,GETUP,LAND,travelled,UPRIGHT} from './dive.js?v=sport39';
+import {arrival,meeting} from './glovework.js?v=sport39';
+import {createLane} from './basepath.js?v=sport39';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport39';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -198,6 +199,10 @@ const directions={right:[1,0],up:[0,1]};
 
 const effects=celebration(scene),particles=fieldParticles(scene);
 const storage=(key,fallback)=>{try{return localStorage.getItem(key)||fallback}catch{return fallback}};
+const storedVenue=storage(VENUE_KEY,'harbor');
+// The player's own choice. A friend's room may put up the other park.
+export let stadium=isVenue(storedVenue)?storedVenue:'harbor';
+setCurrentVenue(stadium);
 export let timeOfDay=['day','sunset','night'].find(x=>x===storage('maogeTime','day'))||'day';
 const defaultQuality=matchMedia('(pointer:coarse)').matches?'lite':'high';
 export let quality=storage('maogeQuality',defaultQuality)==='lite'?'lite':'high';
@@ -230,12 +235,26 @@ export function setVisuals(time,level){
     localStorage.setItem('maogeQuality',level);
   }catch{}
   if(!lights)return;
-  lights.setTime(time);
+  lights.setTime(park.indoors?'dome':time);
   if(refresh){
     lights.setQuality(level==='high');
     resize();
   }
   draw(performance.now(),true);
+}
+// Put up a park. Raising one keeps the page busy for a moment. A guest sees
+// the host's park without losing the park they picked themselves.
+export function setVenue(id,guest=false){
+  const next=isVenue(id)?id:'harbor';
+  if(!guest){
+    stadium=next;
+    try{localStorage.setItem(VENUE_KEY,next)}catch{}
+  }
+  if(!park?.show(next))return false;
+  lights.setTime(park.indoors?'dome':timeOfDay);
+  if(!game)placeLobby();
+  draw(performance.now(),true);
+  return true;
 }
 function hoop(color,inner,outer){
   const mesh=new T.Mesh(new T.RingGeometry(inner,outer,56),new T.MeshBasicMaterial({color,side:T.DoubleSide}));
@@ -356,7 +375,9 @@ export function careerPortrait(target,team,pos,number,name,stance){
   }
 }
 function resize(){
-  width=window.innerWidth;height=window.innerHeight;
+  // Turning a phone leaves the tags of the old layout outside the new one, and
+  // the window counts them in its own size. The canvas is always as shown.
+  width=dom.clientWidth;height=dom.clientHeight;
   applyRatio();renderer.setSize(width,height,false);
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
@@ -412,12 +433,15 @@ function placeLobby(){
   const availableW=mobile?width:panel.left;
   const availableH=mobile?panel.top:height;
   const short=mobile&&height<735;
-  const f=Math.min((availableW-60)*1.38,availableH*(short?1.18:1.26));
-  camera.position.set(0,54,53);
-  camera.lookAt(0,0,-39);
+  const {eye,at,zoom=1}=park?.lobby||{eye:[0,54,53],at:[0,0,-39]};
+  const f=Math.min((availableW-60)*1.38,availableH*(short?1.18:1.26))*(mobile?1:zoom);
+  camera.position.set(...eye);
+  camera.lookAt(...at);
   camera.fov=2*Math.atan(height/2/f)*180/Math.PI;
   camera.setViewOffset(width,height,(width-availableW)/2, (height-availableH)/2 - availableH*(short?.098:mobile?.071:.032), width,height);
   camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  // On a phone the name of the park sits right above the card.
+  $('#location').style.setProperty('--card',Math.round(panel.top)+'px');
   for(const [pos,[x,y]] of Object.entries(defaultPositions)){
     const el=$('#seat-'+pos);
     if(!el)continue;
@@ -1744,7 +1768,7 @@ function renderScene(now,force,game){
   gaze.copy(ball.visible?ball.position:plate);
   if(offstage)return;
   cast.settle();
-  effects(!reduced.matches&&game?.phase==='result'&&(lastMode==='homer'||lastMode==='homerTrot')?game.elapsed:0);
+  effects(!park.indoors&&!reduced.matches&&game?.phase==='result'&&(lastMode==='homer'||lastMode==='homerTrot')?game.elapsed:0);
   if(!reduced.matches){
     const cheer=game&&(game.phase==='result'&&/安打|全壘打|三振|接殺|得分|盜壘成功/.test(game.message)?1:
       game.phase==='play'||game.phase==='throw'?.76:game.phase==='foul'||game.phase==='pickoff'?.34:0);
@@ -1792,7 +1816,7 @@ export function init(positions,quiet=Promise.resolve()){
   setAnisotropy(renderer.capabilities.getMaxAnisotropy());
 
   broadcast=createBroadcast(renderer);
-  park=buildStadium(scene,renderer.capabilities.getMaxAnisotropy(),quiet);
+  park=createGrounds(scene,renderer.capabilities.getMaxAnisotropy(),quiet,stadium);
   cardRenderer=new T.WebGLRenderer({alpha:true,antialias:true});
   cardRenderer.setPixelRatio(Math.max(2,Math.min(devicePixelRatio,3)));
   cardRenderer.outputColorSpace=T.SRGBColorSpace;
@@ -1800,7 +1824,7 @@ export function init(positions,quiet=Promise.resolve()){
   cardRenderer.toneMappingExposure=1;
   lights=createLights(scene,portrait,renderer,park,cardRenderer);
   lights.setQuality(quality==='high');
-  lights.setTime(timeOfDay);
+  lights.setTime(park.indoors?'dome':timeOfDay);
   $('#portrait').append(cardRenderer.domElement);
   new ResizeObserver(()=>{if(!game)updateCard()}).observe($('#portrait'));
   quiet.then(()=>loadPlayerMaps(refreshCard));

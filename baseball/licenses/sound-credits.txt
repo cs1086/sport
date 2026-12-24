@@ -1,10 +1,24 @@
-# 港灣球場聲音製作
+# 貓哥野球聲音製作
 
 ## 播報
 
-球賽中英文台詞收錄在 `public/calls.js`。短句使用 [Qwen3-TTS CustomVoice](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit) 的預設合成聲線在本機生成。經切分、濾波和音量調整後，整合為 `booth.mp3`。球迷喊「加油」使用多種合成聲線，經分層、調音及左右聲道配置。網站只載入成品，不需要語音服務。
+遊戲有三位主播，在「球場與主播」選擇。每人都有一整套台詞，常用的判決有好幾種說法，不會連續重複同一句。網站只下載選中的那一位，不需要語音服務。
 
-主審會先喊「Ball」「Strike」「Foul ball」，第三好球改喊「Strike three!」，第四壞球喊「Ball four!」。敬遠和觸身球保送時喊「Take your base!」。接殺、封殺和觸殺可聽到「Out!」或「He’s out!」。裁判的英文口令與近身球、敬遠的中文播報使用同一組模型的不同預設聲線，收錄在 `plate.mp3`。裁判比主播低約 7 分貝，兩人依序說話。遇到快速雙殺，前段解說只剩短促尾音時，會留時間讓主播說完。「畫面與聲音設定」可分別開關中文播報、英文裁判和球迷應援。
+| 主播 | 聲音 | 聲線來源 |
+| --- | --- | --- |
+| 海叔 | 資深男聲，低沉帶笑意 | [Qwen3-TTS CustomVoice](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit) 的預設聲線 Uncle_Fu，與改版前相同 |
+| 小晴 | 年輕女聲，甜美熱情 | [Qwen3-TTS VoiceDesign](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit) 依文字描述設計的聲線 |
+| 阿翔 | 年輕男聲，清亮有起伏 | Qwen3-TTS CustomVoice 的預設聲線 Dylan，以標準國語發音 |
+
+三人都是虛構角色，聲音全為電腦合成，沒有模仿真人。製作時先為每人錄好定裝聲，再由 [Qwen3-TTS Base](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit) 用這些聲音錄完所有台詞，讓整場球都是同一個人在說話。每句錄多次，以 [Qwen3-ASR](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-8bit) 聽寫檢查有沒有唸錯，再依 [UTMOS](https://github.com/tarepan/SpeechMOS) 自然度、語氣和音色相近程度選出最好的一次。最後只統一響度並限制峰值，不做等化和動態壓縮，保留原本的音色，再接成 `hai.mp3`、`qing.mp3`、`xiang.mp3`。成品逐句切開重測，平均自然度為海叔 3.8、小晴 3.8、阿翔 3.7（滿分 5），改版前的播報是 1.8。台詞和時間表在 `public/voices.js`，主播資料在 `public/announcers.js`。上述 Qwen 模型以 Apache-2.0 授權提供。
+
+球迷喊「加油」使用多種合成聲線，經分層、調音及左右聲道配置。
+
+主審會先喊「Ball」「Strike」「Foul ball」，第三好球改喊「Strike three!」，第四壞球喊「Ball four!」。敬遠和觸身球保送時喊「Take your base!」。接殺、封殺和觸殺可聽到「Out!」或「He’s out!」。裁判的英文口令使用 Qwen3-TTS CustomVoice 的其他預設聲線，收錄在 `plate.mp3`，時間表在 `public/calls.js`。裁判比主播低約 7 分貝，兩人依序說話。遇到快速雙殺，前段解說只剩短促尾音時，會留時間讓主播說完。「畫面與聲音設定」可分別開關中文播報、英文裁判和球迷應援。
+
+## 大巨蛋的回音
+
+在大巨蛋比賽時，觀眾、球棒、手套和主審的聲音會加上約兩秒的室內殘響。殘響由 `public/booth.js` 即時計算，沒有使用錄音。主播的聲音維持貼近麥克風。
 
 ## 球場與球棒
 
@@ -24,4 +38,4 @@
 
 ## 重現聲音測試
 
-啟動球場後，可用 `node scripts/check-plate-audio.mjs <球場網址>` 檢查判決與播報順序，或用 `node scripts/check-game-mix.mjs <球場網址>` 測試完整混音、英文裁判、中文主播及純音效。後者可加上 `WEBKIT_TEST=1` 切換到 WebKit。測試使用獨立比賽模擬，無須開啟麥克風。
+啟動球場後，可用 `node scripts/check-plate-audio.mjs <球場網址>` 檢查三位主播的判決與播報順序，或用 `node scripts/check-game-mix.mjs <球場網址>` 測試完整混音、英文裁判、中文主播及純音效。後者可加上 `WEBKIT_TEST=1` 切換到 WebKit。測試使用獨立比賽模擬，無須開啟麥克風。

@@ -1,7 +1,8 @@
-import { sendFrames, receiveFrames, streamVersion } from './stream.js?v=sport38';
-import { lengthOf, cleanBuild } from './career.mjs?v=sport38';
-import { Game, START, POS } from './game.mjs?v=sport38';
-import { listenTabs, connectTab } from './tab-link.js?v=sport38';
+import { sendFrames, receiveFrames, streamVersion } from './stream.js?v=sport39';
+import { lengthOf, cleanBuild } from './career.mjs?v=sport39';
+import { Game, START, POS } from './game.mjs?v=sport39';
+import { isVenue } from './venues.mjs?v=sport39';
+import { listenTabs, connectTab } from './tab-link.js?v=sport39';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => alphabet[b % 32]).join('');
@@ -24,7 +25,7 @@ const lost = '房主已離開或連線中斷，比賽已結束';
 // and chat routing. Guests never supply their own player ID.
 export function peerGameSocket() {
   let peer, upstream, timeout, ticker, reconnect, closeTabs;
-  let code, host, game, innings, joined = false, lastTick = 0;
+  let code, host, game, innings, venue, joined = false, lastTick = 0;
   const members = new Map();
   const writers = new WeakMap();
 
@@ -92,7 +93,7 @@ export function peerGameSocket() {
 
   const roster = () => [...members.values()];
   const lobby = () => broadcast({
-    type: 'room', code, host: host.id, players: roster().map(({build,...p})=>({...p,level:build.level})), solo: false, innings, started: !!game,
+    type: 'room', code, host: host.id, players: roster().map(({build,...p})=>({...p,level:build.level})), solo: false, innings, venue, started: !!game,
   });
 
   function enter(link, m) {
@@ -150,6 +151,9 @@ export function peerGameSocket() {
       Object.assign(player, { team, pos: m.pos, name: clean(m.name, 10) || player.name });
       const look = cleanLook(m.look);
       if (look) player.look = look;
+      lobby();
+    } else if (player === host && m.type === 'venue' && !game && isVenue(m.venue)) {
+      venue = m.venue;
       lobby();
     } else if (player === host && (m.type === 'start' || m.type === 'replay') && (!game || game.phase === 'over')) {
       if(m.build)player.build=cleanBuild(m.build);
@@ -233,6 +237,7 @@ export function peerGameSocket() {
     code = creating ? makeCode() : clean(m.code, 5).toUpperCase();
     if (!/^[A-Z2-9]{5}$/.test(code)) return exit('請輸入五碼房間代碼');
     innings = lengthOf(m.innings);
+    venue = isVenue(m.venue) ? m.venue : 'harbor';
     timeout = setTimeout(() => exit('連線逾時，請確認房號或換個網路再試'), 18000);
     if (creating) connectPeer(m, attempt);
     else closeTabs = connectTab(code, link => join(link, m), () => connectPeer(m, attempt));

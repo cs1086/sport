@@ -5,7 +5,7 @@
 //
 // Metres in the skeleton's frame, for a glove on the left hand: y up, z the
 // way the player dives. The root stays on the ground and does the travelling.
-import {spline} from './stride.js?v=sport38'
+import {spline} from './stride.js?v=sport39'
 
 export const LAND=.31,GETUP=.55,UPRIGHT=1.02
 const AT=[0,.08,.16,.24,LAND,.4,.52,.63,.74,.86,UPRIGHT]

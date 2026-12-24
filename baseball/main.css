@@ -82,15 +82,21 @@ nav,#view{position:absolute;top:var(--top);right:var(--right);gap:8px}
   font:900 16px var(--display);letter-spacing:.08em
 }
 #location small,#english,.eyebrow{display:block;font:italic 900 12px/1 var(--latin);letter-spacing:.16em}
-#location small{font-size:10px;color:var(--soft);letter-spacing:.14em}
-#location>svg{width:30px;height:30px;color:var(--gold)}
-#location i{height:28px;width:1px;background:var(--line);margin:0 6px}
-#location span{color:var(--gold)}
-[data-period="night"] #location span{color:#b2dcff}
-[data-period="sunset"] #location span{color:#ff956a}
+#location small{font-size:10px;margin-top:2px;color:var(--soft);letter-spacing:.14em}
+#onAir{gap:10px;min-height:44px;font:inherit;letter-spacing:inherit}
+#onAir>svg{width:30px;height:30px;color:var(--gold)}
+#parkName{text-align:left;line-height:1.2}
+#voiceName{display:flex;align-items:center;gap:6px;margin-left:4px;padding-left:14px;border-left:1px solid var(--line);font-size:14px;line-height:28px}
+#voiceName svg{width:17px;height:17px;color:var(--gold)}
+#location>i{height:28px;width:1px;background:var(--line);margin:0 4px}
+#location>span{color:var(--gold)}
+[data-period="night"] #location>span{color:#b2dcff}
+[data-period="sunset"] #location>span{color:#ff956a}
+[data-period="dome"] #location>span{color:#8fe0d2}
 #weather{position:relative;font:700 14px var(--display);min-height:44px}
 #weather:before{content:'';position:absolute;inset:0 0 0 -32px}
-#weather:after{content:'';width:6px;height:6px;border:solid var(--gold);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-3px 0 0 3px}
+#weather:disabled{opacity:1}
+#onAir:after,#weather:enabled:after{content:'';width:6px;height:6px;border:solid var(--gold);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-3px 0 0 3px}
 
 /* Every field callout is anchored to the projected player, including when
    the player card is below the ballpark in portrait orientation. */
@@ -447,6 +453,55 @@ dialog::backdrop{background:#0d1018a8;backdrop-filter:blur(6px);-webkit-backdrop
 #content #error{color:#ffae7b}
 #content .choices{display:flex;gap:8px;margin:12px 0}
 #content .choices button{flex:1;min-width:0}
+/* Pictures taken in the game: two parks, and the three voices in the booth. */
+#modal:has(.parks){width:min(660px,94vw)}
+#content .parks,#content .voices{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0 10px}
+#content .voices{grid-template-columns:repeat(3,1fr)}
+.parks button,.voices button{
+  position:relative;display:block;overflow:hidden;text-align:left;white-space:normal;border-radius:14px;
+  background:#0b0f18;box-shadow:inset 0 0 0 1px var(--line);isolation:isolate
+}
+.parks button:disabled{opacity:1}
+.parks button:disabled:not(.on){filter:saturate(.3) brightness(.6)}
+.parks img,.voices img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+.voices img{aspect-ratio:1}
+/* The frame lies over the photograph, where an inset shadow would be hidden. */
+.parks button:before,.voices button:before{content:'';position:absolute;inset:0;z-index:2;border-radius:inherit;box-shadow:inset 0 0 0 1px #ffffff2b;pointer-events:none}
+.parks .on:before,.voices .on:before{box-shadow:inset 0 0 0 2.5px var(--gold)}
+.parks .on:after,.voices .on:after{
+  content:'';position:absolute;z-index:3;right:10px;top:10px;width:24px;height:24px;border-radius:50%;
+  background:var(--gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d1018' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.500 4 4 8-9'/%3E%3C/svg%3E") center/100% no-repeat;
+  box-shadow:0 2px 8px #0008
+}
+.parks span,.voices span{position:absolute;inset:auto 0 0;z-index:1;padding:34px 13px 10px;background:linear-gradient(transparent,#070b13b8 46%,#070b13f2)}
+.parks b,.voices b{display:block;font:900 19px/1.25 var(--display);letter-spacing:.04em;color:var(--paper)}
+.parks small{display:block;font:italic 900 11px/1.3 var(--latin);letter-spacing:.14em;color:var(--gold)}
+.parks em,.voices em{display:block;margin-top:2px;font:600 12px/1.4 'PingFang TC','Microsoft JhengHei',sans-serif;color:#d5dae4}
+.voices span{padding:30px 12px 9px}
+.voices .wave{position:absolute;z-index:3;right:11px;bottom:12px;display:flex;align-items:flex-end;gap:2.5px;height:17px}
+.voices .wave s{width:3px;height:30%;border-radius:2px;background:#ffffff75}
+.voices .wave s:nth-child(2){height:70%}
+.voices .wave s:nth-child(3){height:100%}
+.voices .wave s:nth-child(4){height:48%}
+.voices .on .wave s{background:var(--gold)}
+.voices .speaking .wave s{transform-origin:bottom;animation:wave .42s infinite ease-in-out alternate}
+.voices .speaking .wave s:nth-child(2){animation-duration:.31s}
+.voices .speaking .wave s:nth-child(3){animation-duration:.53s}
+.voices .speaking .wave s:nth-child(4){animation-duration:.37s}
+@keyframes wave{from{transform:scaleY(.28)}to{transform:scaleY(1.05)}}
+.parks .working img,.voices .working img{animation:working .7s infinite ease-in-out alternate}
+@keyframes working{to{filter:brightness(.55)}}
+@media(max-width:480px){
+  #content .parks,#content .voices{gap:7px}
+  .parks b,.voices b{font-size:16px}
+  .parks small{font-size:9px}
+  .parks em{font-size:11px}
+  .voices em{font-size:11px}
+  .parks img{aspect-ratio:1.24}
+  .parks span,.voices span{padding-inline:9px;padding-bottom:7px}
+  .voices .wave{right:8px;bottom:9px;height:13px}
+  .parks .on:after,.voices .on:after{width:20px;height:20px;right:7px;top:7px}
+}
 #content .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 #content .metrics>div{padding:10px 4px 12px;background:#ffffff0a;border:1px solid var(--line);border-radius:var(--control);text-align:center;font-size:13px;color:var(--soft)}
 #content .metrics b{display:block;color:var(--gold);font:italic 900 30px/1.3 var(--latin)}
@@ -519,7 +574,14 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
   .round{height:44px;width:44px}
   .round svg{width:19px}
   nav,#view{gap:4px}
-  #location{display:none}
+  #location{top:calc(var(--card,60dvh) - 42px);bottom:auto;padding:0 11px 0 8px;border-radius:12px;font-size:13px;box-shadow:inset 2px 0 var(--gold),0 4px 14px #0006}
+  #location>i,#location>span,#weather,#parkName small{display:none}
+  #onAir{gap:7px;min-height:34px;position:relative}
+  #onAir:before{content:'';position:absolute;inset:-5px -11px -5px -8px}
+  #onAir>svg{width:21px;height:21px}
+  #voiceName{font-size:13px;gap:4px;margin:0;padding-left:8px;line-height:18px}
+  #voiceName svg{width:14px;height:14px}
+  .waiting #location{display:none}
   #chooser{left:50%;right:auto;top:auto;transform:translateX(-50%);width:min(calc(100% - 2 * var(--edge)),460px)}
   .topline{padding:6px 14px}
   .topline b{font-size:17px}
@@ -595,6 +657,7 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
 @media (max-width:359px) and (orientation:portrait){
   :root{--edge:9px}
   #brand{font-size:19px}
+  #voiceName svg{display:none}
   .teams button,#multi button{gap:4px}
   #power{gap:5px}
   #pitches button{padding:0 6px}
@@ -619,7 +682,14 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
   .round{height:44px;width:44px}
   .round svg{width:18px}
   #chooser{top:calc(var(--top) + 48px)}
-  .topline,#location,#fill{display:none}
+  .topline,#fill{display:none}
+  #location{padding:0 11px 0 8px;border-radius:12px;font-size:13px}
+  #location>i,#location>span,#weather,#parkName small{display:none}
+  #onAir{gap:7px;min-height:40px;position:relative}
+  #onAir:before{content:'';position:absolute;inset:-2px -11px -2px -8px}
+  #onAir>svg{width:21px;height:21px}
+  #voiceName{font-size:13px;gap:4px;margin:0;padding-left:8px;line-height:18px}
+  #voiceName svg{width:14px;height:14px}
   #ticket{border-radius:7px}
   #art{height:clamp(64px,20vh,104px)}
   #role{display:grid;align-items:center;column-gap:10px;grid-template-columns:auto 1fr}
@@ -667,6 +737,15 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
   #hint,.aiming #hint{max-width:calc(100vw - var(--left) - var(--right) - 396px);line-height:1.4}
   #seat-3B{margin-left:-6px}
   #seat-1B{margin-left:6px}
+}
+/* The catcher's tag comes down beside this button. Keep it to the left. */
+@media (max-height:760px) and (orientation:portrait),(max-height:580px) and (max-width:850px) and (orientation:landscape){
+  #location{padding:0 9px 0 8px;font-size:12px}
+  #onAir{gap:6px}
+  #onAir:before{inset-inline:-8px -9px}
+  #onAir>svg{display:none}
+  #voiceName{font-size:12px;gap:3px;padding-left:7px}
+  #voiceName svg{width:12px;height:12px}
 }
 @media (max-height:354px) and (orientation:landscape){
   #art{height:53px}

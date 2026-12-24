@@ -1,18 +1,21 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport38';
-import * as field from './ballpark.js?v=sport38';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport38';
-import {unlockAudio,setSound,setMusic,setStadium,playSound} from './audio.js?v=sport38';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport38';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport38';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport38';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport38';
-import {leaderboard} from './rankings.js?v=sport38';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport38';
-import { receiveFrames, streamVersion } from './stream.js?v=sport38';
-import { installReplay } from './replay.js?v=sport38';
-import { createHighlights } from './highlights.js?v=sport38';
-import { gameSlots } from './season-game.mjs?v=sport38';
-import { localGameSocket } from './local-game.js?v=sport38';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport39';
+import * as field from './ballpark.js?v=sport39';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport39';
+import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport39';
+import { isVenue, venue, VENUES } from './venues.mjs?v=sport39';
+import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport39';
+import { bindVenue, markVenue, venueSheet } from './venue-ui.js?v=sport39';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport39';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport39';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport39';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport39';
+import {leaderboard} from './rankings.js?v=sport39';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport39';
+import { receiveFrames, streamVersion } from './stream.js?v=sport39';
+import { installReplay } from './replay.js?v=sport39';
+import { createHighlights } from './highlights.js?v=sport39';
+import { gameSlots } from './season-game.mjs?v=sport39';
+import { localGameSocket } from './local-game.js?v=sport39';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -25,6 +28,7 @@ const icons={
  person:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2Z',
  pen:'M3 17 17 3q1-1 2 0l2 2q1 1 0 2L7 21l-5 1z M15 5l4 4',
  plus:'M12 5v14M5 12h14',
+ roof:'M2 14Q12 1 22 14ZM4 14v6h16v-6M8 9.5l4 4.5 4-4.500M12 14v6',
  lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2',
  check:'m4 13 5 5L20 6',
  group:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M17 4q6 4 0 8m2 3q3 1 3 5',
@@ -45,6 +49,7 @@ const CONNECTING='連線中…',DRESSING='造型準備中…';
 let offline,peer,busy='';
 let ws,id,room,team=1,pos='SS',innings=3,ready=false,sound=true,music=true,snapshot=null,timer;
 const stadium={voice:true,umpire:true,crowd:true};
+let announcer='hai';
 let storage,initialName,renamed;
 try{
   storage=window.localStorage;
@@ -237,8 +242,18 @@ const periods={day:'日場',sunset:'夕照',night:'夜場'};
 const settings={high:'高畫質',lite:'流暢'};
 const timeLabel={day:'日場　・　晴朗',sunset:'夕照　・　日落',night:'夜場　・　燈光'};
 function refreshControls(){
-  $('#weather').textContent=timeLabel[field.timeOfDay];
-  $('#location span[data-icon]').innerHTML=field.timeOfDay==='night'?icon('moon'):icon('sun');
+  const here=VENUES[venue()],roofed=!!here.indoors;
+  $('#parkName').firstChild.data=here.name;
+  $('#parkName small').textContent=here.english;
+  $('#voiceName span').textContent=ANNOUNCERS[announcer].name;
+  $('#onAir').setAttribute('aria-label','球場 '+here.name+'，主播 '+ANNOUNCERS[announcer].name+'，點選更換');
+  $('#scene').setAttribute('aria-label',here.name);
+  // Nobody can see the weather from under a roof.
+  $('#weather').textContent=roofed?'室內　・　恆溫':timeLabel[field.timeOfDay];
+  $('#weather').disabled=roofed;
+  $('#location span[data-icon]').innerHTML=icon(roofed?'roof':field.timeOfDay==='night'?'moon':'sun');
+  if($('#changeVenue'))$('#changeVenue').innerHTML=here.name+'　・　主播 '+ANNOUNCERS[announcer].name;
+  markVenue(venue(),announcer);
   for(const el of all('[data-time],[data-quality],[data-stadium]')){
     const current=el.dataset.stadium?stadium[el.dataset.stadium]:
       el.dataset.time?el.dataset.time===field.timeOfDay:el.dataset.quality===field.quality;
@@ -255,7 +270,7 @@ function refreshControls(){
     el.classList.toggle('on',active);
     el.setAttribute('aria-pressed',active);
   }
-  document.documentElement.dataset.period=field.timeOfDay;
+  document.documentElement.dataset.period=roofed?'dome':field.timeOfDay;
 }
 function changeView(time,quality){
   field.setVisuals(time,quality);
@@ -265,6 +280,36 @@ $('#weather').onclick=()=>{
   const times=Object.keys(periods);
   changeView(times[(times.indexOf(field.timeOfDay)+1)%times.length],field.quality);
 };
+// Rooms play in the host's park. Everybody keeps an announcer of their own.
+const inRoom=()=>!!room&&!room.solo;
+function openVenue(){
+  const guest=inRoom()&&room.host!==id;
+  show('BALLPARK  /  ON AIR','球場與主播',venueSheet({
+    locked:guest?'這個房間的球場由房主決定。離開房間後會換回你選的球場。':inRoom()&&room.started?'連線比賽開打後不能換球場。':''}));
+  bindVenue({
+    pickPark(choice){
+      field.setVenue(choice);
+      if(inRoom())send({type:'venue',venue:choice});
+      refreshControls();
+    },
+    pickVoice(choice){
+      announcer=choice;
+      try{localStorage.setItem(ANNOUNCER_KEY,choice)}catch{}
+      if(!stadium.voice){
+        stadium.voice=true;
+        try{localStorage.setItem('baseball.voice','on')}catch{}
+        setStadium(stadium.voice,stadium.crowd,stadium.umpire);
+      }
+      refreshControls();
+      return meetAnnouncer(choice);
+    },
+    note:(choice,seconds)=>!sound?'目前已靜音，按喇叭開啟聲音就能試聽。':
+      !choice?'點一下主播，聽他打招呼。比賽中也能換人。':
+      seconds?ANNOUNCERS[choice].note+'。':'這次聲音沒有載入成功，請檢查網路後再點一次。',
+  });
+  refreshControls();
+}
+$('#onAir').onclick=openVenue;
 const moreTools=$('#moreTools');
 const expandTools=open=>moreTools.setAttribute('aria-expanded',String(open));
 const toolsOpen=()=>moreTools.getAttribute('aria-expanded')==='true';
@@ -280,7 +325,8 @@ $('#visuals').onclick=()=>{
   const choices=(type,map)=>'<div class="choices">'+Object.entries(map).map(([id,name])=>
     '<button data-'+type+'="'+id+'">'+name+'</button>').join('')+'</div>';
   show('BROADCAST  /  SETTINGS','畫面與聲音設定',
-    '<h3>球場時段</h3>'+choices('time',periods)+
+    '<h3>球場與主播</h3><button id="changeVenue" class="recap-button"></button>'+
+    '<h3>球場時段</h3>'+(VENUES[venue()].indoors?'<p>大巨蛋在室內，全天開燈。換到港灣球場就能選日場、夕照或夜場。</p>':choices('time',periods))+
     '<h3>畫質</h3>'+choices('quality',settings)+
     '<p>高畫質提供即時陰影。流暢模式降低解析度並保留球路和落點提示。</p>'+
     '<h3>投球控球方式</h3>'+choices('delivery',{meter:'控球讀條',direct:'直接投球'})+
@@ -290,6 +336,7 @@ $('#visuals').onclick=()=>{
     '<h3>球場聲音</h3>'+choices('stadium',{voice:'中文播報',umpire:'英文裁判',crowd:'球迷應援'})+
     '<p>點按可分別開關。'+(sound?'':'目前已靜音，按喇叭開啟聲音。')+'設定會儲存在此瀏覽器。'+(snapshot?statusNote():'')+'</p>');
   refreshControls();
+  $('#changeVenue').onclick=openVenue;
   for(const el of all('[data-time],[data-quality]'))el.onclick=()=>changeView(el.dataset.time||field.timeOfDay,el.dataset.quality||field.quality);
   for(const el of all('[data-entrance]'))el.onclick=()=>{
     staging.setEntranceMode(el.dataset.entrance);
@@ -348,6 +395,7 @@ $('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中
 
 $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>第一次玩</h3><p>封測採最簡單的入門規則，打擊自動瞄準，自己選時機揮棒。選擇球隊和守位，按「封測開打」。想先打擊就選烈日橘隊。也能到練習場選「開始打擊」練慢速正中直球。今天想和朋友比遠，試試今日十球。打完能複製挑戰連結。控球挑戰按投球後，等讀條滿格折返進綠黃區間時再按出手。</p>
+<h3>球場與主播</h3><p>在大廳點球場名稱，可選港灣球場或大巨蛋，再從海叔、小晴、阿翔挑一位主播。兩座球場大小相同，球路和全壘打距離一樣，成績一起排名。單人賽中途也能到「畫面與聲音設定」更換。連線比賽使用房主的球場，主播各選各的。</p>
 <h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，九項能力均為 0（含投手控球）。封測全員滿體力直球最快 170 km/h。球速拉到最右即可全力投球，快投降低 5 km/h。新秀直球起初沒有尾勁。升級直球或變化幅度會增加尾勁，升級控球可放大控球讀條的精準區間。每升一級得 1 點，最高 99 級。球威、控球、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
 <h3>球場轉蛋與經驗水</h3><p>從「球員生涯 → 商城 → 球場轉蛋」查看完整機率。每抽花費 1,000 球幣，獎品自動入帳。500 球幣可直接買一瓶小經驗水，每瓶增加目前等級升級門檻的 1%。</p>
 <h3>全服排行榜</h3><p>在賽後或「球員生涯 → 排行」查看打擊率、全壘打、打點、安打、球幣和完賽場次。封測成績與標準榜分開。完賽或取得球幣後，暱稱、球團、等級、本期打擊成績、完賽場次及本期球幣餘額會自動上榜。改版前已開始的比賽只記入個人生涯。請用遊戲暱稱。斷線時先留在本機，恢復連線後自動補傳。按「圖卡」可邀朋友比同一項。</p>
@@ -375,7 +423,11 @@ try {
   music=(localStorage.getItem('sport.music')??localStorage.getItem('baseball.music'))!=='off';
   for(const key of Object.keys(stadium))stadium[key]=localStorage.getItem('baseball.'+key)!=='off';
   if(localStorage.getItem('baseball.umpire')===null)stadium.umpire=stadium.voice;
+  const chosen=localStorage.getItem(ANNOUNCER_KEY);
+  if(isAnnouncer(chosen))announcer=chosen;
 }catch{}
+setAnnouncer(announcer);
+refreshControls();
 function mixer(){
   setSound(sound);setMusic(music);
   setStadium(stadium.voice,stadium.crowd,stadium.umpire);
@@ -530,6 +582,11 @@ window.addEventListener('storage',e=>{
     if(!snapshot&&!room){clubhouse.drawDock();nickname.value=career.current.name;if(e.key===SAVE_KEY)clubhouse.externalUpdate()}
   }
 });
+// A room shows the host's park. An older page does not send one, and that is
+// the harbor. Back in the own lobby the own choice returns.
+function housePark(){
+  if(field.setVenue(!inRoom()?field.stadium:isVenue(room.venue)?room.venue:'harbor',true))refreshControls();
+}
 // The parts of the lobby that change while it waits.
 function renderWait(){
   const host=room?.host===id;
@@ -574,7 +631,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     const active=peer=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
     const expand=receiveFrames();
-    active.onopen=()=>{if(active===peer)send({type,code,build,stream:streamVersion,team:type==='join'?undefined:team,pos,name:playerName(),innings,look:myLook()})};
+    active.onopen=()=>{if(active===peer)send({type,code,build,stream:streamVersion,team:type==='join'?undefined:team,pos,name:playerName(),innings,look:myLook(),venue:field.stadium})};
     active.onmessage=e=>{
       if(active!==peer)return;
       const msg=expand(JSON.parse(e.data));
@@ -594,7 +651,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport38');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport39');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -615,11 +672,11 @@ async function enter(type,code,custom){
       return;
     }
   }
-  send({type,code,build,team:type==='join'?undefined:team,pos,name:playerName(),innings,look:myLook(),entrances:opening()});
+  send({type,code,build,team:type==='join'?undefined:team,pos,name:playerName(),innings,look:myLook(),entrances:opening(),venue:field.stadium});
 }
 function openDrills(){
   if(snapshot||room||busy)return;
-  show('TRAINING　/　SUNPORT','練習場',drillMenu(storage,readChallenge(query)));
+  show('TRAINING　/　'+VENUES[venue()].english,'練習場',drillMenu(storage,readChallenge(query)));
   bindDrills(beginPractice);
 }
 function beginPractice(settings){
@@ -796,6 +853,7 @@ function back(){
   expandTools(false);
   $('#lobby').hidden=false;$('#hud').hidden=$('#quit').hidden=true;
   renderSeats();field.frame(null);
+  housePark();
   clubhouse.drawDock();
   if(returnTab){clubhouse.open(returnTab);returnTab=null}
 }
@@ -829,6 +887,7 @@ function handle(m){
     if(!p)return;
     team=p.team;pos=p.pos;
     dressUp();
+    housePark();
     if(m.innings&&m.started)setLength(m.innings);
     if(!m.started){
       if(snapshot)back();

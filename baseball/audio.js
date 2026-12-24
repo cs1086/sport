@@ -1,9 +1,10 @@
-import { createBooth } from './booth.js?v=sport38'
+import { createBooth } from './booth.js?v=sport39'
+import { surfaceOf } from './venues.mjs?v=sport39'
 
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
 let context, output, limiter, noise, score, loading, previous, booth, musicBus
-let sound = true, music = true, commentary = true, fans = true, plateVoice = true
+let sound = true, music = true, commentary = true, fans = true, plateVoice = true, announcer = 'hai'
 const audible = () => context && sound && !document.hidden
 const playing = () => previous && previous.phase !== 'over'
 
@@ -58,6 +59,19 @@ export function setStadium(voice, crowd, umpire = voice) {
   fans = crowd
   mix()
 }
+// Who calls the game. The track loads with the first sound, not with the page.
+export function setAnnouncer(id) {
+  announcer = id
+  booth?.choose(id)
+}
+// Resolves with the length of the greeting in seconds, or 0 while muted.
+export async function meetAnnouncer(id) {
+  unlockAudio()
+  setAnnouncer(id)
+  if (!context || !sound) return 0
+  mix()
+  return booth?.hello() ?? 0
+}
 export function resetAudio() {
   previous = null
   mix()
@@ -67,10 +81,13 @@ function mix() {
   if (!context) return
   const now = context.currentTime
   output.gain.setTargetAtTime(audible() ? 1 : 0, now, .006)
-  if (!booth && audible()) booth = createBooth(context, output, musicBus)
+  if (!booth && audible()) {
+    booth = createBooth(context, output, musicBus)
+    booth.choose(announcer)
+  }
   booth?.sync(audible(), previous, commentary, fans, plateVoice)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport38').then(({matchScore})=>{
+    loading=import('./score.js?v=sport39').then(({matchScore})=>{
       score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})
@@ -251,7 +268,7 @@ export function updateAudio(state) {
 // A missed throw returns to 'play' without a second bat contact. An out
 // can also happen while the same fielder carries the ball to a base.
 export function playTransition(before, state, play) {
-  if (state.impact && state.impact.at !== before.impact?.at) play(state.impact.surface,0,state.impact.strength)
+  if (state.impact && state.impact.at !== before.impact?.at) play(surfaceOf(state.impact),0,state.impact.strength)
   if (state.phase==='pitch' && !before.swung && state.swung && !state.bunted) play('swing')
   if (state.score.some((runs,i)=>runs>before.score[i])) play('score',.14)
   else if (state.outs>before.outs) play('out',0,before.phase==='held')

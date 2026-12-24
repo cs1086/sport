@@ -1,6 +1,7 @@
-import { CLUBS, battingAverage } from './career.mjs?v=sport38'
-import { PITCHES } from './game.mjs?v=sport38'
-import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport38'
+import { venue, VENUES } from './venues.mjs?v=sport39'
+import { CLUBS, battingAverage } from './career.mjs?v=sport39'
+import { PITCHES } from './game.mjs?v=sport39'
+import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport39'
 const names=g=>(g.clubs||[0,1]).map(id=>CLUBS[id])
 const hits=(g,t)=>g.players.reduce((n,p)=>n+(p.team===t?g.stats[p.id]?.h||0:0),0)
 export function boxscore(g) {
@@ -68,7 +69,7 @@ export function scoreCard(g,id,award){
     ctx.textAlign=align;ctx.fillStyle=color;ctx.fillText(String(str),x,y,limit)
   }
   const gold='#ffcf54',soft='#b5c9de'
-  txt('貓哥野球    /    SUNPORT PARK',64,80,31,gold)
+  txt('貓哥野球    /    '+VENUES[venue()].english,64,80,31,gold)
   txt('FINAL    '+g.inning+' 局',1136,80,30,'white','right')
   ctx.fillStyle='#fff3';ctx.fillRect(64,110,1072,2)
   for(const [t,club] of clubs.entries()){

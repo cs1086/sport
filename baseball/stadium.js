@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport38'
-import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport38'
+import { POLE, WALL, WALL_HEIGHT, SIDE_HEIGHT, SIDELINES } from './physics.mjs?v=sport39'
+import { texture, fieldMap, plateMap, fieldMaterial, crowdAtlas, adAtlas, boardDisplay, backstopMap } from './venue.js?v=sport39'
 
 const { PI, sin, cos, hypot } = Math
 const CREAM = 0xfff3d7
@@ -11,7 +11,7 @@ const GOLD = 0xffcb36
 
 // Each bay has its own coordinate frame. +x runs along the wall, +z faces the field.
 // Bake the fixed geometry together so the fans, seats and railings cost very few draws.
-class Scenery {
+export class Scenery {
   constructor() {
     this.xyz = []
     this.rgb = []
@@ -78,7 +78,7 @@ class Scenery {
 
 // Textured quads use a single indexed draw per atlas. The spectator
 // sections have thousands of silhouettes, but no per-seat draw overhead.
-class Cards extends Scenery {
+export class Cards extends Scenery {
   uv = []
   indices = []
   place(x,y,z,width,height,index,columnCount,rowCount,shade=1,lean=0) {
@@ -93,14 +93,14 @@ class Cards extends Scenery {
     }
     this.indices.push(i,i+1,i+2,i,i+2,i+3)
   }
-  batch(parent,name,map,alphaTest=0) {
+  batch(parent,name,map,alphaTest=0,still=false) {
     const g=new THREE.BufferGeometry()
     g.setIndex(this.indices)
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.xyz,3))
     g.setAttribute('color',new THREE.Float32BufferAttribute(this.rgb,3))
     g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2))
     const mat=new THREE.MeshBasicMaterial({map,vertexColors:true,alphaTest,side:THREE.DoubleSide})
-    if(alphaTest){
+    if(alphaTest&&!still){
       // The four vertices of a fan share a seed. Keep their feet on the
       // step and move the shoulders in staggered, section-wide waves.
       const seeds=new Float32Array(this.xyz.length/3*2)
@@ -137,7 +137,7 @@ class Cards extends Scenery {
   }
 }
 
-function boundary() {
+export function boundary() {
   const path=[]
   for(let i=-8;i<=8;i++) {
     const t=i*PI/32
@@ -147,7 +147,9 @@ function boundary() {
   return path
 }
 
-function ground(group,outline,rand,anisotropy,quiet) {
+// `look` swaps the painted map for another park. The chalk, bases, mound and
+// tiled close-up textures are the same everywhere.
+export function ground(group,outline,rand,anisotropy,quiet,look={}) {
   const loader = new THREE.ImageLoader()
   // Keep the painted field usable until all four asynchronous textures arrive.
   const detail = { value: 0 }
@@ -166,7 +168,7 @@ function ground(group,outline,rand,anisotropy,quiet) {
   }
   const tiles={detail,grass:tile('grass',true),clay:tile('clay',true),grassNR:tile('grass-nr'),clayNR:tile('clay-nr')}
   function patch(name,geometry,map,span,center,height) {
-    const material=fieldMaterial(map,span,new THREE.Vector2(0,center-30),tiles)
+    const material=fieldMaterial(map,span,new THREE.Vector2(0,center-30),tiles,look.synthetic&&!height)
     if (height) Object.assign(material,{polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
     const ground = new THREE.Mesh(geometry,material)
     ground.name = name
@@ -175,7 +177,8 @@ function ground(group,outline,rand,anisotropy,quiet) {
     ground.receiveShadow = true
     group.add(ground)
   }
-  const field=fieldMap(outline,rand), plate=plateMap(rand)
+  const field=(look.field||fieldMap)(outline,rand), plate=plateMap(rand)
+  look.dirt?.(plate)
   field.anisotropy=plate.anisotropy=anisotropy
   patch('Diamond',new THREE.PlaneGeometry(160,160),field,160,30,0)
   patch('Batter boxes',new THREE.CircleGeometry(4,80),plate,8,0,.004)
@@ -196,6 +199,7 @@ function ground(group,outline,rand,anisotropy,quiet) {
       c.fill()
     }
   })
+  look.dirt?.(mound)
   patch('Pitching mound',hill,mound,5.68,18.44,.004)
 
   const chalk=new Scenery(), white=0xfff8e2
@@ -226,7 +230,7 @@ function ground(group,outline,rand,anisotropy,quiet) {
   chalk.finish(group,'Chalk and bases',true)
 }
 
-function sign(group,map,w,h,x,y,z,angle=0) {
+export function sign(group,map,w,h,x,y,z,angle=0) {
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map}))
   mesh.position.set(x,y,z)
   mesh.rotation.y=-angle

@@ -12,26 +12,26 @@ export function texture(w, h, paint) {
   return map
 }
 
-function oval(c, x, y, w, h, fill, angle = 0) {
+export function oval(c, x, y, w, h, fill, angle = 0) {
   c.fillStyle = fill
   c.beginPath()
   c.ellipse(x, y, w, h, angle, 0, 2*PI)
   c.fill()
 }
-function wash(c, x, y, r, rgb, alpha) {
+export function wash(c, x, y, r, rgb, alpha) {
   const g = c.createRadialGradient(x,y,0,x,y,r)
   g.addColorStop(0, 'rgba('+rgb+','+alpha+')')
   g.addColorStop(1, 'rgba('+rgb+',0)')
   oval(c,x,y,r,r,g)
 }
-function stroke(c, color, width, ...points) {
+export function stroke(c, color, width, ...points) {
   c.beginPath()
   c.strokeStyle = color
   c.lineWidth = width
   for (const [x,y] of points) c.lineTo(x,y)
   c.stroke()
 }
-function lettering(c, value, font, fill, x, y, width) {
+export function lettering(c, value, font, fill, x, y, width) {
   c.font = font
   c.fillStyle = fill
   c.textAlign = 'center'
@@ -201,8 +201,12 @@ export function plateMap(rand) {
 
 // The world and close-up overlays share the same shader and UV scale.
 // Blending is driven by the green/red dominance of the painted terrain map.
-export function fieldMaterial(map, span, offset, tiles) {
+// A synthetic field has shorter, more even blades, and its red warning track
+// is turf as well.
+export function fieldMaterial(map, span, offset, tiles, synthetic = false) {
   const material = new THREE.MeshStandardMaterial({map, roughness:.93, alphaTest:.44})
+  // Only the shader knows these four. Whoever takes the park down needs them too.
+  material.userData.tiles = [tiles.grass, tiles.clay, tiles.grassNR, tiles.clayNR]
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       detailReady:tiles.detail, groundSpan:{value:span}, groundOffset:{value:offset},
@@ -217,14 +221,15 @@ export function fieldMaterial(map, span, offset, tiles) {
       .replace('#include <map_fragment>', `
         #include <map_fragment>
         vec2 metre = (vMapUv - .5) * groundSpan + groundOffset;
-        vec2 turfUV = metre / 2.51;
+        vec2 turfUV = metre / ${synthetic ? '1.43' : '2.51'};
         vec2 clayUV = metre / 2.07;
         float turf = smoothstep(-.06,.04,diffuseColor.g-diffuseColor.r);
+        ${synthetic ? 'turf = max(turf, smoothstep(.27,.34,diffuseColor.r-diffuseColor.g));' : ''}
         vec3 tc = texture2D(grassColor,turfUV).rgb;
         vec3 cc = texture2D(clayColor,clayUV).rgb;
         vec3 grain = mix(texture2D(clayNR,clayUV).rgb,texture2D(grassNR,turfUV).rgb,turf);
         float variation = mix(dot(cc,vec3(.33,.5,.17))/.308,dot(tc,vec3(.33,.5,.17))/.124,turf);
-        diffuseColor.rgb *= clamp(mix(1.,variation,.79*detailReady),.37,1.85);
+        diffuseColor.rgb *= clamp(mix(1.,variation,${synthetic ? '.46' : '.79'}*detailReady),.37,1.85);
       `)
       .replace('#include <roughnessmap_fragment>', `
         #include <roughnessmap_fragment>
@@ -232,7 +237,7 @@ export function fieldMaterial(map, span, offset, tiles) {
       `)
       .replace('#include <normal_fragment_maps>', `
         #include <normal_fragment_maps>
-        vec2 slope = (grain.rg * 2. - 1.) * mix(.41,.65,turf)*detailReady;
+        vec2 slope = (grain.rg * 2. - 1.) * mix(.41,${synthetic ? '.3' : '.65'},turf)*detailReady;
         normal = normalize(normal + mat3(viewMatrix) * vec3(slope.x,0.,-slope.y));
       `)
   }

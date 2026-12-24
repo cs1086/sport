@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { surfaceOf, venue, VENUES } from './venues.mjs?v=sport39'
 
 // Use an elevated view from behind home. Leave the chalk on the infield
 // side of the shot, but allow less side-to-side drift near a phone's HUD.
@@ -132,7 +133,7 @@ export function fieldParticles(scene){
   }))
   points.visible=points.frustumCulled=false
   scene.add(points)
-  const dirt=new T.Color(0xefaa69),grass=new T.Color(0x9ab551)
+  const dirt=new T.Color(0xefaa69),grass=new T.Color(0x9ab551),infill=new T.Color(0x33382c)
   // Dust hangs in the air: soft clouds that swell, drift and thin out.
   const puffs=[],clouds=72,haze=new T.BufferGeometry()
   const cloudAt=new T.BufferAttribute(new Float32Array(clouds*3),3)
@@ -160,12 +161,14 @@ export function fieldParticles(scene){
       const a=random()*Math.PI*2,v=(.6+random()*1.84)*force
       grains.push({x:x+random()*.13-.065,y:y+random()*.13-.065,z,
         vx:v*Math.cos(a),vy:v*Math.sin(a),vz:(.65+random()*2.5)*force,
-        color:clay?dirt:grass,shade:.62+random()*.66})
+        color:clay?dirt:VENUES[venue()].indoors?infill:grass,shade:.62+random()*.66})
     }
   }
   // A cloud thrown along (dx,dy) in metres per second. `size` is how wide each
-  // part of it grows. Grass gives off far less than the infield.
+  // part of it grows. Grass gives off far less than the infield, and the turf
+  // of the dome nothing but the grains it is filled with.
   function puff(x,y,z,amount,onClay,{dx=0,dy=0,spread=.7,size=.9,life=.8}={}){
+    if(!onClay&&VENUES[venue()].indoors)return
     for(let i=0;i<amount&&puffs.length<clouds;i++){
       const a=random()*Math.PI*2,v=spread*(.3+random()),along=.35+random()*.8
       puffs.push({x:x+(random()-.5)*.3,y:y+(random()-.5)*.3,z:z+random()*.08,
@@ -203,7 +206,7 @@ export function fieldParticles(scene){
     drawDust(dt)
     const impact=g.impact
     if(impact && impact.at!==lastImpact && impact.surface!=='wall'){
-      emit(impact.x,impact.y,impact.z,9,impact.surface==='clay',.47+impact.strength*.47)
+      emit(impact.x,impact.y,impact.z,9,surfaceOf(impact)==='clay',.47+impact.strength*.47)
       lastImpact=impact.at
     }
     for(let i=grains.length-1;i>=0;i--){

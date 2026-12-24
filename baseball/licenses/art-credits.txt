@@ -16,6 +16,10 @@
 
 球員、球衣印字、投球動作與球具由 `public/players.js`、`delivery.mjs` 和 `public/baseball.js` 建構。球場結構、海港與電子看板由 public/stadium.js 及 public/venue.js 建構。
 
+大巨蛋由 `public/dome.js` 和 `public/dome-art.js` 以程式建構，包括弧形屋頂與交叉桁架、沿屋簷一整圈的燈架、多層看台、包廂、中外野大螢幕、標竿兩側的塔樓螢幕、環場燈帶，以及全壘打時的光束和彩紙。座椅、看板、螢幕和燈帶的圖樣都在開場時畫進貼圖，沒有下載模型。造型參考臺北大巨蛋的公開介紹和照片，沒有使用其圖檔、商標或廣告，看板上的品牌都是虛構的。人工草皮沿用上方 Grass Ground 的細節貼圖，配色在 `public/dome-art.js`，草葉密度在 `public/venue.js` 的地面著色器調整。
+
+選單的兩張球場照片 `public/venue/park-harbor.webp` 和 `park-dome.webp` 是遊戲內的實景截圖。主播頭像 `voice-hai.webp`、`voice-qing.webp`、`voice-xiang.webp` 是用商城的真人模型拍攝，髮型、服裝、耳麥和五官由程式繪製，人物均為虛構成年人。
+
 從貓哥體育開啟時，球員和裁判改用真人模型。身體取自 MakeHuman 系統素材（CC0 1.0），來源列在貓哥體育的 `closet/human/SOURCES.md`；臉部仍是上述 ImageGen 圖集。看台觀眾 `public/venue/crowd.webp` 是同一套真人模型穿上商城服飾後拍下來的照片，由 `scripts/human/crowd.mjs` 產生，下載完成前先用 `public/venue.js` 畫的觀眾。
 
 標誌與介面為專案繪製。貓哥傳奇的截圖僅供比對，沒有打包入遊戲。球隊及制服均為虛構設計。
