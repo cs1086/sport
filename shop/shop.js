@@ -300,9 +300,9 @@ function renderCloset() {
 let drawing = false
 function renderMe() {
   const p = state.profile
-  // 重畫時留住正在輸入、還沒存的暱稱和游標位置。
-  const typing = $('#nick')
-  const draft = typing && typing.value !== typing.defaultValue && { value: typing.value, at: document.activeElement === typing ? typing.selectionStart : null }
+  // 重畫時留住暱稱欄的焦點、選取範圍和還沒存的字。
+  const typing = $('#nick'), active = document.activeElement === typing
+  const draft = typing && (active || typing.value !== typing.defaultValue) && { value: typing.value, at: active && [typing.selectionStart, typing.selectionEnd] }
   drawing = true
   const swatch = (attr, i, color, label, pressed) => `<button class="swatch" style="--c:${color}" ${attr}="${i}" aria-pressed="${pressed}" aria-label="${label}" title="${label}"></button>`
   $('#me').innerHTML = `<div class="me">
@@ -322,7 +322,7 @@ function renderMe() {
   if (!draft) return
   const nick = $('#nick')
   nick.value = draft.value
-  if (draft.at !== null) { nick.focus({ preventScroll: true }); nick.setSelectionRange(draft.at, draft.at) }
+  if (draft.at) { nick.focus({ preventScroll: true }); nick.setSelectionRange(...draft.at) }
 }
 // 按 Enter、點別處或切換分頁都會存；defaultValue 是上次存好的名字，同一次修改只存一次。
 function saveNick(input) {

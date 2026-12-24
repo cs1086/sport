@@ -1,17 +1,21 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport36';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport36';
-import {jerseyFor} from './career.mjs?v=sport36';
-import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport36';
-import {onClay} from './physics.mjs?v=sport36';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport36';
-import {createBroadcast} from './broadcast.js?v=sport36';
-import {createLights} from './lighting.js?v=sport36';
-import {buildStadium} from './stadium.js?v=sport36';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport36';
-import {createCast,entrancePose} from './walkup.js?v=sport36';
-import {createClubhouse} from './clubhouse.js?v=sport36';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport36';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport38';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport38';
+import {jerseyFor} from './career.mjs?v=sport38';
+import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport38';
+import {onClay,stayInside} from './physics.mjs?v=sport38';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport38';
+import {createBroadcast} from './broadcast.js?v=sport38';
+import {createLights} from './lighting.js?v=sport38';
+import {buildStadium} from './stadium.js?v=sport38';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport38';
+import {createCast,entrancePose} from './walkup.js?v=sport38';
+import {createClubhouse} from './clubhouse.js?v=sport38';
+import {createMover} from './stride.js?v=sport38';
+import {diveAge,diveLead,GETUP,LAND,travelled,UPRIGHT} from './dive.js?v=sport38';
+import {arrival,meeting} from './glovework.js?v=sport38';
+import {createLane} from './basepath.js?v=sport38';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport38';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -44,6 +48,7 @@ export function leaveLobby(value){
   if(!value&&cardDue)refreshCard();
 }
 const order=pos=>Object.keys(defaultPositions).indexOf(pos)+1;
+const OUTER=new Set(['LF','CF','RF']);
 const lookOf=id=>id===localId||localId===undefined?mine:others.get(id);
 export function dressPlayers({module,me,guests}){
   if(module&&!wardrobe){
@@ -647,44 +652,80 @@ function awardRunner(g,id){
   return {x:from.x+(to.x-from.x)*part,y:from.y+(to.y-from.y)*part,
     progress:base+part,target:forced?base+1:base};
 }
+// The rules move a runner like a bead on a wire. Put a body behind it.
+const RUNNING=new Set(['play','held','throw','pickoff','result']);
+// How many stand behind the plate having scored, this frame and the last.
+let scored=0,scorers=0;
+// Runners the picture has put on the ground. A tag goes low for them.
+const grounded=new Set();
+function basePath(g,p,model,r,{walk,onBase,decision,dt}){
+  const live=!walk&&!g.homerTrot&&RUNNING.has(g.phase);
+  if(!live){model.lane?.reset();return [r,null]}
+  // The rules let go of them at the plate or on the call. They still have to
+  // slow down.
+  const left=r?null:model.lane?.spent;
+  if(left&&left.age<3.4)r=left;
+  if(!r)return [r,null];
+  const holder=g.holder&&g.players.find(f=>f.id===g.holder);
+  const lane=model.lane??=createLane(bag);
+  const at=lane.step(dt,r,{scored,time:tickTime,late:lateTime,gone:!onBase,called:onBase?null:decision,fresh:g.batter===p.id,
+    deep:Math.hypot(g.ball.x,g.ball.y)>44&&g.throwBase!==1,
+    contested:n=>g.throwBase===n||g.carryBase===n||!!holder&&Math.hypot(holder.x-bag(n).x,holder.y-bag(n).y)<5});
+  for(let n=1;n<=4;n++){
+    const far=lane.passing(n);
+    if(far!=null&&far<14&&far>-4&&lane.speed>2)corners[n]=g.time;
+  }
+  if(lane.spent?.target===4)scorers++;
+  const flat=at.up?null:at.down;
+  if(at.fell&&!flat)elbow[r.target]=g.time;
+  if(flat)grounded.add(p.id);else grounded.delete(p.id);
+  return [{...r,x:at.x,y:at.y,sliding:flat==='slide',diving:flat==='dive',cheering:at.home},at];
+}
+// Round the bags in a wide, easy arc. The line between two bases bulges
+// outwards and touches the next one on the turn.
+const LEG=Math.hypot(bag(1).x,bag(1).y);
+const turnAt=[[.71,.71],[0,1],[-1,0],[0,-1],[.71,-.71]];
 function trotPoint(progress){
-  const p=clamp(progress,0,4);
-  const i=Math.min(3,Math.floor(p)),f=p-i;
-  const a=bag(i),b=bag(i+1);
-  // Gently bow outward between corners so runners arc realistically around the bases.
-  const midX=a.x+(b.x-a.x)*f,midY=a.y+(b.y-a.y)*f;
-  const cx=0,cy=bag(1).y;
-  const ox=midX-cx,oy=midY-cy,olen=Math.hypot(ox,oy)||1;
-  const bow=Math.sin(Math.PI*f)*.85;
-  return {x:midX+ox/olen*bow,y:midY+oy/olen*bow};
+  const p=clamp(progress,0,4),i=Math.min(3,Math.floor(p)),f=p-i;
+  const a=bag(i),b=bag(i+1),[ax,ay]=turnAt[i],[bx,by]=turnAt[i+1];
+  const h=f*f*(3-2*f),out=.55*LEG*f*(1-f)**2,into=-.55*LEG*f*f*(1-f);
+  return {x:a.x+(b.x-a.x)*h+ax*out+bx*into,y:a.y+(b.y-a.y)*h+ay*out+by*into};
+}
+// A trot takes half a minute. Show two pieces of it at the pace it is run:
+// past first base, then the last steps down the line from third.
+const TROT=4.7,BRAKE=.55;
+function trotClock(g){
+  const hr=g.ballPath?.homeRun;
+  const from=hr?Math.min(1,Math.max(.52,hr.seats-hr.wall+.1)):.42,home=g.duration-1.25;
+  return {from,home,cut:from+(home-from)*.47};
 }
 function trotRunner(g,id){
   const list=g.homerTrot;
   if(!list||g.phase!=='result')return null;
-  const idx=list.findIndex(r=>r.id===id);
-  if(idx<0)return null;
-  const entry=list[idx];
-  const batterEntry=list.find(r=>r.id===g.batter)||list.at(-1);
-  const hr=g.ballPath?.homeRun;
-  const delay=hr?Math.min(.85,Math.max(.25,(hr.seats-hr.wall)*.52)):.25;
-  const runSpan=Math.max(3.2,(g.duration-.85)-delay);
-  const rate=(4-batterEntry.from)/runSpan;
-  const raw=entry.from+Math.max(0,g.elapsed-delay)*rate;
-  if(raw>=4){
-    if(id===g.batter)return {x:.1,y:.25,progress:4,target:4,trot:true,cheering:true,yaw:Math.atan2(4.5,-4.65)};
+  const entry=list.find(r=>r.id===id);
+  if(!entry)return null;
+  const {from,cut,home}=trotClock(g),last=g.elapsed>=cut,left=home-g.elapsed;
+  const batter=id===(list.find(r=>r.id===g.batter)??list.at(-1)).id;
+  // They come to a stop on the plate.
+  const ahead=left>BRAKE?TROT*(left-BRAKE/2):left>0?TROT*left*left/(2*BRAKE):0;
+  const raw=(last?4-ahead/LEG:.84+Math.max(0,g.elapsed-from)*TROT/LEG)+(batter?0:Math.max(1,entry.from));
+  if(raw>=3.9995){
+    if(batter)return {x:0,y:0,progress:4,target:4,trot:true,cheering:true,yaw:Math.atan2(4.6,-4.9)};
     const slot=list.filter(r=>r.id!==g.batter).findIndex(r=>r.id===id);
     return {x:-1.4-slot*1.05,y:.5+slot*.75,progress:4,target:4,trot:true,cheering:true,yaw:Math.atan2(4.6+slot*1.05,-4.4-slot*.75)};
   }
-  const cur=trotPoint(raw);
-  const ahead=trotPoint(Math.min(4,raw+.03));
-  return {x:cur.x,y:cur.y,progress:raw,target:4,trot:true,cheering:false,yaw:Math.atan2(ahead.x-cur.x,cur.y-ahead.y)};
+  const cur=trotPoint(raw),next=trotPoint(Math.min(4,raw+.02));
+  // A fist in the air on the way round first.
+  const hail=batter&&!last?ease((g.elapsed-from-.3)/.3)*(1-ease((g.elapsed-from-1.35)/.35)):0;
+  return {x:cur.x,y:cur.y,progress:raw,target:4,trot:true,cheering:false,hail,yaw:Math.atan2(next.x-cur.x,cur.y-next.y)};
 }
+let trotShot=0;
 function showHomer(g,dt){
   const path=g.ballPath?.homeRun,b=g.ball;
   const delay=path?path.seats-path.wall+.04:0;
   const batterTrot=g.homerTrot&&(trotRunner(g,g.batter)||trotRunner(g,g.homerTrot.at(-1).id));
-  const watchEnd=path?Math.min(1.0,Math.max(.52,path.seats-path.wall+.1)):.42;
-  if(!batterTrot||g.elapsed<watchEnd){
+  const clock=trotClock(g);
+  if(!batterTrot||g.elapsed<clock.from){
     const p=reduced.matches||!path?1:ease((g.elapsed-delay)/1.18);
     const focus=1-p;
     camera.position.set(b.x*.56*focus,6-1.7*p,5.3*p-b.y*.56*focus);
@@ -694,32 +735,26 @@ function showHomer(g,dt){
     lastMode='homer';batMode=false;
     return;
   }
-  const cx=0,cy=bag(1).y;
-  const plateGoalX=4.6,plateGoalY=2.35,plateGoalZ=-4.9;
-  const plateLookX=.1,plateLookY=1.22,plateLookZ=-.25;
-  if(batterTrot.cheering){
-    goal.set(plateGoalX,plateGoalY,plateGoalZ);
-    center.set(plateLookX,plateLookY,plateLookZ);
+  const {x,y,progress}=batterTrot,shot=g.elapsed<clock.cut?1:2,narrow=width<650||camera.aspect<1;
+  if(shot===1){
+    // Wait up the line to second and pan with the runner round the bag.
+    const at=bag(1),age=g.elapsed-clock.from,back=(narrow?1.35:1)*(6.1+.5*age);
+    goal.set(at.x-.71*(back+1.9),1.95,-(at.y+.71*(back-1.9)));
+    center.set(x,1.12,-y);
   }else{
-    const rx=batterTrot.x,ry=batterTrot.y;
-    const aheadPt=trotPoint(Math.min(4,batterTrot.progress+.06));
-    let tx=aheadPt.x-rx,ty=aheadPt.y-ry;
-    const tlen=Math.hypot(tx,ty)||1;
-    tx/=tlen;ty/=tlen;
-    let ix=cx-rx,iy=cy-ry;
-    const ilen=Math.hypot(ix,iy)||1;
-    ix/=ilen;iy/=ilen;
-    const ox=rx+tx*6.8+ix*5.6;
-    const oy=ry+ty*6.8+iy*5.6;
-    const plateMix=ease((batterTrot.progress-3.5)/.5);
-    goal.set(ox*(1-plateMix)+plateGoalX*plateMix,2.85*(1-plateMix)+plateGoalY*plateMix,-oy*(1-plateMix)+plateGoalZ*plateMix);
-    center.set(rx*(1-plateMix)+plateLookX*plateMix,1.18*(1-plateMix)+plateLookY*plateMix,-ry*(1-plateMix)+plateLookZ*plateMix);
+    // Walk backwards in front of them, and stop beside the plate.
+    const next=trotPoint(Math.min(4,progress+.06)),far=Math.hypot(next.x-x,next.y-y);
+    const tx=far>.01?(next.x-x)/far:.71,ty=far>.01?(next.y-y)/far:-.71;
+    const inside=Math.hypot(x,bag(1).y-y)||1,home=ease((progress-3.72)/.24);
+    goal.set(x+tx*5.4-x/inside*4.7,2.5,-(y+ty*5.4+(bag(1).y-y)/inside*4.7)).lerp(spot.set(4.6,2.35,-4.9),home);
+    center.set(x,1.16,-y).lerp(spot.set(0,1.22,-.15),home);
   }
-  const posBlend=reduced.matches||lastMode!=='homerTrot'||dt<=.001?1:1-Math.exp(-dt*16);
-  const lookBlend=reduced.matches||lastMode!=='homerTrot'||dt<=.001?1:1-Math.exp(-dt*28);
-  camera.position.lerp(goal,posBlend);
-  look.lerp(center,lookBlend);
-  camera.fov=width<650||camera.aspect<1?50:42;
+  // Cut from one shot to the other.
+  const cut=reduced.matches||lastMode!=='homerTrot'||trotShot!==shot||dt<=.001;
+  trotShot=shot;
+  camera.position.lerp(goal,cut?1:1-Math.exp(-dt*9));
+  look.lerp(center,cut?1:1-Math.exp(-dt*22));
+  camera.fov=narrow?48:shot===1?35:40;
   camera.lookAt(look);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   lastMode='homerTrot';batMode=false;
 }
@@ -736,20 +771,46 @@ function showWalk(g){
   camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   lastMode='walk';batMode=false;
 }
-let droppedBat;
-const clubAxis=vec(),upward=vec(0,1,0);
-function dropBat(club,age,side){
+let droppedBat,tossed=null;
+const clubAxis=vec(),upward=vec(0,1,0),level=new T.Quaternion();
+function looseBat(club){
   if(droppedBat?.userData.from!==club){
     droppedBat?.removeFromParent();
     droppedBat=club.clone();
     droppedBat.userData.from=club;
     scene.add(droppedBat);
   }
+  droppedBat.visible=true;
+  return droppedBat;
+}
+// After a hit it leaves the hands with the first step to first base, away
+// from the plate. One that is hit a long way deserves a flip.
+function tossBat(g){
+  if(!tossed||tossed.turn!==g.turn||g.time<tossed.at-1e-6)return;
+  const {club,from,facing,side,high}=tossed,age=g.time-tossed.at,up=high?4.3:1.2;
+  const fall=(up+Math.sqrt(up*up+19.62*Math.max(.1,from.y-.1)))/9.81,t=Math.min(age,fall),after=Math.max(0,age-fall);
+  const bat=looseBat(club),slid=.24*(1-Math.exp(-after*5));
+  const vx=(high?1.5:1.75)*side,vz=.8;
+  bat.position.set(from.x+vx*t+slid*side,from.y+up*t-4.905*t*t,from.z+vz*t+.4*slid);
+  // It tumbles end over end and slaps down flat.
+  clubAxis.set(vz,0,-vx).normalize();
+  bat.quaternion.setFromAxisAngle(clubAxis,(high?10.5:5)*t).multiply(facing);
+  clubAxis.set(0,1,0).applyQuaternion(bat.quaternion);
+  const flat=ease(after/.13);
+  if(flat){
+    spot.copy(clubAxis).setY(0);
+    if(spot.lengthSq()<.02)spot.set(side,0,.4);
+    bat.quaternion.slerp(level.setFromUnitVectors(clubAxis,spot.normalize()).multiply(bat.quaternion),flat);
+    clubAxis.set(0,1,0).applyQuaternion(bat.quaternion);
+  }
+  bat.position.y=Math.max(bat.position.y,.042+Math.max(0,-.76*clubAxis.y,.1*clubAxis.y))+.05*Math.sin(Math.PI*clamp((after-.05)/.2,0,1));
+}
+function dropBat(club,age,side){
+  looseBat(club);
   // The barrel clears the runner's first step and settles in foul ground.
   const t=Math.min(.46,age),roll=1-Math.exp(-Math.max(0,age-.46)*7);
   const angle=-.79-t*1.88-roll*.23;
   const bounce=.046*Math.sin(Math.PI*roll);
-  droppedBat.visible=true;
   droppedBat.position.set((-.72-1.87*t-.14*roll)*side,Math.max(.042,1.005+.13*t-4.905*t*t)+bounce,
     BATTER_DEPTH+.51+.7*t+.04*roll);
   clubAxis.set(Math.sin(angle)*side,.12*(1-t/.46),Math.cos(angle)).normalize();
@@ -787,8 +848,21 @@ function showEntrance(g,act){
 function showCall(g,call) {
   const {base}=call;
   const end=bag(base);
-  const x=call.x??end.x,y=call.y??end.y;
-  const catchOut=call.kind==='catch';
+  let x=call.x??end.x,y=call.y??end.y,down=0;
+  const catchOut=call.kind==='catch',taker=catchOut&&g.players.find(p=>p.id===call.fielder);
+  let panX=x,panY=y;
+  if(taker){
+    // A diver slides on after the catch. Set up where they come to rest and
+    // pan along with them.
+    const {lunge}=taker,age=lunge?.age??UPRIGHT,lead=.6*diveLead(age);
+    const left=travelled(UPRIGHT)-travelled(age)+diveLead(age);
+    x=taker.x;y=taker.y;panX=x;panY=y;
+    if(lunge){
+      down=lunge.progress;
+      panX+=lunge.dx*lead;panY+=lunge.dy*lead;
+      x+=lunge.dx*left;y+=lunge.dy*left;
+    }
+  }
   // Look along the throwing side of each bag. Keep the umpire visible
   // beside the play and leave the upper part of the frame for the call.
   const side=base===3?-1:1;
@@ -796,75 +870,238 @@ function showCall(g,call) {
   const travel=reduced.matches?0:.5*ease(g.elapsed/1.65);
   const span=((catchOut?6.4:8.9)-travel)*Math.min(1.48,widthFactor);
   const bearing=catchOut?Math.atan2(-x,Math.max(y,2))+.26:[0,-.27,-.12,.27,Math.PI+.16][base];
-  center.set(x+(catchOut?0:.84*side),catchOut?1.4:1.53,-y);
+  center.set(panX+(catchOut?0:.84*side),catchOut?1.4-.55*ease(down):1.53,-panY);
   camera.position.set(x+span*Math.sin(bearing),(catchOut?2.35:3.54)+travel*.42,-y+span*Math.cos(bearing));
   camera.fov=width<650?49:35;
   camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld();
   lastMode='call';batMode=false;
 }
+// When somebody was last seen coming round each bag, or getting up off it.
+const corners=[0,-9,-9,-9,-9],elbow=[0,-9,-9,-9,-9];
 // A defender can keep a cleat on the edge while the runner touches the
 // other side. Their simulation points both denote the centre of the bag.
-function coverOffset(g,p) {
+// `now` is how far aside the picture has them already.
+function coverOffset(g,p,now) {
   if(g.phase==='ready'||g.phase==='pitch')return null;
   for(let n=1;n<=4;n++){
-    const b=bag(n);
-    if(Math.hypot(p.x-b.x,p.y-b.y)>.39)continue;
-    const contested=g.throwBase===n||g.runners.some(r=>Math.hypot(r.x-b.x,r.y-b.y)<4)
-      ||g.umpireCalls?.some(c=>c.runner&&c.base===n);
-    if(contested){
-      // At second, leave the path from first clear and open the glove
-      // toward home so a late tag stays visible beside the runner.
-      if(n===2&&g.stealReport)return {x:p.x+.63,y:p.y+.17};
-      const dx=n===1||n===4?1:-1,dy=n<3?1:-1;
-      return {x:p.x+.36*dy,y:p.y-.36*dx};
+    const b=bag(n),far=Math.hypot(p.x-b.x,p.y-b.y);
+    if(far<=.39&&g.throwBase!==n&&g.holder!==p.id&&Math.abs(g.time-corners[n])<.12){
+      // Step inside and leave them the bag.
+      const cy=bag(1).y,out=Math.hypot(b.x,b.y-cy);
+      return {x:p.x-b.x/out*1.7,y:p.y-(b.y-cy)/out*1.7};
     }
+    if(g.homerTrot&&g.phase==='result'&&far<3){
+      // Nothing left to defend. Clear the way round the bases.
+      const cy=bag(1).y,out=Math.hypot(b.x,b.y-cy);
+      return {x:b.x+b.x/out*3,y:b.y+(b.y-cy)/out*3};
+    }
+    if(far>.39)continue;
+    const rising=Math.abs(g.time-elbow[n])<.12;
+    const contested=rising||g.throwBase===n||g.runners.some(r=>Math.hypot(r.x-b.x,r.y-b.y)<4)
+      ||g.umpireCalls?.some(c=>c.runner&&c.base===n);
+    if(!contested)continue;
+    // At first they stretch from the fair side, but somebody going back there
+    // comes from second. At second, leave the path from first clear and open
+    // the glove toward home so a late tag stays visible beside the runner.
+    const [dx,dy]=n===1?(g.phase==='pickoff'||g.umpireCalls?.some(c=>c.base===1&&c.approach<0)?[-.5,-.34]:[-.43,.43]):
+      n===2?(g.stealReport?[.63,.17]:[.43,.43]):n===3?[-.43,.43]:[-.43,-.43];
+    // Whoever gets up off the bag needs room for it.
+    const room=rising?1.9:1;
+    return {x:p.x+dx*room,y:p.y+dy*room};
   }
-  return null;
+  // A tag is put on from beside the line. Nobody stands on top of a runner.
+  const call=g.umpireCalls?.find(c=>c.fielder===p.id&&c.kind==='out'&&c.progress%1);
+  const prey=call??(g.holder===p.id||g.receiver===p.id?g.runners.find(r=>r.progress%1&&Math.hypot(r.x-p.x,r.y-p.y)<5):null);
+  if(!prey)return null;
+  const from=Math.floor(prey.progress),a=bag(from),b=bag(from+1),leg=Math.hypot(b.x-a.x,b.y-a.y);
+  const nx=(b.y-a.y)/leg,ny=(a.x-b.x)/leg,off=(p.x-a.x)*nx+(p.y-a.y)*ny,seen=off+now.x*nx+now.y*ny;
+  const room=Math.abs(g.time-elbow[from+1])<.12?1.05:.64;
+  // Inside the diamond, unless they are across the line already.
+  const step=(seen>.12?Math.max(room,off):Math.min(-room,off))-off;
+  return {x:p.x+nx*step,y:p.y+ny*step};
 }
 // Height of a head on screen in pixels. Full face detail needs about 24.
 function headSize(obj){
   const d=Math.max(.1,camera.position.distanceTo(obj.position));
   return .25*obj.scale.y*height/(2*d*Math.tan(camera.fov*Math.PI/360));
 }
+// The flight the ball is on. It is remembered for a moment past the pickup, so
+// that the ball can finish it.
+const loose={path:null,start:0};
+const loft={x:0,y:0};
+const inFlight=t=>liveBallAt(loose.path,t);
+const swing=(to,from)=>Math.atan2(Math.sin(to-from),Math.cos(to-from));
+// Where the picture will have a fielder in t seconds.
+function bound(g,model,p){
+  const {position:at}=model.root,dive=p.lunge&&model.lunge;
+  if(dive){
+    const from=travelled(dive.age);
+    return t=>{const far=travelled(dive.age+t)-from;loft.x=at.x+dive.dx*far;loft.y=-at.z+dive.dy*far;return loft};
+  }
+  const {speed,course}=model.mover?.steps.motion??{speed:0,course:0};
+  const vx=speed*Math.sin(course),vy=-speed*Math.cos(course);
+  // Under a fly they pull up where it comes down.
+  let stop=.45;
+  if(g.landing&&speed>1)stop=clamp(((g.landing.x-at.x)*vx+(g.landing.y+at.z)*vy)/speed**2,0,stop);
+  return t=>{const far=Math.min(t,stop);loft.x=at.x+vx*far;loft.y=-at.z+vy*far;return loft};
+}
+// What the glove has to do about the ball right now: where and when they
+// meet, relative to the body, and which way to face. The rules call it caught
+// a step early. `took` then keeps how long the rest of the flight lasts.
+function takeBall(g,model,p,ruling){
+  const pickup=g.pickup?.id===p.id&&g.pickup.from==='play'?g.pickup:null;
+  const at=pickup?.at??(ruling?.kind==='catch'&&ruling.fielder===p.id?ruling.at:null);
+  const root=model.root.position,b=g.ball;
+  if(at==null)model.took=null;
+  if(!loose.path||at==null&&(g.phase!=='play'||g.holder||Math.hypot(b.x-root.x,b.y+root.z)>34))return null;
+  const spot=bound(g,model,p),clock=g.time-loose.start;
+  let meet;
+  if(at==null)meet=meeting(inFlight,clock,spot,p.lunge?{horizon:.5,reach:2.4,hand:.95}:undefined);
+  else{
+    if(model.took?.at!==at){
+      model.glove.getWorldPosition(glovePoint);
+      const {x,y,z}=glovePoint;
+      const span=arrival(inFlight,at-loose.start,t=>{const to=spot(t);return {x:x+to.x-root.x,y:to.y+root.z-z,z:y}});
+      model.took={at,span,side:0,...inFlight(at-loose.start+span)};
+    }
+    const left=at+model.took.span-g.time;
+    if(left>0)meet={...model.took,in:left};
+  }
+  if(!meet)return null;
+  const {x,y}=spot(meet.in),dx=meet.x-x,dz=y-meet.y;
+  const {rotation,scale}=model.root,c=Math.cos(rotation.y),n=Math.sin(rotation.y);
+  const side=clamp(Math.sign(scale.x)*(c*dx-n*dz)-.1,-.8,.8);
+  if(at!=null)model.took.side=side;
+  const from=inFlight(Math.max(0,clock+meet.in-.32)),far=Math.hypot(from.x-x,from.y-y);
+  return {meet,side,reach:{x:root.x+dx,y:meet.z,z:root.z+dz},yaw:far>.9?Math.atan2(from.x-x,y-from.y):null};
+}
+// Fly the ball its last stretch into the leather. Returns how much is left.
+function finishFlight(position,g,model,pickup){
+  const {took}=model,age=g.time-(took??pickup).at,span=took?.span??.065;
+  if(age>=span)return 0;
+  const left=1-ease(age/span),b=took?inFlight(age+took.at-loose.start):pickup;
+  position.lerp(pickupPoint.set(b.x,b.z,-b.y),left);
+  return left;
+}
+// Seconds since a fielder left their feet, or null. The rules hand the player
+// back while they are still on one knee; let them stand up unless they move.
+function diving(model,p,time,late){
+  const now=p.lunge,last=model.lunge;
+  if(now){
+    let {age}=now;
+    // Films saved before the clock was kept only know how far they stretch.
+    if(age==null)age=now.progress>=1?clamp((last?.age??.27)+(time-(last?.at??time)),.27,.52):diveAge(now.progress,now.progress<(last?.progress??0));
+    else age+=late;
+    model.lunge={dx:now.dx,dy:now.dy,progress:now.progress,age,at:time,x:p.x,y:p.y};
+    return true;
+  }
+  if(!last)return false;
+  const age=last.age+time-last.at;
+  if(age>=last.age&&age<UPRIGHT&&Math.hypot(p.x-last.x,p.y-last.y)<.02){last.age=age;last.at=time;return true}
+  model.lunge=null;
+  return false;
+}
+// A fielder's next task can begin between two frames: a chase turns into a
+// reach, a catch into a carry. Hands and hips need a moment to follow. The
+// numbers are the most each may change in a second.
+const PACE={near:7.5,reaching:7.5,gloveY:7,gloveX:6,secure:7,trophy:5,grab:9};
+let painted=0;
+function settleHands(player,pose,motion,dt){
+  const h=player.hands??={set:0,near:0,reaching:0,gloveY:1.06,gloveX:0,secure:0,trophy:0,grab:0,dx:0,dy:1,dz:0,pose:''};
+  const {position:at}=player.root,was=h.pose;h.pose=pose;
+  if(pose==='ready')motion.set=h.set+=((motion.set||0)-h.set)*(1-Math.exp(-dt*(h.set>(motion.set||0)?6:16)));
+  else h.set=0;
+  if(pose==='catch'){
+    const {reach}=motion;
+    if(reach){h.dx=reach.x-at.x;h.dy=reach.y;h.dz=reach.z-at.z}
+    const want={near:motion.near||0,reaching:motion.reaching??1,gloveY:motion.gloveY??1.06,gloveX:motion.gloveX||0,
+      secure:motion.secure||0,trophy:motion.trophy||0,grab:reach?motion.reaching??1:0};
+    // Out of the easy stance both hands start from there. Every other pose
+    // is blended into this one as a whole.
+    if(was==='ready'||was==='idle')h.near=h.reaching=h.secure=h.trophy=h.grab=0;
+    const fresh=was!=='catch';
+    for(const key in want){
+      const most=fresh&&(was!=='ready'&&was!=='idle'||key[0]==='g')&&key!=='grab'?1e3:PACE[key]*dt;
+      motion[key]=h[key]+=clamp(want[key]-h[key],-most,most);
+    }
+    if(h.grab)motion.reach={x:at.x+h.dx,y:h.dy,z:at.z+h.dz};
+  }else if(pose==='fieldDive'){
+    if(motion.reach){h.dx=motion.reach.x-at.x;h.dy=motion.reach.y;h.dz=motion.reach.z-at.z}
+    motion.grab=h.grab+=clamp((motion.reach?motion.reaching:0)-h.grab,-PACE.grab*dt,PACE.grab*dt);
+    if(h.grab)motion.reach={x:at.x+h.dx,y:h.dy,z:at.z+h.dz};
+  }else h.grab=0;
+}
 function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}){
   const obj=player.root;
   const ox=obj.position.x,oy=-obj.position.z;
   const m=Math.hypot(x-ox,y-oy);
-  const takingField=phase==='ready'&&player.phase!=='ready';
-  const reset=!player.phase||phase==='lobby'||player.phase==='lobby'||takingField||m>4||player.left!==!!motion.left;
+  // The next play starts with everyone on their mark. Those who are already
+  // there, give or take a step, need no cut.
+  const takingField=phase==='ready'&&player.phase!=='ready'&&(m>1.6||attack||player.phase==='over');
+  // Whoever was off the screen a frame ago is simply there now.
+  const unseen=player.painted!==painted-1&&player.painted!==painted;
+  const reset=!player.phase||phase==='lobby'||player.phase==='lobby'||takingField||unseen||m>4||player.left!==!!motion.left;
   player.left=!!motion.left;
   player.phase=phase;
-  const elev=fieldHeight(x,y);
-  const blend=reset?1:1-Math.exp(-dt*27);
-  obj.position.lerp(spot.set(x,elev,-y),blend);
-  obj.visible=true;
-
-  // Measure rendered travel, independently of the glove, ball and throwing
-  // poses. The feet advance the same distance at any display refresh rate.
-  const mobile=pose==='ready'||pose==='idle'||pose==='catch'||pose==='throw';
-  const distance=m*blend;
-  if(motion.trotProgress!=null){
-    // Keep the home run trot in a crisp, rhythmic jog even across frame jumps.
-    player.gait=.86;
-    player.stride=(motion.trotProgress*18)%(2*Math.PI);
-  }else if(reset||!mobile){
-    player.gait=player.stride=0;
-  }else if(dt>0){
-    const moving=Math.min(1,distance/(dt*2));
-    player.gait+=(moving-player.gait)*(1-Math.exp(-dt*28));
-    if(player.gait<.005)player.gait=0;
-    player.stride=(player.stride+distance*1.6)%(2*Math.PI);
+  player.painted=painted;
+  // The mover carries the body after its point in the game and remembers
+  // where the shoes stand. Batters and pitchers never leave their marks.
+  const mover=player.mover??=createMover(obj);
+  const still=pose==='batter'||pose==='swing'||pose==='pitch';
+  // A swing turns the body right round and a delivery carries it a long step
+  // off the rubber. The next step starts from there, not from the old mark.
+  const planted=still||pose==='bunt';
+  if(reset)player.astray=null;
+  else if(planted!==player.planted){
+    if(planted){player.reseat(x,-y,yaw);player.astray=null}
+    else{
+      const at=player.stance();
+      if(attack){
+        const {club}=player;
+        club.updateWorldMatrix(true,false);
+        club.matrixWorld.decompose(spot,level,heading);
+        player.letGo={from:spot.clone(),facing:level.clone()};
+      }
+      player.reseat(at.x,at.z,at.yaw);
+      mover.seat(at.x,at.z,at.yaw,attack);
+      player.astray=attack?null:{x:at.x-x,y:-at.z-y,px:x,py:y};
+    }
   }
-  const facing=motion.trotProgress!=null?yaw:player.gait>.17&&m>.001&&pose!=='throw'&&!motion.receiving?Math.atan2(x-ox,oy-y):yaw;
-  if(reset||pose==='batter'||pose==='swing'||pose==='pitch')obj.rotation.y=facing;
-  else obj.rotation.y+=Math.atan2(Math.sin(facing-obj.rotation.y),Math.cos(facing-obj.rotation.y))*(1-Math.exp(-dt*(pose==='throw'?38:22)));
+  player.planted=planted;
+  const {astray}=player;
+  if(astray){
+    // A pitcher takes a few steps to be back where the rules have him.
+    const far=Math.hypot(astray.x,astray.y),moved=Math.hypot(x-astray.px,y-astray.py);
+    const left=far&&Math.max(0,far-(motion.hurry??1.25)*dt-.4*moved)/far;
+    astray.px=x;astray.py=y;astray.x*=left;astray.y*=left;
+    x+=astray.x;y+=astray.y;
+    if(!left)player.astray=null;
+  }
+  const thrown=pose==='throw',flat=pose==='fieldDive'||pose==='dive'||pose==='rise'||pose==='slide';
+  if(pose==='fieldDive'){
+    // The leap carries them ahead of the rules, the slide lets those catch up.
+    const {dx,dy}=player.lunge,far=diveLead(motion.age);
+    loft.x=x+dx*far;loft.y=y+dy*far;
+    if(far)stayInside(loft,.95);
+    ({x,y}=loft);
+  }
+  if(!attack)settleHands(player,pose,motion,reset?1e3:dt);
+  mover.move(dt,x,-y,yaw,{reset:reset||still,flip:motion.left?-1:1,
+    // These know which way to face. Anyone else turns into a run. A thrower
+    // comes round no faster than the wind-up asks for.
+    hold:thrown||flat||pose==='jump',tick:motion.gliding?null:tickTime,late:motion.gliding?0:lateTime,stiff:attack?70:42,rate:thrown?38:flat?26:20,
+    top:flat?16:11.5,goal:motion.goal?{x:motion.goal.x,z:-motion.goal.y}:null,
+    cap:thrown?clamp(2.9/Math.max(.05,motion.windup||0),15,60):flat?24:11});
+  obj.position.y=fieldHeight(obj.position.x,-obj.position.z);
+  obj.visible=true;
+  motion.steps=mover.steps;
   motion.reset=reset;
-  motion.gaze=phase==='lobby'?null:gaze;
+  motion.gaze=phase==='lobby'?null:motion.aloft?plate:gaze;
   const seen=headSize(obj);
   if(!player.avatar)player.detail(seen>24);
-  player.update(pose,t,progress,attack,player.gait,player.stride,player.batAim,motion);
+  player.update(pose,t,progress,attack,0,0,player.batAim,motion);
   const {avatar}=player;
-  if(!avatar)return;
+  if(!avatar||offstage)return;
   player.freeHand=pose==='walkup';
   avatar.detail?.(seen*renderer.getPixelRatio());
   avatar.guard(player.guarded);
@@ -874,15 +1111,47 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
   avatar.glow(motion.glow??.28);
   avatar.update(t,dt,{height:height*renderer.getPixelRatio()});
 }
-let pausedAt=null,reel=null;
+// Dirt and dust from slides, dives, braking throws and hard running steps.
+function kickUp(g,model,pose,motion,r){
+  const {x,z}=model.root.position,y=-z,clay=onClay(x,y),since=g.time-(model.grainAt??-1);
+  const brace=pose==='throw'&&((motion.brace||0)>.24||(motion.hopPower||0)>.25&&motion.hopPhase>=.74&&motion.hopPhase<=.92);
+  const {course,speed,landed}=model.mover.steps.motion;
+  if((speed>1&&(r?.sliding||r?.diving&&model.dive>.6)||brace)&&since>(brace?.055:.035)){
+    model.grainAt=g.time;
+    particles.emit(x,y,.065,brace?4:5,clay,brace?.68:.81);
+    if(!brace)particles.puff(x,y,.03,3,clay,{dx:.2*speed*Math.sin(course),dy:-.2*speed*Math.cos(course),spread:1.2,size:.95,life:.95});
+  }
+  const age=pose==='fieldDive'?motion.age:null;
+  if(age!=null&&age>=LAND-.05&&age<GETUP+.04&&since>.03){
+    // A burst where the chest lands, then a thinning trail behind the slide.
+    const first=age<LAND+.02,{dx,dy}=model.lunge,left=1-(age-LAND)/(GETUP-LAND);
+    model.grainAt=g.time;
+    particles.emit(x+dx*.35,y+dy*.35,.05,first?13:Math.max(2,Math.round(7*left)),clay,first?1.05:.72);
+    // It comes out from under the body, to both sides and behind.
+    particles.puff(x-dx*(first?.05:.35),y-dy*(first?.05:.35),.03,first?12:3,clay,
+      {dx:dx*(first?1.6:.7),dy:dy*(first?1.6:.7),spread:first?1.9:1.1,size:first?1.05:.85,life:first?1.1:.85});
+  }
+  // A cleat digging in at speed leaves a wisp behind on the dirt.
+  if(landed&&speed>4.6&&onClay(landed.x,-landed.z))
+    particles.puff(landed.x,-landed.z,.05,1,true,{spread:.35,size:.5+.05*speed,life:.5});
+}
+let pausedAt=null,reel=null,tickTime=null,lateTime=0;
+// A film entered in the middle: everybody runs up to that moment unseen, so
+// that nobody is caught standing in mid-stride.
+const RUNUP=.6,BEAT=1/30;
+let offstage=false;
 function resetMotion(){
   cast.reset();
+  umpires?.draw(null);particles.draw(null,0);
+  loose.path=tossed=null;
   for(const m of models.values()){
     m.phase=null;m.load=0;m.dive=0;m.jump=0;m.plateTime=null;m.grainAt=-1;
-    m.slideYaw=null;m.diveYaw=0;
+    m.diveYaw=0;m.lunge=m.took=m.dived=m.astray=null;m.planted=false;m.rise=0;m.lane?.reset();
   }
+  corners.fill(-9);elbow.fill(-9);
 }
-export function playback(g,angle,swingAt,seek,actor){
+// before(seconds) is the same film that much earlier, or null ahead of its start.
+export function playback(g,angle,swingAt,seek,actor,before=()=>null){
   if(!g){
     if(!reel)return;
     const saved=reel.saved;reel=null;
@@ -900,14 +1169,26 @@ export function playback(g,angle,swingAt,seek,actor){
   if(!reel)reel={saved:{actor:localId,release:release.clone(),throwOffset:throwOffset.clone(),
     position:camera.position.clone(),rotation:camera.quaternion.clone(),look:look.clone(),fov:camera.fov,mode:lastMode,bat:batMode}};
   if(!game&&actor){localId=actor;camera.clearViewOffset()}
+  const show=g=>{
+    if(reel.g?.thrower!==g.thrower)throwOffset.set(0,0,0);
+    Object.assign(reel,{g,angle,swingAt});
+    draw(g.time*1000,true);
+  };
   if(seek){
-    resetMotion();lastMode='';lastPaint=g.time*1000-33;
+    resetMotion();lastMode='';lastPaint=null;
     throwOffset.set(0,0,0);
     release.set(0,1.727,-RELEASE_DISTANCE);
+    offstage=true;
+    for(let back=RUNUP;back>BEAT/2;back-=BEAT){
+      const earlier=before(back);
+      if(!earlier)continue;
+      lastPaint??=earlier.time*1000-33;
+      show(earlier);
+    }
+    offstage=false;
+    lastMode='';lastPaint??=g.time*1000-33;
   }
-  if(reel.g?.thrower!==g.thrower)throwOffset.set(0,0,0);
-  Object.assign(reel,{g,angle,swingAt});
-  draw(g.time*1000,true);
+  show(g);
 }
 export function setPaused(paused){
   const now=performance.now();
@@ -926,7 +1207,7 @@ function renderScene(now,force,game){
   const dt=clamp((now-lastPaint)/1000,0,.1);
   if(!game&&!force&&dt<.055)return;
   if(game&&!force&&!reel)pace(now-lastPaint);
-  lastPaint=now;
+  lastPaint=now;painted++;
   const t=now/1000;
   for(const p of models.values())p.root.visible=false;
   fittings=2;
@@ -947,7 +1228,10 @@ function renderScene(now,force,game){
       }
     }
   }else{
-    const g=presentBall(now,game);
+    const g=presentBall(now,game),late=g.time-game.time;
+    tickTime=game.time;lateTime=late;
+    if(g.phase==='play'&&g.ballPath){loose.path=g.ballPath;loose.start=g.time-g.elapsed}
+    else if(g.phase==='ready'||g.phase==='pitch')loose.path=null;
     const me=g.players.find(p=>p.id===localId);
     if(!me)return;
     const result=g.phase==='result'||g.phase==='over';
@@ -970,6 +1254,7 @@ function renderScene(now,force,game){
     const delivery=g.windup||.7;
     const readyLoad=idle?ease((g.elapsed-g.duration+delivery)/delivery):0;
     covering=false;
+    let arriving=0;
     const faceHome=me.team!==g.batting;
     const ruling=fieldRuling(g);
     // Keep the point of contact in the batter's view until the ball is
@@ -986,39 +1271,54 @@ function renderScene(now,force,game){
     else if(!result||!lastMode||reel&&!homer||brushback&&batMode)track(g,me,dt,dodge?.pull);
     umpires?.draw(g,lastMode,dt,camera);
     park.userData.setScore?.(g.score[1],g.score[0],g.inning,g);
+    scored=scorers;scorers=0;
     for(const p of g.players){
       const attack=p.team===g.batting;
       const batter=attack&&g.batter===p.id;
       const decision=g.umpireCalls?.find(c=>c.runner===p.id&&(c===ruling||g.time-c.at<.64));
       const settling=decision&&g.time-decision.at<(ruling?.75:.24);
       const retired=decision&&{x:decision.rx,y:decision.ry,progress:decision.progress,target:decision.base};
-      const r=attack&&!(batter&&(followThrough(g)||brushback))&&
-        (walk?awardRunner(walk,p.id):g.homerTrot?trotRunner(g,p.id):g.runners.find(rr=>rr.id===p.id)||retired);
-      if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul&&!walk&&!punch))continue;
+      const onBase=attack&&g.runners.find(rr=>rr.id===p.id);
+      let r=attack&&!(batter&&(followThrough(g)||brushback))&&
+        (walk?awardRunner(walk,p.id):g.homerTrot?trotRunner(g,p.id):onBase||retired);
+      const club=g.clubs?.[p.team]??p.team;
+      const model=starFor(p,club,p.id===me.id?g.jersey:0)||teamPerson(club,p.pos);
+      let glide=null;
+      if(attack)[r,glide]=basePath(g,p,model,r,{walk,onBase,decision,dt});
+      // Whoever only took or missed the pitch is still standing at the plate.
+      const taken=batter&&g.pitchReview?.atPlate;
+      if(attack&&!r&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul&&!walk&&!punch&&!taken))continue;
       if(g.practice&&g.practice.kind!=='pitch'&&!attack&&!['P','C'].includes(p.pos))continue;
       // The first hitter waits off camera while the defence runs out. On a
       // portrait phone the lens backs through the catcher's spot.
       if(stageCue?.act.kind==='field'?batter:stageCue&&!attack&&p.pos==='C'&&camera.aspect<1)continue;
       if(!attack&&p.pos==='C'&&((batMode&&!reversed()&&lastMode!=='dugout')||homer))continue;
-      const club=g.clubs?.[p.team]??p.team;
-      const model=starFor(p,club,p.id===me.id?g.jersey:0)||teamPerson(club,p.pos);
       const number=g.jersey&&me.team===p.team?jerseyFor(p.pos,me.pos,g.jersey):0;
       if(model.avatar)model.avatar.label?.(number||model.slot,number&&p.id===me.id?p.name:model.surname);
       else if(number)model.uniformFor(number,p.id===me.id?p.name:undefined);
       else model.uniformFor();
       model.root.scale.setScalar(1);
-      const location=r||(!attack&&coverOffset(g,p))||((g.carryBase&&g.holder===p.id)?g.ball:p);
-      const x=batter&&!r?-.935*handSign(g.batHand):location.x,y=batter&&!r?-(g.bunting||g.bunted ? .035 : BATTER_DEPTH):location.y;
+      const location=r||((g.carryBase&&g.holder===p.id)?g.ball:p);
+      let x=batter&&!r?-.935*handSign(g.batHand):location.x,y=batter&&!r?-(g.bunting||g.bunted ? .035 : BATTER_DEPTH):location.y;
+      if(!attack){
+        // To the edge of the bag and off it again takes a step.
+        const aside=model.aside??={x:0,y:0},cover=coverOffset(g,p,aside);
+        const dx=(cover?cover.x-p.x:0)-aside.x,dy=(cover?cover.y-p.y:0)-aside.y,far=Math.hypot(dx,dy);
+        const part=!model.phase||far<2.6*dt?1:2.6*dt/far;
+        aside.x+=dx*part;aside.y+=dy*part;
+        x+=aside.x;y+=aside.y;
+      }
       // The centre-field broadcast camera looks over second base. Keep a
       // runner or covering infielder from blocking the lens during delivery.
       if(lastMode==='mound'&&y>26&&Math.abs(x)<5)continue;
       let yaw=p.id===g.holder?model.root.rotation.y:Math.atan2(g.ball.x-x,y-g.ball.y);
       let pose='ready', progress=0;
-      const motion={windup:windup-recovery,quick:delivery<.6,mask:!attack&&p.pos==='C',ball:p.id===g.holder&&!idle&&g.phase!=='throw'};
+      const motion={windup:windup-recovery,quick:delivery<.6,mask:!attack&&p.pos==='C',ball:p.id===g.holder&&!idle&&g.phase!=='throw',gliding:!!glide};
       if(p.id===g.pitcher){
         motion.armSlot=g.armSlot;
         motion.left=g.throwHand==='L';
-      }else if(batter&&!r)motion.left=g.batHand==='L';
+      // A left-handed hitter stays the same person on the way to first.
+      }else if(batter)motion.left=g.batHand==='L';
       if(!r||model.phase==='lobby'||idle&&model.phase==='result')model.dive=0;
       if(!attack){
         const height=p.jump||0;
@@ -1026,28 +1326,29 @@ function renderScene(now,force,game){
         if(model.jump<.005)model.jump=0;
       }
       if(r){
-        pose=r.cheering?'cheer':r.sliding||settling&&decision.sliding?'slide':'idle';
-        if(r.trot&&!r.cheering)motion.trotProgress=r.progress;
-        if(r.trot&&r.yaw!=null)yaw=r.yaw;
+        pose=r.cheering?'cheer':r.sliding?'slide':'idle';
+        if(r.trot){yaw=r.yaw;motion.hail=r.hail}
+        else if(glide?.yaw!=null)yaw=glide.yaw;
         const start=g.stealReport?.from;
-        motion.plant=stealPlant(start,r,decision,g.time);
+        motion.plant=glide?.fell?0:stealPlant(start,r,decision,g.time);
         if(motion.plant){
           const from=bag(start),end=bag(start+1);
           yaw=Math.atan2(end.x-from.x,from.y-end.y);
         }
-        if(settling&&model.slideYaw!=null&&decision.sliding)yaw=model.slideYaw;
-        if(r.diving||r.sliding){
+        if(r.diving){
           const end=bag(Math.min(Math.ceil(r.progress),r.target));
-          yaw=Math.atan2(end.x-r.x,r.y-end.y);
-          if(r.sliding)model.slideYaw=yaw;
-          if(r.diving){
-            model.diveYaw=yaw;
-            const remaining=Math.hypot(end.x-r.x,end.y-r.y);
-            model.dive=Math.min(1,Math.max((model.dive||0)+dt*5,1-remaining/1.6));
-          }
-        }
-        if(model.dive){
-          if(!r.diving&&!(settling&&decision.diving))model.dive=Math.max(0,model.dive-dt*4);
+          const remaining=Math.hypot(end.x-r.x,end.y-r.y);
+          if(remaining>.05)model.diveYaw=Math.atan2(end.x-r.x,r.y-end.y);
+          model.dive=Math.min(1,Math.max((model.dive||0)+dt*5,1-remaining/1.6));
+          pose='dive';yaw=model.diveYaw;progress=model.dive;
+        }else if(glide?.down==='dive'){
+          // Off the chest on a hand and a knee, and stand on the bag.
+          pose='rise';model.dive=0;
+          motion.age=GETUP+(UPRIGHT-GETUP)*glide.up;
+          motion.back=.78*(1-ease(glide.up/.85));
+        }else if(model.dive){
+          // Out of the rules' hands before the lane had them.
+          model.dive=Math.max(0,model.dive-dt*4);
           pose='dive';yaw=model.diveYaw;progress=model.dive;
         }
       }else if(batter){
@@ -1107,20 +1408,28 @@ function renderScene(now,force,game){
       }else if(p.id===g.pitcher&&(idle||g.phase==='pitch'||walk||result&&g.pitch&&g.pitchReview?.atPlate)){
         yaw=0;pose='pitch';
         progress=walk&&!g.pitch?0:pitchPhase(g);
+        // Once the follow-through has come to rest the pitcher steps back
+        // onto the rubber, in time for the next wind-up.
+        const before=g.duration-g.elapsed-delivery-.34;
+        if(result?g.pitch&&g.elapsed>.3:idle&&model.astray&&before>0){
+          pose='ready';
+          if(idle)motion.hurry=Math.max(1.25,Math.hypot(model.astray.x,model.astray.y)/before);
+        }
       }else if(p.pos==='C'&&(!hit||followThrough(g))&&(!result||g.pitchReview?.atPlate||walk||punch)){
         pose='catcher';yaw=Math.PI;
         // In a fresh seek the catcher is still braced at contact. Track
         // the departing ball with the eyes before rising from the squat.
-        if(punch)motion.rise=.57*ease((g.elapsed-1.02)/.73);
-        else if(walk)motion.rise=ease((walk.elapsed-.27)/.56);
-        else if(hit||foul)motion.rise=ease(((g.ballTime??g.elapsed)-.046)/.24);
+        const rise=punch?.57*ease((g.elapsed-1.02)/.73):walk?ease((walk.elapsed-.27)/.56):
+          hit||foul?ease(((g.ballTime??g.elapsed)-.046)/.24):0;
+        // Back into the squat for the next pitch, not dropped into it.
+        motion.rise=model.rise=model.phase&&rise<model.rise?Math.max(rise,model.rise-2.2*dt):rise;
         if(g.pitch){
           const reach=ease((g.pitch.progress-.47)/.51)*(result?1-ease(g.elapsed/.52):1);
           motion.gloveX=-.30*g.pitch.aim[0]*reach;
           motion.gloveY=.86+(.42*g.pitch.aim[1]-.042)*reach;
         }
       }
-      else if(p.id===g.thrower&&g.elapsed>=recovery&&(g.phase==='throw'||g.phase==='pickoff')){
+      else if(p.id===g.thrower&&g.elapsed>=recovery&&(g.phase==='throw'||g.phase==='pickoff')&&!(windup&&g.elapsed-windup>.56)){
         pose='throw';
         if(windup){
           const end=g.ballPath.to;
@@ -1170,23 +1479,54 @@ function renderScene(now,force,game){
           }else{
             const after=Math.max(0,g.elapsed-windup);
             progress=THROW_RELEASE+(1-THROW_RELEASE)*(1-Math.exp(-after*4.4));
+            motion.after=after;
           }
         }else progress=Math.min(1,.45+g.elapsed*1.4);
-      }else if(p.lunge){
+      }else if(diving(model,p,g.time,late)){
+        const {dx,dy,age}=model.lunge;
         pose='fieldDive';
-        progress=p.lunge.progress;
-        yaw=Math.atan2(p.lunge.dx,-p.lunge.dy);
+        motion.age=age;
+        model.dived={at:g.time,turn:g.turn};
+        // The chest opens towards home plate.
+        motion.open=x*dy<y*dx?-1:1;
+        yaw=Math.atan2(dx,-dy);
+        // Back up on a knee they already look for the throw.
+        const up=ease((age-.6)/.36);
+        if(up){
+          const to=bag(OUTER.has(p.pos)?2:1);
+          yaw+=clamp(swing(Math.atan2(to.x-x,y-to.y),yaw),-1.2,1.2)*up;
+        }
+        const taken=takeBall(g,model,p,ruling);
+        if(taken){
+          motion.reach=taken.reach;
+          motion.reaching=1-ease((taken.meet.in-.03)/.22);
+        }
       }else if(model.jump){
         pose='jump';progress=model.jump;
       }else{
         const fieldCall=g.umpireCalls?.find(c=>c.fielder===p.id&&(c===ruling||g.time-(c.receivedAt??c.at)<.64));
-        const receiving=g.receiver===p.id;
+        const receiving=g.receiver===p.id,low=fieldCall&&(fieldCall.diving||fieldCall.sliding||grounded.has(fieldCall.runner));
         const gap=Math.hypot(g.ball.x-x,g.ball.y-y);
         const picking=g.phase==='play'&&gap<4.7&&g.ball.z<2.6;
         const pickup=g.pickup?.id===p.id&&g.holder===p.id?g.pickup:null;
-        if(receiving||picking||fieldCall||p.glove||p.id===g.holder){
+        // Run with the arms and reach for the ball only over the last steps.
+        const close=1-ease((gap-1.1)/2.5);
+        const taken=attack||receiving?null:takeBall(g,model,p,ruling),meet=taken?.meet;
+        if(meet){
+          // The glove is there before the ball, and square to where it comes from.
           pose='catch';
-          motion.receiving=receiving||picking||!!fieldCall;
+          motion.reach=taken.reach;
+          // At a full sprint the arms keep pumping until the last moment.
+          const calm=1-.42*Math.min(1,(model.mover?.steps.motion.speed??0)/7);
+          // Getting down to a hop takes longer than putting out an arm.
+          motion.reaching=1-ease((meet.in-.05)/((meet.fly?.5:.34+.2*(1-ease(meet.z/.7)))*calm));
+          motion.near=Math.max(motion.reaching,p.glove?.6:0);
+          motion.gloveY=meet.z;
+          motion.gloveX=taken.side;
+          if(p.id!==g.holder&&taken.yaw!=null)yaw=taken.yaw;
+        }else if(receiving||picking||fieldCall||p.glove||p.id===g.holder){
+          pose='catch';
+          motion.near=receiving||picking?Math.max(close,p.glove?.6:0):fieldCall?1:p.id===g.holder?0:.6;
           if(receiving){
             yaw=Math.atan2(g.ballPath.from.x-x,y-g.ballPath.from.y);
             motion.gloveY=1.15;
@@ -1194,46 +1534,82 @@ function renderScene(now,force,game){
             const age=g.time-fieldCall.receivedAt;
             const reach=ease(age/.18)*(1-ease((age-.38)/.45));
             yaw=Math.atan2(fieldCall.rx-x,y-fieldCall.ry);
-            motion.gloveY=1.15-reach*(fieldCall.diving||fieldCall.sliding ? .90 : .62);
-          }else if(fieldCall?.kind==='out'){
+            motion.gloveY=1.15-reach*(low ? .90 : .62);
+            motion.secure=ease((age-.7)/.4);
+          }else if(fieldCall?.kind==='out'&&Math.hypot(fieldCall.rx-x,fieldCall.ry-y)<1.5){
             // Sweep across the runner's path as the umpire makes the call.
-            const reach=1-ease((g.time-fieldCall.at-.23)/.31);
+            const age=g.time-fieldCall.at,reach=ease((age+.02)/.1)*(1-ease((age-.23)/.31));
             yaw=Math.atan2(fieldCall.rx-x,y-fieldCall.ry);
-            motion.gloveY=1.08-reach*(fieldCall.diving||fieldCall.sliding?.88:.57);
-          }else if(pickup){
-            const tuck=ease((g.time-pickup.at)/.26);
-            motion.gloveY=pickup.z+(1.13-pickup.z)*tuck;
-          }else if(fieldCall?.kind==='catch'){
-            const secure=ease((g.time-fieldCall.at-.15)/.42);
-            motion.gloveY=g.ball.z+(1.19-g.ball.z)*secure;
+            motion.gloveY=1.08-reach*(low?.88:.57);
+            motion.secure=ease((age-.5)/.4);
+          }else if(fieldCall?.kind==='out'){
+            // A force at the bag needs no tag. Show the ball.
+            motion.gloveY=1.15;
+            motion.secure=ease((g.time-fieldCall.at-.2)/.35);
+          }else if(pickup||fieldCall?.kind==='catch'){
+            // Bring it in from where the glove met it.
+            const {took}=model,age=g.time-(pickup??fieldCall).at-(took?.span??0),z=took?.z??(pickup??g.ball).z;
+            const tuck=ease(age/(pickup?.26:.42));
+            motion.gloveY=z+((pickup?1.13:1.19)-z)*tuck;
+            motion.gloveX=(took?.side??0)*(1-tuck);
+            motion.near=1-tuck;
+            motion.secure=ease((age-.12)/(pickup?.3:.4));
+            if(!pickup&&g.phase==='result'){
+              // That is the out. Face the infield, and after a dive hold the
+              // ball up for the umpire.
+              if(age>.2)yaw=Math.atan2(-x,y);
+              const show=model.dived?.turn===g.turn?ease((g.time-model.dived.at-.06)/.34):0;
+              motion.trophy=show;
+              motion.secure*=1-show;
+              motion.gloveY+=(1.94-motion.gloveY)*show;
+            }
           }else if(picking){
             motion.gloveY=g.ball.z;
-          }
+          }else if(p.id===g.holder)motion.secure=1;
         }
+        // A look into the glove, then up again.
+        if(p.id===g.holder||fieldCall?.kind==='catch'){
+          const since=g.time-(pickup??fieldCall)?.at;
+          motion.aloft=!(since<.62);
+        }
+        // Down on the balls of the feet for the pitch, up again to read the hit.
+        if(!attack&&pose==='ready')motion.set=(OUTER.has(p.pos)?.55:1)*(idle?readyLoad:g.phase==='pitch'?1:g.phase==='play'?1-ease((g.elapsed-.1)/.4):0);
       }
-      if(r&&ruling&&ruling.runner===p.id&&!settling&&ruling.approach){
+      if(r&&ruling&&ruling.runner===p.id&&!settling&&ruling.approach&&glide?.yaw==null){
         const toward=bag((ruling.base+3)%4),b=bag(ruling.base);
         yaw=Math.atan2(b.x-toward.x,toward.y-b.y);
       }
       if(result&&g.phase==='over'&&g.score[p.team]>g.score[1-p.team])pose='cheer';
       if(stageCue?.act.ids.includes(p.id)){
-        const cue=entrancePose(g,stageCue.act,p);
-        // Cut to the opening position, then keep the feet on their marks.
-        if(model.cue!==stageCue.act.from+':'+g.turn){model.cue=stageCue.act.from+':'+g.turn;model.phase=null}
+        const cut=act.from+':'+g.turn;
         // The catcher shows their face first and puts the mask on for the game.
-        person(model,cue.x,cue.y,t,cue.pose,0,cue.yaw,attack,dt,g.phase,{...motion,...cue.motion,mask:false,ball:false,left:attack?g.batHand==='L':motion.left,glow:stageCue.glow});
+        const enter=(early,step)=>{
+          const cue=entrancePose(g,act,p,early);
+          person(model,cue.x,cue.y,t-early,cue.pose,0,cue.yaw,attack,step,g.phase,
+            {...motion,...cue.motion,gliding:true,mask:false,ball:false,left:attack?g.batHand==='L':motion.left,glow:stageCue.glow});
+        };
+        // The picture cuts to somebody who is on the way already.
+        if(model.cue!==cut){
+          model.cue=cut;model.phase=null;
+          offstage=true;
+          for(let back=RUNUP;back>-BEAT/2;back-=BEAT)enter(dt+back,BEAT);
+          offstage=false;
+        }
+        enter(0,dt);
         continue;
       }
       // Leave the stage on a cut, not on a blend across two camera angles.
       if(model.cue&&idle){model.cue=null;model.phase=null}
       person(model,x,y,t,pose,progress,yaw,attack,dt,g.phase,motion);
+      // The lens goes along with whoever is introduced. Nobody stands in its way.
+      if(stageCue&&Math.hypot(camera.position.x-x,camera.position.z+y)<1.35)model.root.visible=false;
       if(batter&&walk&&walk.elapsed>=leaveBox)dropBat(model.club,walk.elapsed-leaveBox,handSign(g.batHand));
-      const footDust=pose==='throw'&&((motion.brace||0)>.24||((motion.hopPower||0)>.25&&motion.hopPhase>=.74&&motion.hopPhase<=.92));
-      if(!reduced.matches&&(r?.sliding||r?.diving&&model.dive>.6||p.lunge?.progress>.71||footDust)&&
-        g.time-(model.grainAt??-1)>(footDust?.055:.035)){
-        model.grainAt=g.time;
-        particles.emit(x,y,.065,footDust?4:5,onClay(x,y),footDust?.68:.81);
+      else if(batter&&model.letGo){
+        const {speed=0,loft=0}=g.ballPath?.launch??{};
+        tossed={...model.letGo,club:model.club,side:-handSign(g.batHand),turn:g.turn,at:g.time,high:!g.bunted&&loft>18&&speed>39};
       }
+      model.letGo=null;
+      if(!reduced.matches)kickUp(g,model,pose,motion,r);
       if(idle&&p.id===g.pitcher)model.releasePoint.getWorldPosition(release);
       if(p.id===g.receiver&&Math.hypot(x-g.ballPath.to.x,y-g.ballPath.to.y)<1.52){
         covering=true;
@@ -1241,11 +1617,8 @@ function renderScene(now,force,game){
       }
       if(ruling?.fielder===p.id){
         model.glove.getWorldPosition(ball.position);ball.visible=true;
-        if(ruling.kind==='catch'){
-          pickupPoint.set(g.ball.x,g.ball.z,-g.ball.y);
-          ball.position.lerp(pickupPoint,1-ease(g.elapsed/.07));
-        }
-        ball.scale.setScalar(.7);
+        const left=ruling.kind==='catch'?finishFlight(ball.position,g,model,{...g.ball,at:ruling.at}):0;
+        ball.scale.setScalar(.7+left*Math.max(0,camera.position.distanceTo(ball.position)*.092-.7));
       }
       const windingThrow=preparing&&p.id===g.thrower;
       if((p.id===g.holder&&!idle)||windingThrow){
@@ -1255,16 +1628,12 @@ function renderScene(now,force,game){
           model.glove.getWorldPosition(heldPoint);
         }else if(pickup?.id===p.id){
           model.glove.getWorldPosition(glovePoint);
-          const age=g.time-pickup.at;
           // Keep a diving catch in the glove until the fielder is back up.
           // A queued short toss still transfers the ball before release.
-          const tuck=ease((g.time-pickup.readyAt-.06)/.19);
+          const tuck=ease((g.time-Math.max(pickup.readyAt,pickup.at+(model.took?.span??0))-.06)/.19);
           const transfer=windingThrow?ease((g.elapsed-recovery)/((windup-recovery)*.76)):0;
           heldPoint.lerp(glovePoint,1-Math.max(tuck,transfer));
-          if(pickup.from==='play'){
-            pickupPoint.set(pickup.x,pickup.z,-pickup.y);
-            heldPoint.lerp(pickupPoint,1-ease(age/.065));
-          }
+          if(pickup.from==='play')arriving=finishFlight(heldPoint,g,model,pickup);
         }
       }
       if(windingThrow){
@@ -1276,6 +1645,7 @@ function renderScene(now,force,game){
         meRing.position.copy(model.root.position);meRing.position.y+=.135;
       }
     }
+    if(!walk)tossBat(g);
     particles.draw(reduced.matches?null:g,dt);
     if(!reel&&g.landing&&!result){
       drop.visible=edge.visible=true;
@@ -1301,6 +1671,7 @@ function renderScene(now,force,game){
         scale=Math.max(.87,dist*Math.tan(camera.fov*Math.PI/360)*Math.max(10/height,.012)/.055);
       }
       if(g.phase==='pitch')scale=.68+(scale-.68)*ease(g.elapsed/.052);
+      if(arriving)scale+=(Math.max(.82,dist*.092)-scale)*arriving;
       if(path?.homeRun){
         const left=path.homeRun.seats-travel;
         shadow.visible=false;
@@ -1370,8 +1741,9 @@ function renderScene(now,force,game){
       if(hint.textContent!==message)hint.textContent=message;
     }
   }
-  cast.settle();
   gaze.copy(ball.visible?ball.position:plate);
+  if(offstage)return;
+  cast.settle();
   effects(!reduced.matches&&game?.phase==='result'&&(lastMode==='homer'||lastMode==='homerTrot')?game.elapsed:0);
   if(!reduced.matches){
     const cheer=game&&(game.phase==='result'&&/安打|全壘打|三振|接殺|得分|盜壘成功/.test(game.message)?1:

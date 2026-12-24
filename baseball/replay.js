@@ -1,5 +1,5 @@
-import {canRecord,movie,still} from './movie.js?v=sport36'
-import {clipId,clipDuration as duration} from './highlights.js?v=sport36'
+import {canRecord,movie,still} from './movie.js?v=sport38'
+import {clipId,clipDuration as duration} from './highlights.js?v=sport38'
 
 // Preserve a short lead-in plus the actual play. The game owns all rulings.
 // Neither playback nor scrubbing can submit input, fire audio or award XP.
@@ -124,7 +124,11 @@ function sampleFrame(clip,seconds){
     const next=b.players[i]
     if(next?.id!==p.id)return p
     const player=between(p,next,u)
-    if(p.lunge&&next.lunge)player.lunge={...p.lunge,progress:mix(p.lunge.progress,next.lunge.progress,u)}
+    if(p.lunge&&next.lunge){
+      player.lunge={...p.lunge,progress:mix(p.lunge.progress,next.lunge.progress,u)}
+      // Films saved before dives had a clock leave it out.
+      if(p.lunge.age!=null&&next.lunge.age!=null)player.lunge.age=mix(p.lunge.age,next.lunge.age,u)
+    }
     if(p.jump&&next.jump)player.jump=mix(p.jump,next.jump,u)
     return player
   })
@@ -221,7 +225,7 @@ export function installReplay(field,hold,download,library,actor){
   function draw(seek=false){
     if(!video)return
     const g=sample(video,at)
-    field.playback(g,angle.value,video.swingAt,seek,video.actor)
+    field.playback(g,angle.value,video.swingAt,seek,video.actor,back=>at>=back?sample(video,at-back):null)
     if(recording){
       recording.capture(g)
       const progress=Math.floor(at*100/duration(video))

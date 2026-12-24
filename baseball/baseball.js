@@ -133,6 +133,26 @@ export function fieldParticles(scene){
   points.visible=points.frustumCulled=false
   scene.add(points)
   const dirt=new T.Color(0xefaa69),grass=new T.Color(0x9ab551)
+  // Dust hangs in the air: soft clouds that swell, drift and thin out.
+  const puffs=[],clouds=72,haze=new T.BufferGeometry()
+  const cloudAt=new T.BufferAttribute(new Float32Array(clouds*3),3)
+  const cloudColor=new T.BufferAttribute(new Float32Array(clouds*3),3)
+  const cloudSize=new T.BufferAttribute(new Float32Array(clouds*2),2)
+  haze.setAttribute('position',cloudAt)
+  haze.setAttribute('color',cloudColor)
+  haze.setAttribute('puff',cloudSize)
+  const smoke=new T.PointsMaterial({map:points.material.map,size:1,transparent:true,depthWrite:false,vertexColors:true})
+  smoke.onBeforeCompile=shader=>{
+    // Sizes are metres on the field, whatever lens the camera has on.
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 puff;varying float thin;')
+      .replace('gl_PointSize = size;','gl_PointSize = puff.x*projectionMatrix[1][1];thin=puff.y;')
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float thin;')
+      .replace('#include <opaque_fragment>','diffuseColor.a*=thin;\n#include <opaque_fragment>')
+  }
+  const dust=new T.Points(haze,smoke)
+  dust.visible=dust.frustumCulled=false
+  scene.add(dust)
+  const clay=new T.Color(0xe2bd98),turf=new T.Color(0xb4ba8c)
   let seed=1,lastImpact
   const random=()=>((seed=seed*16807%2147483647)-1)/2147483646
   function emit(x,y,z,amount,clay,force){
@@ -143,12 +163,44 @@ export function fieldParticles(scene){
         color:clay?dirt:grass,shade:.62+random()*.66})
     }
   }
+  // A cloud thrown along (dx,dy) in metres per second. `size` is how wide each
+  // part of it grows. Grass gives off far less than the infield.
+  function puff(x,y,z,amount,onClay,{dx=0,dy=0,spread=.7,size=.9,life=.8}={}){
+    for(let i=0;i<amount&&puffs.length<clouds;i++){
+      const a=random()*Math.PI*2,v=spread*(.3+random()),along=.35+random()*.8
+      puffs.push({x:x+(random()-.5)*.3,y:y+(random()-.5)*.3,z:z+random()*.08,
+        vx:dx*along+v*Math.cos(a),vy:dy*along+v*Math.sin(a),vz:.1+random()*.5*spread,
+        age:0,life:life*(.6+random()*.8),size:size*(.45+random()*.9),
+        thick:(onClay?.3:.12)*(.6+random()*.8),color:onClay?clay:turf,shade:.86+random()*.2})
+    }
+  }
+  function drawDust(dt){
+    dust.visible=false
+    for(let i=puffs.length-1;i>=0;i--){
+      const p=puffs[i],slow=Math.exp(-3.4*dt)
+      p.age+=dt
+      if(p.age>=p.life){puffs[i]=puffs.at(-1);puffs.pop();continue}
+      p.x+=p.vx*dt;p.y+=p.vy*dt;p.z=Math.max(.04,p.z+p.vz*dt)
+      p.vx*=slow;p.vy*=slow;p.vz=p.vz*slow-.1*dt
+    }
+    if(!puffs.length)return
+    for(let i=0;i<puffs.length;i++){
+      const p=puffs[i],u=p.age/p.life,s=p.shade
+      cloudAt.setXYZ(i,p.x,p.z,-p.y)
+      cloudColor.setXYZ(i,s*p.color.r,s*p.color.g,s*p.color.b)
+      cloudSize.setXY(i,p.size*(.24+.76*Math.sqrt(u)),p.thick*Math.min(1,u*14)*(1-u)**1.6)
+    }
+    haze.setDrawRange(0,puffs.length)
+    cloudAt.needsUpdate=cloudColor.needsUpdate=cloudSize.needsUpdate=true
+    dust.visible=true
+  }
   function draw(g,dt){
-    points.visible=false
+    points.visible=dust.visible=false
     if(!g||g.phase==='ready'||g.phase==='over'){
-      grains.length=0;lastImpact=undefined
+      grains.length=puffs.length=0;lastImpact=undefined
       return
     }
+    drawDust(dt)
     const impact=g.impact
     if(impact && impact.at!==lastImpact && impact.surface!=='wall'){
       emit(impact.x,impact.y,impact.z,9,impact.surface==='clay',.47+impact.strength*.47)
@@ -170,5 +222,5 @@ export function fieldParticles(scene){
     position.needsUpdate=color.needsUpdate=true
     points.visible=true
   }
-  return {emit,draw}
+  return {emit,puff,draw}
 }

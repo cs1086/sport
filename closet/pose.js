@@ -123,7 +123,7 @@ export class Pose {
   // 每一格換算成以球員 root 為準的位置和角度。
   mount(rig) {
     const slot = node => { const chain = []; for (let n = node?.parent; n && n !== rig.root; n = n.parent) chain.push(n); return { node, chain, position: V(), quaternion: Q(), scale: node?.scale } }
-    this.rig = { root: rig.root, lengths: rig.lengths, hold: rig.hold, ground: rig.ground, hips: slot(rig.hips), torso: slot(rig.torso), head: slot(rig.head), sides: rig.sides.map(s => ({ s: s.s, rs: s.s, fore: slot(s.fore), shin: slot(s.shin), foot: slot(s.foot) })) }
+    this.rig = { root: rig.root, lengths: rig.lengths, hold: rig.hold, ground: rig.ground, stand: rig.stand, inward: rig.inward, hips: slot(rig.hips), torso: slot(rig.torso), head: slot(rig.head), sides: rig.sides.map(s => ({ s: s.s, rs: s.s, fore: slot(s.fore), shin: slot(s.shin), foot: slot(s.foot) })) }
     this.slots = [this.rig.hips, this.rig.torso, this.rig.head, ...this.rig.sides.flatMap(s => [s.fore, s.shin, s.foot])]
     this.curl = { l: null, r: null }
   }
@@ -166,6 +166,9 @@ export class Pose {
     const hq = rig.hips.quaternion, tq = rig.torso.quaternion, headQ = rig.head.quaternion
     this.#set('Root', P('Root'), v2.set(0, 0, 0), q1.identity())
     this.rise = this.#stand(rig, hq)
+    // 跑步和撲倒時膝蓋本來就該彎著，遊戲骨架可以要求少墊一點。沒有給就照原本的。
+    const upright = rig.stand?.() ?? 1
+    if (upright < 1) this.rise = this.rise * upright + .012 * (1 - upright)
     this.#set('pelvis', R.pelvis, v2.copy(rig.hips.position).setY(rig.hips.position.y + this.rise), hq)
     let below = 'pelvis'
     for (const [name, k] of [['spine_01', .32], ['spine_02', .66], ['spine_03', 1]]) { this.#set(name, P(name), v2.copy(P(name)).applyMatrix4(this.at(below)), q1.slerpQuaternions(hq, tq, k)); below = name }
@@ -231,7 +234,11 @@ export class Pose {
       f.copy(DOWN).applyQuaternion(side.fore.quaternion)
       if (this.hands[s] === 'victory') f.lerp(v5.set(sign * -.12, 1, .12).applyQuaternion(tq), .88).normalize() // 比 YA 時手掌直立
       const w = v5.copy(f).applyQuaternion(q3.copy(tq).invert()), down = max(0, -w.y), up = max(0, w.y), ahead = max(0, w.z)
-      const palmward = v2.set(-sign * (down + .45 * ahead + .25 * up), -.8 * ahead * (1 - up), 1.2 * up + .001).applyQuaternion(tq)
+      const palmward = v2.set(-sign * (down + .45 * ahead + .25 * up), -.8 * ahead * (1 - up), 1.2 * up + .001)
+      // 跑步擺臂時掌心朝內，大拇指在上面。
+      const inward = rig.inward?.() ?? 0
+      if (inward) palmward.lerp(v1.set(-sign, -.18, .04), inward)
+      palmward.applyQuaternion(tq)
       palmward.addScaledVector(f, -palmward.dot(f)).normalize().multiplyScalar(-sign)
       k.crossVectors(f, palmward).normalize()
     }

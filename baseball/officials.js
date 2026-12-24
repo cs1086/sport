@@ -1,4 +1,5 @@
-import {makeUmpire} from './players.js?v=sport36'
+import {makeUmpire} from './players.js?v=sport38'
+import {createMover} from './stride.js?v=sport38'
 
 // Strike three can also start a live steal. Only leave the wide shot
 // when the pitch ended the play here, including a two-strike foul bunt.
@@ -37,6 +38,9 @@ export function makeCrew(scene,bag,{robe,size=()=>99}={}) {
     const model=makeUmpire(base)
     scene.add(model.root)
     model.root.visible=false
+    // The mark they walk to, and the body that follows it.
+    model.mover=createMover(model.root)
+    model.spot={x:0,y:0}
     return model
   })
   function draw(g,mode,dt,camera) {
@@ -56,26 +60,36 @@ export function makeCrew(scene,bag,{robe,size=()=>99}={}) {
       const age=call ? g.time-call.at : 0
       const near=punch||g.throwBase===base || g.carryBase===base || call
       const target=near&&call?.kind!=='foul' ? bag(base) : g.ball
-      const dx=mark.x-root.position.x,dy=mark.y+root.position.z
+      const {spot,mover}=official
+      // Nobody stands in a fielder's way.
+      if(!plate&&(g.phase==='play'||g.phase==='held'||g.phase==='throw'||g.phase==='result'&&!g.walkFrom))for(const p of g.players) {
+        if(p.team===g.batting)continue
+        const ox=mark.x-p.x,oy=mark.y-p.y,gap=Math.hypot(ox,oy)
+        if(gap>=2.6)continue
+        const push=(2.6-gap)/Math.max(.01,gap)
+        mark.x+=(gap>.01?ox:1)*push;mark.y+=oy*push
+      }
+      const dx=mark.x-spot.x,dy=mark.y-spot.y
       const d=Math.hypot(dx,dy)
       // A new half inning has an edit back to the starting positions.
       const cut=punch||!official.placed||g.phase==='ready'&&official.phase!=='ready'
       const step=cut?d:Math.min(d,dt*(near?5.3:3.8))
-      if(cut)root.position.set(mark.x,0,-mark.y)
-      else if(d>.0001){
-        root.position.x+=dx*step/d
-        root.position.z-=dy*step/d
+      if(cut){
+        spot.x=mark.x;spot.y=mark.y
+        root.position.set(mark.x,0,-mark.y)
+      }else if(d>.0001){
+        spot.x+=dx*step/d
+        spot.y+=dy*step/d
       }
+      const seen=call?.x!=null?call:target
+      const watch=Math.atan2(seen.x-root.position.x,-root.position.z-seen.y)
+      mover.move(dt,spot.x,-spot.y,watch,{reset:cut,rate:14,cap:9})
       const px=root.position.x,py=-root.position.z
-      const watch=call?.x!=null ? Math.atan2(call.x-px,py-call.y) : Math.atan2(target.x-px,py-target.y)
-      const look=cut?watch:root.rotation.y
-      const turn=Math.atan2(Math.sin(watch-look),Math.cos(watch-look))
-      root.rotation.y=look+turn*(1-Math.exp(-dt*14))
+      // The eyes stay on the play while the body runs to its mark.
+      const turn=Math.atan2(Math.sin(watch-root.rotation.y),Math.cos(watch-root.rotation.y))
+      official.turn=cut?0:(official.turn||0)+(Math.max(-1.1,Math.min(1.1,turn*.9))-(official.turn||0))*(1-Math.exp(-dt*12))
       official.placed=true
       official.phase=g.phase
-      const gait=cut||!dt?0:Math.min(1,step/(dt*3.5))
-      official.gait=cut?0:(official.gait||0)+(gait-(official.gait||0))*(1-Math.exp(-dt*16))
-      official.stride=cut?0:(official.stride||0)+step*2.3
       const crouching=near&&!g.walkFrom||g.winding||g.phase==='pitch'||plate&&g.phase==='ready'
       const set=crouching?1:.14
       official.set=cut?set:official.set+(set-official.set)*(1-Math.exp(-dt*11))
@@ -86,8 +100,8 @@ export function makeCrew(scene,bag,{robe,size=()=>99}={}) {
       const pause=mode==='call'&&call?.runner&&age-g.elapsed<.91?Math.min(.67,g.elapsed):0
       if(!root.visible)continue
       const kind=punch?'strikeout':call?.kind,since=punch?live?g.time-live.at:g.elapsed:age-pause
-      if(punch)official.update(g.time,kind,since)
-      else official.update(g.time,kind,since,official.set,official.gait,official.stride,turn*.24)
+      if(punch)official.update(g.time,kind,since,0,mover.steps)
+      else official.update(g.time,kind,since,official.set,mover.steps,official.turn)
       robe?.(official)
       official.settle?.(g.time,dt,size(root),kind,since)
     }

@@ -1,11 +1,11 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport36'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport38'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport36'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport38'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport36'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport36'
-import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport36'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport38'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport38'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport38'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -789,7 +789,12 @@ export class Game {
         if (f.lunge) {
           const age = this.time - f.diveAt
           if (age >= DIVE_TIME) f.lunge = null
-          else f.lunge.progress = Math.min(1, age / .27, (DIVE_TIME - age) / .34)
+          else {
+            f.lunge.progress = Math.min(1, age / .27, (DIVE_TIME - age) / .34)
+            // The picture needs to tell the way down from the way up.
+            f.lunge.age = Math.round(age * 1e4) / 1e4
+            if (this.phase === 'result') this.slideOut(f, delta)
+          }
         }
       }
       if (this.phase === 'result') {
@@ -1470,7 +1475,7 @@ export class Game {
     } else {
       const length = Math.hypot(dx, dy)
       p.diveAt = this.time
-      p.lunge = { dx: length ? dx / length : 0, dy: length ? dy / length : -1, progress: 0 }
+      p.lunge = { dx: length ? dx / length : 0, dy: length ? dy / length : -1, progress: 0, age: 0 }
     }
   }
 
@@ -1489,11 +1494,14 @@ export class Game {
       const t = i * .05
       const b = path.at(this.elapsed + t)
       const gap = distance(p, b)
+      // Run down a ball that is rolling away. Nobody lays out behind it.
+      const later = path.at(this.elapsed + t + .05)
+      const leaving = !play.air && distance(p, later) - gap > .75 * distance(b, later)
       const reach = (play.time > play.flight ? FIELD_SPEED : 6.7) * t
       if (b.z < 2.05 && gap <= reach + 1.55) return
       if (option || t < .25 || t > .4) continue
       if (b.z > 2.12 && b.z < 3.22 && gap < reach + 1.85) option = { b, action: 'jump' }
-      if (b.z < .73 && gap > reach + 1.68 && gap < traits.field * t + 2.55) option = { b, action: 'dive' }
+      if (b.z < .73 && !leaving && gap > reach + 1.68 && gap < traits.field * t + 2.55) option = { b, action: 'dive' }
     }
     if (option) this.reach(p, option.action, option.b.x - p.x, option.b.y - p.y)
   }
@@ -1540,19 +1548,25 @@ export class Game {
     }
   }
 
+  // Slide to a stop without steering in midair or gaining a second movement
+  // step from the stick. The last third is the get-up. A ball in the glove
+  // does not stop the slide, it comes along.
+  slideOut(p, dt) {
+    const step = p.ratings.field * dt * clamp((.59 - this.time + p.diveAt) / .26, 0, 1)
+    if (!step) return
+    p.x = clamp(p.x + p.lunge.dx * step, -94, 94)
+    p.y = clamp(p.y + p.lunge.dy * step, -13, 102)
+    stayInside(p, 1.12)
+  }
+
   stepDefender(p, dt, play, chasing, pursuit, chaser, away, target) {
       const c = p.control
       p.glove = !!p.lunge || p.jump > 0 || Math.max(c.gloveUntil, c.reachUntil) > this.time
       if (p.lunge) {
-        const t = this.time - p.diveAt
-        if (this.holder !== p.id && !(this.phase === 'throw' && play.thrower === p.id && this.elapsed < this.ballPath.windup)) {
-          // Slide to a stop without steering in midair or gaining a second
-          // movement step from the stick. The last third is the get-up.
-          const step = p.ratings.field * dt * clamp((.59 - t) / .26, 0, 1)
-          p.x = clamp(p.x + p.lunge.dx * step, -94, 94)
-          p.y = clamp(p.y + p.lunge.dy * step, -13, 102)
-          stayInside(p,1.12)
-        }
+        this.slideOut(p, dt)
+        // A throw called for on the ground leaves from where they get up.
+        if (this.phase === 'throw' && play.thrower === p.id && this.elapsed < this.ballPath.windup)
+          this.ballPath.from = { x: p.x, y: p.y, z: 1.15 }
         return
       }
       if (play?.chaseId && this.holder === p.id && p.bot) {

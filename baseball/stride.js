@@ -1,0 +1,419 @@
+// How a ballplayer covers ground. One table describes walking, jogging,
+// running and sprinting, and the pose in between follows the speed. A shoe
+// that is down stays exactly where it landed until it is lifted again.
+//
+// Lengths are metres in the skeleton's own frame: x to the player's left,
+// y up and z ahead. A full cycle is two steps. The left shoe lands at phase 0
+// and the right one half a cycle later.
+const {PI,sin,cos,min,max,abs,hypot,atan2,exp,sqrt,floor}=Math
+const TAU=2*PI,RAD=PI/180
+const BONE=.438                      // thigh and shin
+export const ANKLE=.083              // ankle over a flat shoe
+const BALL=.127,HEEL=.055            // sole ahead of and behind the ankle
+const REACH=.866                     // hip to ankle with the knee almost straight
+
+const clamp=(v,a=0,b=1)=>max(a,min(b,v)), mix=(a,b,t)=>a+(b-a)*t
+const smooth=(v,a=0,b=1)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
+const wrap=a=>atan2(sin(a),cos(a)), frac=v=>v-floor(v)
+
+// A smooth curve through values at the given times.
+export function spline(at,values) {
+  const last=at.length-1
+  const slope=values.map((v,i)=>{const a=max(0,i-1),b=min(last,i+1);return (values[b]-values[a])/(at[b]-at[a])})
+  return u=>{
+    let i=0
+    while(i<last-1&&u>at[i+1])i++
+    const h=at[i+1]-at[i],t=clamp((u-at[i])/h),t2=t*t,t3=t2*t
+    return values[i]*(2*t3-3*t2+1)+slope[i]*h*(t3-2*t2+t)+values[i+1]*(3*t2-2*t3)+slope[i+1]*h*(t3-t2)
+  }
+}
+
+// Joint angles in degrees through the swing, from toe-off to landing: the
+// thigh ahead of vertical and the bend of the knee.
+const AT=[0,.07,.2,.34,.48,.61,.74,.87,.94,1]
+// push and land pitch the shoe at toe-off and at landing, roll is when the
+// heel comes up. bounce lifts the hips over a walking leg and sinks them on a
+// running one. arm and elbow are centre and swing, lead is the phase at which
+// the left arm is furthest forward.
+const GAITS=[
+  {speed:1.4,thigh:[-8,-4,5,14,21,25,27,27,25,23],knee:[40,49,61,60,48,31,15,5,3,6],
+    push:60,land:-20,roll:.52,hip:.922,bounce:.018,lean:.045,twist:.1,wind:.1,list:.05,sway:.02,
+    arm:-3,armSwing:21,elbow:24,elbowSwing:9,spread:.12,inward:.08,lead:.5,track:.082},
+  {speed:2.8,thigh:[-13,-15,-10,3,17,28,34,34,30,25],knee:[20,29,50,72,82,76,54,28,18,17],
+    push:55,land:-7,roll:.48,hip:.912,bounce:-.032,lean:.125,twist:.11,wind:.16,list:.06,sway:.012,
+    arm:-15,armSwing:25,elbow:88,elbowSwing:7,spread:.2,inward:.24,lead:.34,track:.064},
+  {speed:4.6,thigh:[-17,-19,-11,7,26,41,48,43,35,27],knee:[18,30,60,90,104,95,66,33,21,17],
+    push:58,land:-3,roll:.44,hip:.908,bounce:-.029,lean:.19,twist:.14,wind:.21,list:.07,sway:.01,
+    arm:-14,armSwing:37,elbow:93,elbowSwing:9,spread:.19,inward:.25,lead:.3,track:.054},
+  {speed:8.4,thigh:[-22,-24,-8,20,48,66,66,50,39,29],knee:[18,34,84,118,127,108,72,33,21,19],
+    push:62,land:5,roll:.36,hip:.905,bounce:-.021,lean:.255,twist:.17,wind:.26,list:.075,sway:.006,
+    arm:-11,armSwing:52,elbow:95,elbowSwing:10,spread:.16,inward:.24,lead:.24,track:.045},
+].map(g=>({...g,thigh:spline(AT,g.thigh),knee:spline(AT,g.knee)}))
+const MIXED=['push','land','roll','hip','bounce','lean','twist','wind','list','sway','arm','armSwing','elbow','elbowSwing','spread','inward','lead','track']
+
+// Metres covered by two steps. Quicker walkers mostly lengthen the stride;
+// past a run the turnover rises as well and tops out near five steps a second.
+export function strideLength(speed) {
+  const walk=1.183*sqrt(speed),run=-.032+.879*speed-.0426*speed*speed
+  return max(.3,mix(walk,run,smooth(speed,1.8,2.7)),speed/2.35)
+}
+
+// Sole geometry. With the heel up the shoe turns about the ball of the foot,
+// with the toes up about the heel. `ahead` is ankle to ball along the ground.
+const ahead=pitch=>pitch>=0?BALL*cos(pitch)-ANKLE*sin(pitch):BALL+HEEL-ANKLE*sin(pitch)-HEEL*cos(pitch)
+const height=pitch=>pitch>=0?ANKLE*cos(pitch)+BALL*sin(pitch):ANKLE*cos(pitch)-HEEL*sin(pitch)
+
+const joint={z:0,y:0,pitch:0}
+function swingLeg(g,u) {
+  const t=mix(g.a.thigh(u),g.b.thigh(u),g.f)*RAD,k=mix(g.a.knee(u),g.b.knee(u),g.f)*RAD
+  joint.z=BONE*(sin(t)+sin(t-k));joint.y=-BONE*(cos(t)+cos(t-k));joint.pitch=k-t
+  return joint
+}
+
+// Everything the pose needs at one speed. `straight` is 1 when the legs run
+// the way the pelvis points and 0 when they shuffle sideways or backwards.
+export function gaitAt(speed,straight=1,out={}) {
+  let k=0
+  while(k<GAITS.length-2&&speed>GAITS[k+1].speed)k++
+  const a=GAITS[k],b=GAITS[k+1],f=clamp((speed-a.speed)/(b.speed-a.speed))
+  out.a=a;out.b=b;out.f=f;out.straight=straight
+  for(const key of MIXED)out[key]=mix(a[key],b[key],f)
+  out.push*=RAD;out.land*=RAD
+  // A slow walk is the same walk with shorter steps.
+  const size=out.size=min(1,strideLength(speed)/strideLength(GAITS[0].speed))
+  const start=swingLeg(out,0),lift=start.z*size,first=start.pitch
+  const end=swingLeg(out,1),touch=end.z*size,last=end.pitch
+  out.first=first;out.last=last
+  const long=touch+ahead(out.land)-lift-ahead(out.push), side=.42*size
+  out.length=max(strideLength(speed)*mix(.56,1,straight),speed/2.35)
+  out.travel=min(mix(side,long,straight),.64*out.length)
+  out.duty=out.travel/out.length
+  out.touch=mix(side/2,touch,straight)
+  out.lift=mix(-side/2,lift,straight)
+  out.land*=straight;out.push=mix(.42,out.push,straight)
+  out.track=mix(.2,out.track,straight)
+  return out
+}
+
+const stancePitch=(g,s)=>g.land*(1-smooth(s,0,.16))+g.push*max(0,(s-g.roll)/(1-g.roll))**1.7
+
+// Where one ankle belongs in the cycle: along the direction of travel from
+// the hip, up from the ground, and the pitch of its shoe.
+const spot={along:0,up:0,pitch:0,down:false}
+function ankleAt(g,phi,hip) {
+  if(phi<g.duty) {
+    const s=phi/g.duty,pitch=stancePitch(g,s)
+    spot.pitch=pitch;spot.up=height(pitch);spot.down=true
+    // The ball of the foot travels back at exactly the speed of the body.
+    spot.along=g.touch+(ahead(g.land)-ahead(pitch))*g.straight-s*g.travel
+    return spot
+  }
+  const u=(phi-g.duty)/(1-g.duty)
+  const {z,y,pitch}=swingLeg(g,u),early=1-smooth(u,0,.32),late=smooth(u,.72,1)
+  const crossing=mix(g.lift,g.touch,smooth(u))
+  // Tie both ends of the swing to the shoe on the ground.
+  const from=g.touch+(ahead(g.land)-ahead(g.push))*g.straight-g.travel
+  spot.along=mix(crossing+(from-g.lift)*early,z*g.size+(from-g.lift)*early,g.straight)
+  const kick=hip+y,low=mix(height(g.push),height(g.land),smooth(u))+(.085+.05*g.size)*sin(PI*u)
+  const run=kick+(height(g.push)-hip-swingLeg(g,0).y)*early+(height(g.land)-hip-swingLeg(g,1).y)*late
+  spot.pitch=mix(mix(g.push,g.land,smooth(u,0,.7)),pitch+(g.push-g.first)*early+(g.land-g.last)*late,g.straight)
+  spot.up=max(mix(low,run,g.straight),height(spot.pitch)+.02*sin(PI*u))
+  spot.down=false
+  return spot
+}
+
+// Hips, shoulders and arms at this moment of the cycle.
+export function trunkAt(g,phase,out={}) {
+  const over=cos(TAU*(phase-g.duty/2)),arm=cos(TAU*(phase-g.lead)),{straight}=g
+  out.y=g.hip+g.bounce*cos(TAU*(2*phase-g.duty))*mix(.6,1,straight)-(1-straight)*.05
+  out.x=g.sway*over*straight
+  out.list=g.list*over*straight*g.size
+  out.hipYaw=g.twist*arm*straight*g.size
+  out.yaw=-g.wind*arm*straight*g.size
+  out.lean=mix(.24,g.lean,straight)
+  out.arm=arm
+  return out
+}
+// Unit directions of the upper arm and the forearm in the trunk's frame. The
+// glove side carries more weight, so it swings less and stays more folded.
+export function armAt(g,side,arm,gloved,lean,upper,fore) {
+  const swing=side>0?arm:-arm,heavy=gloved?.78:1
+  const a=(g.arm+(gloved?3:0)+g.armSwing*heavy*g.size*swing)*RAD+lean*.75
+  const e=a+(g.elbow+(gloved?5:0)+g.elbowSwing*swing)*RAD,front=max(0,swing)
+  upper.set(side*sin(g.spread),-cos(a)*cos(g.spread),sin(a)*cos(g.spread))
+  fore.set(-side*g.inward*(.45+.75*front),-cos(e),sin(e)).normalize()
+}
+
+// One pair of shoes. `travel` follows the player across the field, `face`
+// turns the frame with the body and `place` returns each ankle in it.
+export function createStride() {
+  const g=gaitAt(3),feet=[-1,1].map(side=>({side,mode:'down',
+    x:0,z:0,yaw:0,                          // ball of the foot, on the field
+    at:{x:0,y:ANKLE,z:0,yaw:0,pitch:0},     // ankle shown, in the skeleton's frame
+    off:{x:0,y:0,z:0,yaw:0,pitch:0},from:0, // left over from where the shoe took off
+    sx:0,sz:0,syaw:0,sy:ANKLE,sp:0,age:0,span:.2,rest:1,drift:0,early:false}))
+  const m={speed:0,course:0,weight:0,phase:0,on:false,push:0,bank:0,turn:0,still:9,gait:g,straight:1,dt:0,landed:null}
+  let fresh=true,x=0,z=0,vx=0,vz=0,ax=0,az=0,dist=0,c=1,n=0,facing=0,mirror=1,sudden=0
+  // Where a braking body will come to rest from here, the shoe that catches
+  // it, and how far out in front that one lands.
+  let halting=false,restX=0,restZ=0,catcher=null,brace=0
+
+  const inX=(wx,wz)=>mirror*(c*(wx-x)-n*(wz-z)),inZ=(wx,wz)=>n*(wx-x)+c*(wz-z)
+  const outX=(lx,lz)=>x+c*mirror*lx+n*lz,outZ=(lx,lz)=>z-n*mirror*lx+c*lz
+  // Pin the shoe to the field where it is shown.
+  function pin(foot) {
+    const {at}=foot,d=ahead(at.pitch)
+    foot.x=outX(at.x+sin(at.yaw)*d,at.z+cos(at.yaw)*d)
+    foot.z=outZ(at.x+sin(at.yaw)*d,at.z+cos(at.yaw)*d)
+    foot.yaw=facing+mirror*at.yaw
+    foot.mode='down';foot.early=false;foot.rest=0
+  }
+  // Bring the pinned shoe back into the frame, rolled to this pitch.
+  function stand(foot,pitch) {
+    const {at}=foot,yaw=mirror*wrap(foot.yaw-facing),d=ahead(pitch)
+    at.x=inX(foot.x,foot.z)-sin(yaw)*d;at.z=inZ(foot.x,foot.z)-cos(yaw)*d
+    at.y=height(pitch);at.yaw=yaw;at.pitch=pitch
+  }
+  const ideal={x:0,y:0,z:0,yaw:0,pitch:0}
+  function aim(foot,phi,hip) {
+    const p=ankleAt(g,phi,hip),{side}=foot,w=side*g.track
+    ideal.x=m.dx*p.along+w*cos(m.turn);ideal.z=m.dz*p.along-w*sin(m.turn)
+    ideal.y=p.up;ideal.pitch=p.pitch;ideal.yaw=m.turn+side*mix(.16,.07,g.straight)
+    return p
+  }
+  m.dx=0;m.dz=1
+
+  // toX and toZ lead to the resting place of a player who has been told to stop.
+  function travel(dt,nx,nz,halt=false,toX=0,toZ=0) {
+    m.dt=dt;m.landed=null
+    halting=halt;restX=toX;restZ=toZ
+    if(fresh){x=nx;z=nz;vx=vz=ax=az=dist=0;Object.assign(m,{speed:0,weight:0,on:false,push:0,bank:0,turn:0,still:9});return m}
+    const mx=nx-x,mz=nz-z
+    dist=hypot(mx,mz);x=nx;z=nz
+    if(!(dt>0)){dist=0;return m}
+    const k=1-exp(-dt*24),px=vx,pz=vz
+    vx+=(mx/dt-vx)*k;vz+=(mz/dt-vz)*k
+    ax=(vx-px)/dt;az=(vz-pz)/dt
+    sudden=dist/dt
+    m.speed=hypot(vx,vz)
+    if(m.speed>.05)m.course=atan2(vx,vz)
+    return m
+  }
+
+  function face(yaw,flip=1) {
+    facing=yaw;mirror=flip;c=cos(yaw);n=sin(yaw)
+    const {dt,speed}=m
+    if(fresh||!(dt>0))return m
+    if(speed>.05){m.dx=mirror*(c*vx-n*vz)/speed;m.dz=(n*vx+c*vz)/speed}
+    // The trunk leans into a start, sits back to stop and banks into a turn.
+    const felt=(now,a)=>{const to=clamp(a/42,-1,1);return now+(to-now)*(1-exp(-dt*(abs(to)>abs(now)?19:5.5)))}
+    m.push=felt(m.push,n*ax+c*az);m.bank=felt(m.bank,mirror*(c*ax-n*az))
+    const go=!halting&&speed>(m.on?.24:.45)
+    // Turn the pelvis towards the run while the shoulders stay on the ball.
+    const psi=atan2(m.dx,m.dz),far=abs(psi)
+    const open=Math.sign(psi)*min(far,.95)*(1-smooth(far,2.2,2.9))
+    m.turn+=((go?open*smooth(speed,1.3,3.4):0)-m.turn)*(1-exp(-dt*13))
+    m.straight=smooth(cos(psi-m.turn),.15,.9)
+    if(go)gaitAt(speed,m.straight,g)
+    if(go&&!m.on)start()
+    else if(go)m.phase=frac(m.phase+dist/g.length)
+    if(m.on&&!go) {
+      const [a,b]=feet,flying=feet.filter(f=>f.mode!=='down')
+      catcher=flying.length===1?flying[0]:a.at.x*m.dx+a.at.z*m.dz>b.at.x*m.dx+b.at.z*m.dz?a:b
+      brace=.23*min(1,speed/5)
+    }
+    m.still=go?0:m.still+dt
+    m.on=go
+    m.weight+=((go?smooth(speed,.3,1.6):0)-m.weight)*(1-exp(-dt*(go?17:9)))
+    if(!go&&m.weight<.004)m.weight=0
+    return m
+  }
+  // Push off one shoe and swing the other. A burst crosses the trailing leg
+  // over; a small adjustment steps with the near one.
+  function start() {
+    const along=foot=>foot.at.x*m.dx+foot.at.z*m.dz,[right,left]=feet
+    const flying=feet.filter(f=>f.mode!=='down')
+    const lead=flying.length===1?flying[0]:(along(left)>along(right)+1e-4)===(sudden>2)?right:left
+    const phi=.5+min(.12,g.duty*.3)
+    m.phase=frac(lead.side>0?phi:phi+.5)
+    for(const foot of feet)foot.early=false
+  }
+
+  function take(foot,phi,hip) {
+    aim(foot,phi,hip)
+    for(const key in foot.off)foot.off[key]=foot.at[key]-ideal[key]
+    foot.off.yaw=wrap(foot.off.yaw)
+    foot.from=max(0,(phi-g.duty)/(1-g.duty));foot.mode='swing';foot.age=0
+  }
+  function swing(foot,phi,hip) {
+    const p=aim(foot,phi,hip),{at,off}=foot,u=max(0,(phi-g.duty)/(1-g.duty))
+    foot.age+=m.dt
+    // A shoe that left late still reaches its landing in time.
+    const left=p.down?exp(-foot.age*16):1-smooth(u,foot.from,foot.from+(1-foot.from)*.8)
+    const {x:wasX,z:wasZ}=at
+    for(const key in off)at[key]=ideal[key]+off[key]*left
+    at.y=max(at.y,height(at.pitch))
+    // Turning on their heel, the free leg has further to go than one frame.
+    const gone=hypot(at.x-wasX,at.z-wasZ),most=m.dt*(9+1.6*m.speed)
+    if(gone>most){at.x=wasX+(at.x-wasX)*most/gone;at.z=wasZ+(at.z-wasZ)*most/gone}
+  }
+  function walk(foot,hip) {
+    const phi=frac(m.phase+(foot.side>0?0:.5))
+    if(phi>=g.duty)foot.early=false
+    if(phi<g.duty&&!foot.early) {
+      const {at}=foot
+      if(foot.mode!=='down') {
+        // Out of a jump or a throw the shoe is still in the air. Close to the
+        // ground it comes down where it is.
+        if(foot.mode==='swing'&&foot.age>.03&&at.y<ANKLE+.09||at.y<ANKLE+.02) {
+          aim(foot,phi,hip)
+          if(hypot(ideal.x-at.x,ideal.z-at.z)<.08)Object.assign(at,ideal)
+          else at.y=height(at.pitch)
+          pin(foot)
+          m.landed=foot
+        }else {if(foot.mode!=='swing')take(foot,phi,hip);return swing(foot,phi,hip)}
+      }
+      const turn=36*m.dt
+      stand(foot,at.pitch+clamp(stancePitch(g,phi/g.duty)-at.pitch,-turn,turn))
+      const back=-(at.x*m.dx+at.z*m.dz)
+      if(back<.24||hypot(at.x-foot.side*.09,at.z)**2+(hip-.03-at.y)**2<REACH**2)return
+      foot.early=true                       // trailing too far behind to stay down
+    }
+    if(foot.mode!=='swing')take(foot,phi,hip)
+    swing(foot,phi,hip)
+  }
+  // Standing: small sways never move a shoe. Once the stance has drifted too
+  // far, or a run has just ended, one shoe at a time steps back under it. A
+  // body that is still gliding to a stop gets its shoes set down where it ends.
+  const goal={x:0,y:0,z:0,yaw:0,pitch:0}
+  function settle(foot,wanted) {
+    const {at}=foot,other=feet[foot.side<0?1:0],{dt}=m,want=Object.assign(goal,wanted)
+    const out=foot===catcher?brace*(1-smooth(m.still,.2,.42)):0
+    want.x+=mirror*(c*restX-n*restZ)+m.dx*out;want.z+=n*restX+c*restZ+m.dz*out
+    if(foot.mode==='down') {
+      foot.rest+=dt
+      // The heel comes up once the body has gone past.
+      const past=-(at.x*m.dx+at.z*m.dz),lift=m.speed>.4?clamp((past-.14)*1.9,0,.95):0
+      stand(foot,at.pitch+(lift-at.pitch)*(1-exp(-dt*18)))
+      foot.drift=hypot(want.x-at.x,want.z-at.z)+.2*abs(wrap(want.yaw-at.yaw))
+      if(foot.drift<(m.still<.8?.05:.1)||other.mode!=='down'||other.rest<.04||foot.drift<other.drift*.95)return
+    }
+    if(foot.mode!=='step') {
+      foot.sx=outX(at.x,at.z);foot.sz=outZ(at.x,at.z);foot.sy=at.y;foot.syaw=facing+mirror*at.yaw;foot.sp=at.pitch
+      foot.span=(foot.mode==='down'?.17:.12)+.1*min(1,hypot(want.x-at.x,want.z-at.z))
+      foot.mode='step';foot.age=0
+    }
+    foot.age+=dt
+    const u=clamp(foot.age/foot.span),t=smooth(u),fx=inX(foot.sx,foot.sz),fz=inZ(foot.sx,foot.sz)
+    at.x=mix(fx,want.x,t);at.z=mix(fz,want.z,t)
+    at.y=mix(foot.sy,want.y,t)+min(.09,.035+.12*hypot(want.x-fx,want.z-fz))*sin(PI*u)
+    const from=mirror*wrap(foot.syaw-facing)
+    at.yaw=from+wrap(want.yaw-from)*t
+    // Heel first into a braking step, toes last out of a small one.
+    at.pitch=foot.sp*(1-t)+(out>.05?-.24:.3*(1-u))*sin(PI*u)
+    at.y=max(at.y,height(at.pitch))
+    if(u>=1){Object.assign(at,want);pin(foot);foot.drift=0}
+  }
+  // want is where the pose would stand. free means the pose owns its feet, as
+  // in a throw or a dive; the shoes pick up from there afterwards.
+  function place(side,want,hip,free=false) {
+    const foot=feet[side<0?0:1]
+    if(free||fresh) {
+      Object.assign(foot.at,want)
+      pin(foot)
+      if(want.y>height(want.pitch)+.04)foot.mode='air'
+      foot.drift=0
+    }else if(m.on)walk(foot,hip)
+    else settle(foot,want)
+    if(side>0)fresh=false
+    return foot.at
+  }
+  // How high the hips may ride before a planted leg would have to stretch.
+  function ceiling(hipX,hipZ,yaw) {
+    let top=9
+    for(const {side,mode,at} of feet)if(mode==='down')top=min(top,roof(at,side,hipX,hipZ,yaw))
+    return top
+  }
+  // The skeleton's frame moves, the shoes stay where they are on the field.
+  function shift(nx,nz,yaw) {
+    const held=feet.map(({at})=>[outX(at.x,at.z),outZ(at.x,at.z),facing+mirror*at.yaw])
+    x=nx;z=nz;facing=yaw;c=cos(yaw);n=sin(yaw)
+    feet.forEach(({at},i)=>{const [wx,wz,wyaw]=held[i];at.x=inX(wx,wz);at.z=inZ(wx,wz);at.yaw=mirror*wrap(wyaw-yaw)})
+  }
+  return {motion:m,feet,travel,face,place,ceiling,shift,reset(){fresh=true}}
+}
+
+// How high a hip may ride over one shoe with that leg almost straight.
+export const roof=(at,side,x,z,yaw)=>{
+  const dx=x+side*.093*cos(yaw)-at.x,dz=z-side*.093*sin(yaw)-at.z
+  return at.y+.004+sqrt(max(.09,REACH**2-dx*dx-dz*dz))
+}
+
+// Carries a body after the point the rules give it. That point moves in 30 Hz
+// ticks and starts and stops dead, so a spring supplies the momentum. Small
+// steps keep facing the ball; a real run turns the whole body into its path.
+const TICK=1/30
+export function createMover(root) {
+  const steps=createStride(),{motion:m}=steps
+  let vx=0,vz=0,tx=0,tz=0,ux=0,uz=0,rest=0,spin=0,running=false,halted=false,last=null,underway=9
+  // hold: the pose decides where to face. rate and cap limit the turn, per
+  // second. tick is the time of the simulated frame and late how long ago that
+  // was. stiff is how closely the body keeps up: a runner in a race lags less
+  // than a fielder. top is the most the legs can do. goal is where somebody
+  // who is slowing down will come to a stop: the last two steps go there.
+  function move(dt,x,z,yaw,{reset=false,hold=false,rate=20,cap=11,flip=1,tick=null,late=0,stiff=32,top=11.5,goal=null}={}) {
+    const {position:at,rotation}=root
+    if(reset) {
+      at.x=tx=x;at.z=tz=z;rotation.y=yaw
+      vx=vz=ux=uz=rest=spin=0;running=halted=false;last=tick;underway=9
+      steps.reset()
+    }else if(dt>0) {
+      const same=x===tx&&z===tz,span=tick-last
+      // The same place in two ticks running: the player has stopped. When no
+      // tick comes at all, the line to the other side may only be slow.
+      rest=same?rest+dt:0
+      if(!same)halted=false
+      else if(rest>(tick===null?.045:.12)||tick!==null&&tick!==last)halted=true
+      if(tick!==last) {
+        const known=tick!==null&&last!==null&&span>0&&span<.12
+        ux=known?(x-tx)/span:0;uz=known?(z-tz)/span:0
+      }
+      tx=x;tz=z;last=tick;underway+=dt
+      // Between two ticks the goal glides on, one tick behind the rules.
+      const ahead=min(.067,late)-TICK,k=(halted?min(20,stiff):stiff)*mix(.1,1,smooth(underway,0,2)),fade=exp(-k*dt)
+      let ex=at.x-x-ux*ahead,ez=at.z-z-uz*ahead
+      const short=min(1,2*top/k/max(1e-6,hypot(ex,ez)))
+      ex*=short;ez*=short
+      const jx=(vx+k*ex)*dt,jz=(vz+k*ez)*dt
+      vx=(vx-k*jx)*fade;vz=(vz-k*jz)*fade
+      at.x+=(ex+jx)*fade-ex;at.z+=(ez+jz)*fade-ez
+    }
+    steps.travel(dt,at.x,at.z,halted||!!goal,(goal?.x??tx)-at.x,(goal?.z??tz)-at.z)
+    if(!reset&&dt>0) {
+      running=m.speed>(running?1.8:2.7)
+      let turn=wrap((running&&!hold?m.course:yaw)-rotation.y)
+      // Half way round, keep turning the way the shoulders already go.
+      if(abs(turn)>2.4&&spin*turn<0)turn-=Math.sign(turn)*TAU
+      const step=clamp(turn*(1-exp(-dt*rate)),-cap*dt,cap*dt)
+      rotation.y+=step;spin=step/dt
+    }
+    steps.face(rotation.y,flip)
+    return m
+  }
+  // A swing or a delivery has carried the body off its mark. It goes on from
+  // where it got to. late: the rules are well ahead by then, and the first
+  // strides have ground to make up.
+  function seat(x,z,yaw,late=false) {
+    root.position.x=x;root.position.z=z;root.rotation.y=yaw
+    vx=vz=ux=uz=spin=0;running=halted=false;underway=late?0:9
+    steps.shift(x,z,yaw)
+  }
+  return {steps,move,seat}
+}
+
+// The same cycle without a player: the ankle at a phase, on level ground.
+export function sampleStride(g,phase,side,hip,out={}) {
+  const p=ankleAt(g,frac(phase+(side>0?0:.5)),hip)
+  out.x=side*g.track;out.y=p.up;out.z=p.along;out.yaw=side*.07;out.pitch=p.pitch;out.down=p.down
+  return out
+}

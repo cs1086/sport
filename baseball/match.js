@@ -1,7 +1,7 @@
-import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport36';
-import {beginSwing,switchCamera,movement,reversed,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport36';
-import {CLUBS} from './career.mjs?v=sport36';
-import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport36';
+import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport38';
+import {beginSwing,switchCamera,movement,reversed,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport38';
+import {CLUBS} from './career.mjs?v=sport38';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport38';
 export let precision=true;
 try{precision=localStorage.getItem('baseball.release')!=='direct'}catch{}
 export function setPrecision(value){
@@ -11,9 +11,9 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&(g?.practice?.kind==='pitch'||precision);
 }
-import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport36';
-import {insidePitch,limitAim,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport36';
-import {updateAudio,resetAudio} from './audio.js?v=sport36';
+import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport38';
+import {insidePitch,limitAim,PITCHES,pitchSpeed,fieldRuling,bag,batRadius} from './game.mjs?v=sport38';
+import {updateAudio,resetAudio} from './audio.js?v=sport38';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;

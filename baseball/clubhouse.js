@@ -2,8 +2,8 @@
 // names and numbers. This module puts it on the stock rigs once the model
 // and the portraits have arrived. Until then the stock athlete plays on.
 import * as T from 'three'
-import {clubKit,faceSheet,officialFace,officialSheet,rosterOf} from './players.js?v=sport36'
-import {CATCHER,FIRST} from './kit.js?v=sport36'
+import {clubKit,faceSheet,officialFace,officialSheet,rosterOf} from './players.js?v=sport38'
+import {CATCHER,FIRST} from './kit.js?v=sport38'
 
 const ghost=new T.MeshBasicMaterial({visible:false})
 // The three cushions are set square to the base lines and stand 11 cm high.
@@ -22,6 +22,8 @@ export const rigOf=(player,scene)=>({
   root:player.root,world:scene,torso:player.body,hips:player.hips,head:player.face,bat:player.club,mitt:player.glove,
   sides:player.sides.map(p=>({s:p.side,upper:p.upper,fore:p.lower,thigh:p.thigh,shin:p.shin,foot:p.foot})),
   lengths:{upper:.326,fore:.326,thigh:.438,shin:.438},ground:bagHeight,
+  // How far to straighten the standing leg, and to turn the palms in to run.
+  stand:()=>player.stand,inward:()=>player.inward,
   hold:s=>player.club.visible&&(s<0||!player.freeHand)?player.club.quaternion:null
 })
 // Heights in the order P C 1B 2B 3B SS LF CF RF, as a share of 1.81 m.
@@ -75,7 +77,9 @@ export function createClubhouse(scene,arrived=()=>{}){
       const stock=[]
       root.traverse(o=>{if(o.isMesh&&!o.material.isMeshBasicMaterial)stock.push(o)})
       root.add(hips)
+      const running=()=>umpire.mover?.steps.motion.weight||0
       athlete.mount({root,world:scene,torso:body,hips,head:face,lengths:{upper:.326,fore:.326,thigh:.44,shin:.44},ground:bagHeight,hold:()=>null,
+        stand:()=>1-running(),inward:running,
         sides:umpire.sides.map(p=>({s:p.side,upper:p.upper,fore:p.lower,thigh:p.thigh,shin:p.shin,foot:p.foot}))})
       for(const mesh of stock)mesh.material=ghost
       athlete.guard(base===4)

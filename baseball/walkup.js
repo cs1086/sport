@@ -2,13 +2,13 @@
 // paper-doll outfit on the baseball skeleton and stages the walk to the
 // plate or the run out to a position.
 import * as T from 'three'
-import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport36'
-import {handSign} from './delivery.mjs?v=sport36'
-import {START} from './game.mjs?v=sport36'
-import {uniform} from './kit.js?v=sport36'
-import {rigOf} from './clubhouse.js?v=sport36'
+import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport38'
+import {handSign} from './delivery.mjs?v=sport38'
+import {START} from './game.mjs?v=sport38'
+import {uniform} from './kit.js?v=sport38'
+import {rigOf} from './clubhouse.js?v=sport38'
 
-const STRIDE=1.2                    // metres covered by one full walking cycle
+const LAST_STEPS=.3                // seconds it takes to set down both shoes
 const ghost=new T.MeshBasicMaterial({visible:false})
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
 const ease=(v,a=0,b=1)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
@@ -72,33 +72,35 @@ export function createCast(scene,arrived=()=>{}){
       for(const player of cast.values())if(!player.root.visible)player.avatar?.update(0,0,{visible:false})
     },
     hide(){for(const player of cast.values())player.root.visible=false},
-    reset(){for(const player of cast.values())player.phase=null}
+    reset(){for(const player of cast.values()){player.phase=player.lunge=player.took=player.dived=player.astray=null;player.planted=false;player.lane?.reset()}}
   }
 }
 
 const flairOf=(g,id)=>(g.turn+[...g.matchId+id].reduce((n,c)=>n+c.charCodeAt(0),0))%3
 
 // Where a player is at a given moment of the introduction, in field metres.
-// yaw follows the rig: 0 looks at the plate from the mound.
-export function entrancePose(g,act,player){
-  const t=g.elapsed-act.from,length=act.to-act.from
+// yaw follows the rig: 0 looks at the plate from the mound. early asks for
+// that many seconds before now, also ahead of the first frame.
+export function entrancePose(g,act,player,early=0){
+  const t=g.elapsed-act.from-early,length=act.to-act.from
   if(act.kind==='bat'){
-    const side=-handSign(g.batHand),walk=act.again?Math.min(length*.62,1.55):Math.min(length*.66,3.45)
-    const speed=1.42,brake=.55,u=clamp(t,0,walk)
+    // Long or short, the walk ends at the same point of a stride.
+    const side=-handSign(g.batHand),walk=Math.min(length*.66,act.again?1.43:3.43)
+    const speed=1.42,brake=.55,u=Math.min(t,walk)
     const remaining=u<walk-brake?speed*(walk-brake-u)+speed*brake/2:speed*(walk-u)**2/(2*brake)
     // Up the foul side of the box from the on-deck circle.
     const dx=-.87*side,dy=.493
     const x=side*.935-dx*remaining,y=-BATTER_DEPTH-dy*remaining
     return {x,y,yaw:Math.atan2(dx,-dy),pose:'walkup',walk,t,length,facing:Math.atan2(dx,-dy),
-      motion:{step:-remaining/STRIDE*2*Math.PI,walk:1-ease(u,walk-brake,walk),show:clamp((t-walk+.12)/Math.max(.2,length-walk-.05)),
+      motion:{goal:walk-t<LAST_STEPS?{x:side*.935,y:-BATTER_DEPTH}:null,show:clamp((t-walk+.12)/Math.max(.2,length-walk-.05)),
         flair:flairOf(g,player.id),glance:.32*side*-1*ease(t,.2,1)}}
   }
   const [hx,hy]=START[player.pos],side=hx<0?-1:hx>0?1:player.pos==='C'?-1:1
-  const run=Math.min(length*.62,2.5),speed=4.3,brake=.6,u=clamp(t,0,run)
+  const run=Math.min(length*.62,2.5),speed=4.3,brake=.6,u=Math.min(t,run)
   const remaining=u<run-brake?speed*(run-brake-u)+speed*brake/2:speed*(run-u)**2/(2*brake)
   const far=Math.hypot(side*17-hx,-6-hy),ux=(side*17-hx)/far,uy=(-6-hy)/far
   const going=Math.atan2(-ux,uy),home=Math.atan2(-hx,hy),turn=ease(t,run-.25,run+.3)
   const spin=Math.atan2(Math.sin(home-going),Math.cos(home-going))
   return {x:hx+ux*remaining,y:hy+uy*remaining,yaw:going+spin*turn,facing:going+spin*turn,walk:run,t,length,
-    pose:t<run+.12?'idle':t<length-.22?'cheer':'ready',motion:{}}
+    pose:t<run+.25?'idle':t<length-.3?'cheer':'ready',motion:{}}
 }
