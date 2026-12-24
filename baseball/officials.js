@@ -1,5 +1,5 @@
-import {makeUmpire} from './players.js?v=sport40'
-import {createMover} from './stride.js?v=sport40'
+import {makeUmpire} from './players.js?v=sport41'
+import {createMover} from './stride.js?v=sport41'
 
 // Strike three can also start a live steal. Only leave the wide shot
 // when the pitch ended the play here, including a two-strike foul bunt.
@@ -43,7 +43,9 @@ export function makeCrew(scene,bag,{robe,size=()=>99}={}) {
     model.spot={x:0,y:0}
     return model
   })
-  function draw(g,mode,dt,camera) {
+  // shot: a close-up that began before the call. They call what can be seen.
+  // strays: says who would walk between that lens and the play.
+  function draw(g,mode,dt,camera,shot=null,strays=null) {
     // Echo the plate call down the affected line. The corner umpire is
     // often the only official in the shot when the ball lands outside.
     const alongLine=g?.ballPath?.kind==='foul' ? (g.ballPath.to.x>0?1:3) : 0
@@ -57,7 +59,7 @@ export function makeCrew(scene,bag,{robe,size=()=>99}={}) {
       const call=g.umpireCalls?.find(c=>c.base===base || base===alongLine&&c.kind==='foul')
       // If a play lingers while a runner rounds the bag, hold the signal
       // for the opening of the broadcast close-up without repeating it.
-      const age=call ? g.time-call.at : 0
+      const age=call ? g.time-(shot&&call.at===shot.call.at?shot.hit+.12:call.at) : 0
       const near=punch||g.throwBase===base || g.carryBase===base || call
       const target=near&&call?.kind!=='foul' ? bag(base) : g.ball
       const {spot,mover}=official
@@ -96,10 +98,10 @@ export function makeCrew(scene,bag,{robe,size=()=>99}={}) {
       // Looking through the catcher's slot should never put a mask in the
       // aiming grid. The plate umpire is visible from the mound and field.
       root.visible=!(plate && (mode==='plate'||mode==='homer')) &&
-        Math.hypot(camera.position.x-px,camera.position.z+py,camera.position.y-1)>1.8
-      const pause=mode==='call'&&call?.runner&&age-g.elapsed<.91?Math.min(.67,g.elapsed):0
+        Math.hypot(camera.position.x-px,camera.position.z+py,camera.position.y-1)>1.8 && !strays?.(official)
+      const pause=mode==='call'&&!shot&&call?.runner&&age-g.elapsed<.91?Math.min(.67,g.elapsed):0
       if(!root.visible)continue
-      const kind=punch?'strikeout':call?.kind,since=punch?live?g.time-live.at:g.elapsed:age-pause
+      const kind=punch?'strikeout':age<0?undefined:call?.kind,since=punch?live?g.time-live.at:g.elapsed:age-pause
       if(punch)official.update(g.time,kind,since,0,mover.steps)
       else official.update(g.time,kind,since,official.set,mover.steps,official.turn)
       robe?.(official)

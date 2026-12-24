@@ -2,11 +2,11 @@
 // paper-doll outfit on the baseball skeleton and stages the walk to the
 // plate or the run out to a position.
 import * as T from 'three'
-import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport40'
-import {handSign} from './delivery.mjs?v=sport40'
-import {START} from './game.mjs?v=sport40'
-import {uniform} from './kit.js?v=sport40'
-import {rigOf} from './clubhouse.js?v=sport40'
+import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport41'
+import {handSign} from './delivery.mjs?v=sport41'
+import {START} from './game.mjs?v=sport41'
+import {uniform} from './kit.js?v=sport41'
+import {rigOf} from './clubhouse.js?v=sport41'
 
 const LAST_STEPS=.3                // seconds it takes to set down both shoes
 const ghost=new T.MeshBasicMaterial({visible:false})
@@ -93,7 +93,7 @@ export function entrancePose(g,act,player,early=0){
     const x=side*.935-dx*remaining,y=-BATTER_DEPTH-dy*remaining
     return {x,y,yaw:Math.atan2(dx,-dy),pose:'walkup',walk,t,length,facing:Math.atan2(dx,-dy),
       motion:{goal:walk-t<LAST_STEPS?{x:side*.935,y:-BATTER_DEPTH}:null,show:clamp((t-walk+.12)/Math.max(.2,length-walk-.05)),
-        flair:flairOf(g,player.id),glance:.32*side*-1*ease(t,.2,1)}}
+        cue:{t,walk,again:!!act.again,flair:flairOf(g,player.id)},glance:.32*side*-1*ease(t,.2,1)}}
   }
   const [hx,hy]=START[player.pos],side=hx<0?-1:hx>0?1:player.pos==='C'?-1:1
   const run=Math.min(length*.62,2.5),speed=4.3,brake=.6,u=Math.min(t,run)

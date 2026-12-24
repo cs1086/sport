@@ -1,8 +1,8 @@
-import { sendFrames, receiveFrames, streamVersion } from './stream.js?v=sport40';
-import { lengthOf, cleanBuild } from './career.mjs?v=sport40';
-import { Game, START, POS } from './game.mjs?v=sport40';
-import { isVenue } from './venues.mjs?v=sport40';
-import { listenTabs, connectTab } from './tab-link.js?v=sport40';
+import { sendFrames, receiveFrames, streamVersion } from './stream.js?v=sport41';
+import { lengthOf, cleanBuild } from './career.mjs?v=sport41';
+import { Game, START, POS } from './game.mjs?v=sport41';
+import { isVenue } from './venues.mjs?v=sport41';
+import { listenTabs, connectTab } from './tab-link.js?v=sport41';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => alphabet[b % 32]).join('');

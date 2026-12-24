@@ -1,4 +1,4 @@
-import {sendFrames,receiveFrames,streamVersion} from './stream.js?v=sport40'
+import {sendFrames,receiveFrames,streamVersion} from './stream.js?v=sport41'
 
 export const highlightLimit=12
 const firstPlays={hit:'h',rbi:'rbi',homer:'hr',steal:'sb',punch:'so'}
@@ -14,7 +14,10 @@ export function clipDuration(clip){
   const path=result&&last.ballPath?.homeRun
   const tail=!result?0:path?Math.max(2.32,path.seats-path.wall+1.68):
     last.walkFrom?2.44:last.strikes===3?1.65:
-      last.pitch?.withdraw?(last.pitch.bodyHit?1.58:.91):0
+      last.pitch?.withdraw?(last.pitch.bodyHit?1.58:.91):
+        // The glove comes away and the ball is shown. Getting up takes longer.
+        /接殺|觸殺/.test(last.fieldOut||last.message)?
+          clip.frames.find(g=>g.phase==='result').players.some(p=>p.lunge)?2.3:1.6:0
   const after=Math.max(0,tail-last.elapsed)
   return last.time-clip.frames[0].time+after
 }

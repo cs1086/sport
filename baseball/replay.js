@@ -1,5 +1,5 @@
-import {canRecord,movie,still} from './movie.js?v=sport40'
-import {clipId,clipDuration as duration} from './highlights.js?v=sport40'
+import {canRecord,movie,still} from './movie.js?v=sport41'
+import {clipId,clipDuration as duration} from './highlights.js?v=sport41'
 
 // Preserve a short lead-in plus the actual play. The game owns all rulings.
 // Neither playback nor scrubbing can submit input, fire audio or award XP.
@@ -93,6 +93,8 @@ export function sample(clip,seconds){
   if(g.time<cue.at-1e-8)return g.swung?{...g,swung:false,swingStart:null,swingAim:null}:g
   return {...g,swung:true,swingStart:cue.at,swingAim:cue.aim,batContact:cue.touched}
 }
+// The state between two recorded ones, at a time on the match's own clock.
+export const moment=(frames,time)=>sampleFrame({frames},time-frames[0].time)
 function sampleFrame(clip,seconds){
   const f=clip.frames,time=f[0].time+Math.max(0,seconds)
   let low=0,high=f.length-1
@@ -225,7 +227,7 @@ export function installReplay(field,hold,download,library,actor){
   function draw(seek=false){
     if(!video)return
     const g=sample(video,at)
-    field.playback(g,angle.value,video.swingAt,seek,video.actor,back=>at>=back?sample(video,at-back):null)
+    field.playback(g,angle.value,video.swingAt,seek,video.actor,back=>at>=back?sample(video,at-back):null,video.frames)
     if(recording){
       recording.capture(g)
       const progress=Math.floor(at*100/duration(video))

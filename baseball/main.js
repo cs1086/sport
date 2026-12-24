@@ -1,21 +1,21 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport40';
-import * as field from './ballpark.js?v=sport40';
-import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport40';
-import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport40';
-import { isVenue, venue, VENUES } from './venues.mjs?v=sport40';
-import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport40';
-import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport40';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport40';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport40';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport40';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport40';
-import {leaderboard} from './rankings.js?v=sport40';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport40';
-import { receiveFrames, streamVersion } from './stream.js?v=sport40';
-import { installReplay } from './replay.js?v=sport40';
-import { createHighlights } from './highlights.js?v=sport40';
-import { gameSlots } from './season-game.mjs?v=sport40';
-import { localGameSocket } from './local-game.js?v=sport40';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE} from './economy.mjs?v=sport41';
+import * as field from './ballpark.js?v=sport41';
+import {cancelInput,installGame, paint,reset,precision,setPrecision} from './match.js?v=sport41';
+import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport41';
+import { isVenue, venue, VENUES } from './venues.mjs?v=sport41';
+import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport41';
+import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport41';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport41';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport41';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport41';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport41';
+import {leaderboard} from './rankings.js?v=sport41';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport41';
+import { receiveFrames, streamVersion } from './stream.js?v=sport41';
+import { installReplay } from './replay.js?v=sport41';
+import { createHighlights } from './highlights.js?v=sport41';
+import { gameSlots } from './season-game.mjs?v=sport41';
+import { localGameSocket } from './local-game.js?v=sport41';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -66,6 +66,7 @@ nickname.value=career.current.name;
 const shareName=()=>{try{storage.setItem('sunportName',nickname.value);storage.setItem('sport.nickname',nickname.value)}catch{}};
 let seasonKey=null,award=null,history=[],lastPitchNumber=-1,pace=false,soloPause=false;
 let finishedKey=null,returnTab=null;
+const waiting=[];                    // states the picture has not reached yet
 const query=new URLSearchParams(location.search);
 const challenge=query.get('challenge');
 const invitation=(query.get('room')||'').toUpperCase();
@@ -651,7 +652,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport40');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport41');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -903,6 +904,7 @@ function handle(m){
       $('#tempo').setAttribute('aria-pressed','false');$('#tempo').textContent='隊友打擊 ×1';
       expandTools(false);
       $('#hud').classList.toggle('solo',!!room?.solo);
+      waiting.length=0;
       modal.close();reset();$('#lobby').hidden=true;$('#hud').hidden=$('#quit').hidden=false;
     }
     if(!g.practice&&g.phase==='ready'&&snapshot?.phase!=='ready'&&!g.recent&&g.strikes===0&&g.balls===0)history=[];
@@ -915,8 +917,14 @@ function handle(m){
     films.record(g);
     library.observe(g,id,career.current.badges,films.latest);
     $('#instant').hidden=!(room?.solo&&g.phase==='result'&&(!g.walkFrom||g.pitch)&&films.available);
-    field.frame(g,id);
-    paint(g,id,race);
+    // A close-up of an out starts a moment before it. The scoreboard and the
+    // loudspeakers only know what the picture has shown.
+    const behind=field.frame(g,id);
+    waiting.push(g);
+    let shown=null;
+    while(waiting.length&&(!behind||waiting[0].time<=g.time-behind+1e-6))shown=waiting.shift();
+    if(shown)paint(shown,id,race);
+    $('#hud').classList.toggle('closeup',!!behind);
     introduce(g);
     $('#tempo').hidden=!(room?.solo&&g.league&&$('#hud').dataset.mode==='watch');
     snapshot=g;if(g.phase==='over')finish(g);

@@ -2,8 +2,8 @@
 // names and numbers. This module puts it on the stock rigs once the model
 // and the portraits have arrived. Until then the stock athlete plays on.
 import * as T from 'three'
-import {clubKit,faceSheet,officialFace,officialSheet,rosterOf} from './players.js?v=sport40'
-import {CATCHER,FIRST} from './kit.js?v=sport40'
+import {clubKit,faceSheet,officialFace,officialSheet,rosterOf} from './players.js?v=sport41'
+import {CATCHER,FIRST} from './kit.js?v=sport41'
 
 const ghost=new T.MeshBasicMaterial({visible:false})
 // The three cushions are set square to the base lines and stand 11 cm high.
@@ -24,7 +24,9 @@ export const rigOf=(player,scene)=>({
   lengths:{upper:.326,fore:.326,thigh:.438,shin:.438},ground:bagHeight,
   // How far to straighten the standing leg, and to turn the palms in to run.
   stand:()=>player.stand,inward:()=>player.inward,
-  hold:s=>player.club.visible&&(s<0||!player.freeHand)?player.club.quaternion:null
+  // The way each hand lies on the handle. One that lets the bat roll through
+  // its fingers goes its own way for a moment.
+  hold:s=>!player.club.visible?null:s<0?player.clasp||player.club.quaternion:player.freeHand?player.pinch:player.club.quaternion
 })
 // Heights in the order P C 1B 2B 3B SS LF CF RF, as a share of 1.81 m.
 const HEIGHT=[1.025,.985,1.035,.975,1.005,.985,1.01,.995,1.02]

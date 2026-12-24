@@ -1,11 +1,11 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport40'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport41'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport40'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport41'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport40'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport40'
-import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport40'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport41'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport41'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport41'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -2170,7 +2170,7 @@ export class Game {
     this.holder = this.throwBase = this.landing = this.play = null
     const hr=this.ballPath?.homeRun
     const hrTime=this.homerTrot?Math.max(5.8,(hr?hr.seats-hr.wall:0)+5.1):hr?Math.max(1.85,hr.seats-hr.wall+1.15):0
-    this.phaseFor('result', this.walkFrom?2.48:hrTime||(this.practice?1.38:endAtBat || message.includes('盜壘') ? 1.85 : 0.95))
+    this.phaseFor('result', this.walkFrom?2.48:hrTime||(this.practice?1.38:endAtBat || this.fieldOut || message.includes('盜壘') ? 1.85 : 0.95))
   }
 
   nextPlay() {

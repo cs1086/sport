@@ -1,4 +1,4 @@
-import {captureGameAudio} from './audio.js?v=sport40'
+import {captureGameAudio} from './audio.js?v=sport41'
 
 // Re-render the selected play into a clean video frame. No browser UI,
 // scoreboard controls, chat, player list or private signs enter the movie.

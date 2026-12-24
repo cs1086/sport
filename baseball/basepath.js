@@ -20,7 +20,7 @@ const EASE=.28        // seconds to fall in with a change of plan
 // how hard each one pulls up, and how far to the side.
 const PULL=[5.6,6.6,5,6],ASIDE=[0,1,1.7,2.6]
 // Seconds on the ground at the bag, feet or hands first, and to get up again.
-const REST={slide:.6,dive:.5},RISE={slide:.32,dive:.56}
+const REST={slide:.5,dive:.5},RISE={slide:.5,dive:.56}
 
 // The bulge on one side of a bag: x is 1 where it starts and 0 on the bag,
 // where the path runs in at the slope w. Equal steps of the rules cover equal
@@ -245,11 +245,11 @@ export function createLane(bag) {
     const mark=n*LEG,on=abs(mark-q)<.03
     if(fall) {
       // Up again once they have lain there for a moment, or at once when there
-      // is another base to run to.
+      // is another base to run to. Somebody who is out is in no hurry.
       fell=n
       fall.age+=dt
       if(on||!v)fall.rest+=dt
-      if(fall.rest>REST[fall.how])fall.up=min(1,fall.up+dt/RISE[fall.how])
+      if(fall.rest>REST[fall.how])fall.up=min(1,fall.up+dt/RISE[fall.how]/(fall.lost?1.5:1))
       if(fall.up===1||!there&&fall.n!==n) {
         // Dust off and away.
         if(fall.lost)spent={n,on:fall.ahead<0?n:n-1,lost:true,brake:5,slot:0,from:q,entry:0,age:fall.age,wait:0,back:null}

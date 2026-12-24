@@ -1,8 +1,10 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport40'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport40'
-import {armAt,gaitAt,roof,sampleStride,trunkAt} from './stride.js?v=sport40'
-import {diveAge,diveAt} from './dive.js?v=sport40'
+import {rosters} from './rosters.js?v=sport41'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport41'
+import {armAt,gaitAt,roof,sampleStride,trunkAt} from './stride.js?v=sport41'
+import {diveAge,diveAt} from './dive.js?v=sport41'
+import {riseAt} from './outs.js?v=sport41'
+import {REST,strut,thumbOf} from './twirl.js?v=sport41'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math
@@ -1094,8 +1096,10 @@ export function makePlayer(team,number) {
   }
   const twist=new THREE.Quaternion()
   const origin=new V(),pole=new V(),barrel=new V(),elbowTuck=new V()
+  // The walk to the box: what the bat is up to, and how the hand lies on it.
+  const flair={},clasp=new THREE.Quaternion(),pinch=new THREE.Quaternion(),wrist=[0,0,0]
   // Running: the trunk of this moment, each arm's bones and the leather's turn.
-  const trunk={},laid={},fold=new V(),seen=new V(),tilt=new THREE.Quaternion(),basis=new THREE.Matrix4()
+  const trunk={},laid={},risen={},fold=new V(),seen=new V(),tilt=new THREE.Quaternion(),basis=new THREE.Matrix4()
   for(const side of sides)Object.assign(side,{swing:0,elbow:new V(),fore:new V(),want:{x:0,y:0,z:0,yaw:0,pitch:0},shoe:{}})
   let clock=0,glance=0,nodding=0,over=0,sag=0
   // The camera can use this endpoint to keep the ball in hand until release.
@@ -1113,7 +1117,7 @@ export function makePlayer(team,number) {
     // On the field motion.steps remembers where each shoe came down. The other
     // poses, and a player without it, place their own feet.
     const steps=motion?.steps, path=steps?.motion
-    const roaming=pose==='ready'||pose==='idle'||pose==='catch'||pose==='walkup'||pose==='throw'&&!!path?.on&&progress>.74
+    const roaming=pose==='ready'||pose==='idle'||pose==='catch'||pose==='act'||pose==='walkup'||pose==='throw'&&!!path?.on&&progress>.74
     const planted=!!steps&&roaming
     const group=(pose==='swing'?'batter':pose)+(planted&&pose==='throw'?' on the run':'')
     const dt=motion?.reset?0:min(.1,max(0,time-clock))
@@ -1134,8 +1138,8 @@ export function makePlayer(team,number) {
         (previousPose==='slide'||previousPose==='dive')&&roaming?.32:
         (previousPose==='batter'||previousPose==='bunt'||previousPose==='pitch')&&roaming?.26:
         pose==='pitch'&&previousPose==='ready'?.34:
-        pose==='jump'||pose==='dive'?.055:
-        pose==='slide'?.17:pose==='catch'?.085:.145
+        pose==='jump'||pose==='dive'?.055:pose==='leap'?.08:
+        pose==='slide'?.17:pose==='catch'?.085:pose==='act'?.11:pose==='getup'?.06:.145
       transition={
         at:time,duration,hip:hips.position.clone(),body:body.quaternion.clone(),
         facing:face.quaternion.clone(),pelvis:hips.quaternion.clone(),glove:glove.quaternion.clone(),
@@ -1148,8 +1152,8 @@ export function makePlayer(team,number) {
     const bunting=pose==='bunt'
     const batting=pose==='batter'||pose==='swing'||bunting
     // Strolling to the plate with the bat on the shoulder, then showing off.
-    const entering=pose==='walkup',show=motion?.show||0,flair=motion?.flair||0
-    const flourish=entering?smooth(show,.02,.3)*(1-smooth(show,.8,1)):0
+    const entering=pose==='walkup'
+    if(entering)strut(motion.cue,api.rest,flair)
     // A runner gets up the way a fielder does, from a little further back:
     // it was the hands that reached the bag.
     const fieldDive=pose==='fieldDive'||pose==='rise'
@@ -1157,16 +1161,24 @@ export function makePlayer(team,number) {
     const pitching=pose==='pitch', throwing=pose==='throw'
     const catcher=pose==='catcher', portrait=pose==='portrait'
     const catching=pose==='catch', cheering=pose==='cheer'
-    const attack=offense||batting||entering||sliding||pose==='dive'
+    // An out from close up, keyed to the moment of the catch or the tag, and
+    // somebody getting up from a slide in their own time.
+    // With both shoes off the ground the pose has those as well.
+    const leaping=pose==='leap', acting=pose==='act'||leaping, act=acting?motion.act:null
+    const rising=pose==='getup'
+    const attack=offense||batting||entering||sliding||rising||pose==='dive'
     club.visible=batting||entering
     helmet.visible=attack||catcher||!!motion?.mask
     hat.visible=!helmet.visible
     cage.visible=chestPad.visible=catcher||!!motion?.mask
     glove.visible=!attack
+    api.clasp=entering?clasp:null
+    api.pinch=entering&&flair.pinch?pinch:null
+    api.openHand=entering&&flair.open
     const pulse=sin(2.9*time+id*1.4)
     const p=min(1,max(0,progress))
     if(fieldDive) {
-      diveAt(motion?.age??diveAge(p,false),laid)
+      diveAt(motion?.age??diveAge(p,false),laid,motion?.proud)
       if(motion?.back)for(const at of ALONG)laid[at]-=motion.back
     }
     const dive=fieldDive?smooth(laid.tilt,.35,1.45):diving?smooth(p,0,1):0
@@ -1217,13 +1229,11 @@ export function makePlayer(team,number) {
       l.copy(club.position).addScaledVector(barrel,-.046)
       r.copy(club.position).addScaledVector(barrel,.046)
     } else if(entering) {
-      // At ease in front of the box, then one of three flourishes.
+      // At ease on the way to the box and in front of it.
       y=.921+.004*pulse
       lean=.035
-      yaw=(flair===0?-.34:flair===1?.16:-.1)*flourish
-      roll=flair===2?-.05*flourish:0
-      nod=-.05-.05*flourish
-      look=motion?.glance||0
+      nod=-.05+flair.nod
+      look=(motion.glance||0)+flair.look
       stance=.178
       l.set(.292,y-.1,.05)
     } else if(pitching) {
@@ -1284,9 +1294,18 @@ export function makePlayer(team,number) {
       y=laid.y
       z=laid.z
       lean=laid.chest
-      nod=laid.nod
+      nod=laid.nod;look=laid.look*(motion?.open??1)
       l.set(laid.gloveX,laid.gloveY,laid.gloveZ)
       r.set(laid.handX,laid.handY,laid.handZ)
+    } else if(acting) {
+      y=act.y+.004*pulse;x=act.x;z=act.z
+      yaw=act.yaw;hipYaw=act.hip;lean=act.lean;roll=act.roll
+      nod=act.nod;look=act.look;stance=act.stance
+    } else if(rising) {
+      riseAt(p,risen)
+      y=risen.y;z=risen.z;lean=risen.lean;yaw=risen.yaw;hipYaw=.5*risen.yaw;roll=risen.roll;nod=risen.nod
+      l.set(risen.lx,risen.ly,risen.lz)
+      r.set(risen.rx,risen.ry,risen.rz)
     } else if(diving) {
       // A runner reaches the bag with both hands.
       y=.881-.69*dive
@@ -1407,7 +1426,7 @@ export function makePlayer(team,number) {
     }
     // Running: one cycle turns the hips against the shoulders and swings the
     // arms. Close to the ball the hands leave it to make the play.
-    const near=motion?.near||0
+    const near=(acting?act.near:motion?.near)||0
     const w=steps?(roaming?path.weight*(throwing?smooth(p,.74,.97):1):0):throwing?0:gait
     const g=steps?path.gait:jog, phase=steps?path.phase:stride/(2*PI)
     let list=0
@@ -1433,6 +1452,11 @@ export function makePlayer(team,number) {
       yaw+=.3*path.turn
       y-=.075*sit
     }
+    if(entering) {
+      // The bat pulls at whoever swings it, in mid-stride too.
+      x+=flair.x;y-=flair.dip
+      lean+=flair.lean;yaw+=flair.yaw;roll+=flair.roll;list+=flair.list
+    }
     // Keep a cleat down as the hips absorb the last step. The free leg
     // trails behind and both arms counterbalance the braking torso.
     const plant=pose==='idle'&&offense?motion?.plant||0:0
@@ -1448,6 +1472,11 @@ export function makePlayer(team,number) {
       l.lerp(origin.set(.505,.893,.399),plant)
       r.lerp(origin.set(-.47,.777,-.208),plant)
     }
+    const dodge=pose==='idle'?motion?.dodge:null
+    if(dodge) {
+      // Away from the glove at the hip.
+      x+=dodge.x;roll+=dodge.roll;yaw+=dodge.yaw;lean+=dodge.lean;nod+=dodge.nod
+    }
     // Shoes first. The hips ride no higher than the legs that carry them.
     let roofed=9
     if(planted) {
@@ -1455,8 +1484,9 @@ export function makePlayer(team,number) {
         const wide=catching&&motion.reach?(motion.gloveX||0)*(motion.grab??motion.reaching):0
         want.x=s*stance+(s*wide>.25?.5*(wide-s*.25):0)
         want.y=.083
-        want.z=want.pitch=0
-        want.yaw=s*.18
+        want.z=acting?(s>0?act.ahead:-.7*act.ahead):0
+        want.pitch=0
+        want.yaw=s*(.18+(acting&&s<0?1.2*act.ahead:0))
         Object.assign(shoe,steps.place(s,want,y))
       }
       roofed=steps.ceiling(x,z,hipYaw)
@@ -1487,9 +1517,13 @@ export function makePlayer(team,number) {
       body.quaternion.slerp(transition.body,weight)
       hips.quaternion.slerp(transition.pelvis,weight)
     }
+    if(acting) {
+      l.fromArray(act.l).applyQuaternion(body.quaternion).add(body.position)
+      r.fromArray(act.r).applyQuaternion(body.quaternion).add(body.position)
+    }
     for(const side of sides) {
       const {side:s,palm,elbow,fore}=side
-      const free=side.swing=entering&&s<0?0:w*(.2+.8*g.straight)*(1-(s>0?1:.7)*near)
+      const free=side.swing=entering&&s<0?0:w*(.2+.8*g.straight)*(1-(s>0?near:acting?act.both:.7*near))
       if(!free)continue
       armAt(g,s,trunk.arm,s>0&&!attack,lean,elbow,fore)
       elbow.applyQuaternion(body.quaternion)
@@ -1498,28 +1532,22 @@ export function makePlayer(team,number) {
         .addScaledVector(elbow,.326).addScaledVector(fore,.326),free)
     }
     if(entering) {
-      // The bat lies on the shoulder and goes where the chest goes.
-      r.set(-.232,.398,.174).applyQuaternion(body.quaternion).add(body.position)
-      barrel.set(-.16,.572,-.811).applyQuaternion(body.quaternion)
-      if(flair===0){
-        // Call the shot: the barrel swings out towards the bleachers. The
-        // camera stands on this side, so keep the bat well clear of the face.
-        r.lerp(origin.set(-.5,y+.45,.38),flourish)
-        barrel.lerp(pole.set(-.36,.76,.54),flourish)
-        l.lerp(origin.set(.235,y+.03,.11),flourish)
-      }else if(flair===1){
-        // Twirl the bat twice in front of the hip and flip it back up.
-        const spin=smooth(show,.16,.76)*4*PI
-        r.lerp(origin.set(-.5,y+.14,.33),flourish)
-        if(flourish>.001)barrel.lerp(pole.set(-.62*sin(spin)-.3,cos(spin),.42),flourish)
-        l.lerp(origin.set(.42,y+.12,.16),flourish)
-      }else{
-        // Wave to the crowd with the free hand.
-        const wave=sin(show*30)
-        l.lerp(origin.set(.36+.075*wave,y+.86,.16),flourish)
-      }
-      club.quaternion.setFromUnitVectors(up,barrel.normalize())
+      // The bat goes where the chest goes. The hand holds on to it, except
+      // where it rolls through the fingers.
+      const chest=body.quaternion
+      r.fromArray(flair.hand).applyQuaternion(chest).add(body.position)
       club.position.copy(r)
+      barrel.fromArray(flair.barrel).normalize().applyQuaternion(chest)
+      pole.set(-.825,0,.565).applyQuaternion(chest)
+      pole.addScaledVector(barrel,-pole.dot(barrel)).normalize()
+      club.quaternion.setFromRotationMatrix(basis.makeBasis(pole,barrel,origin.crossVectors(pole,barrel)))
+      clasp.setFromUnitVectors(up,barrel.fromArray(flair.thumb).normalize().applyQuaternion(chest))
+      if(flair.reach)l.lerp(origin.fromArray(flair.free).applyQuaternion(chest).add(body.position),flair.reach)
+    }
+    if(dodge&&dodge.arms) {
+      for(const [palm,to] of [[l,dodge.l],[r,dodge.r]])
+        palm.lerp(origin.fromArray(to).applyQuaternion(body.quaternion).add(body.position),dodge.arms)
+      for(const side of sides)side.swing*=1-dodge.arms
     }
     // One for the crowd on the way round the bases.
     const hail=motion?.hail||0
@@ -1545,13 +1573,16 @@ export function makePlayer(team,number) {
       }
     }
     const reach=motion?.reach
-    if(reach&&(catching||fieldDive)) {
+    if(reach&&(catching||fieldDive||acting||jumping)) {
       // The leather goes to the ball itself, as far as the arm allows.
       const c=cos(root.rotation.y),n=sin(root.rotation.y),dx=reach.x-root.position.x,dz=reach.z-root.position.z
       seen.set(mirror*(c*dx-n*dz),reach.y-root.position.y,n*dx+c*dz)
       if(catching)seen.z=min(1.1,max(.24,seen.z))
       seen.y=max(.1,seen.y)
-      l.addScaledVector(seen.sub(l).clampLength(0,fieldDive?.42:.7),motion.grab??motion.reaching)
+      seen.sub(l).clampLength(0,fieldDive?.42:.7)
+      // With two hands on it the bare one goes along.
+      if(acting&&act.pair)r.addScaledVector(seen,act.reach*act.pair)
+      l.addScaledVector(seen,acting?act.reach:motion.grab??motion.reaching)
     }
     if(action&&!grip){
       grip=pitchingGrip(root,skin,right.lower)
@@ -1561,7 +1592,7 @@ export function makePlayer(team,number) {
     face.position.set(0,.749,.037).applyQuaternion(body.quaternion).add(body.position)
     // Fielders, runners and the catcher track the ball within the neck's range.
     const gaze=motion?.gaze
-    const watch=!gaze?0:pose==='ready'||catching||catcher?1:pose==='idle'?(1-(offense?.65:0)*w)*(1-plant):0
+    const watch=!gaze?0:pose==='ready'||catching||catcher?1:acting?act.eyes:pose==='idle'?(1-(offense?.65:0)*w)*(1-plant)*(1-(dodge?.down||0)):0
     if(watch) {
       const c=cos(root.rotation.y),n=sin(root.rotation.y),k=1/root.scale.y
       const wx=gaze.x-root.position.x,wz=gaze.z-root.position.z
@@ -1599,7 +1630,7 @@ export function makePlayer(team,number) {
       battingGlove.visible=attack
       battingGlove.position.copy(palm)
       if(!batting)battingGlove.rotation.set(.23,-s*.47,-s*.09)
-      if(entering&&s<0)battingGlove.quaternion.copy(club.quaternion).multiply(twist.setFromAxisAngle(up,2.28))
+      if(entering&&s<0)battingGlove.quaternion.copy(clasp).multiply(twist.setFromAxisAngle(up,2.28))
       pole.set(s*.62,-.81,-.73)
       if(free)pole.lerp(elbow,free)
       if(diving)pole.lerp(elbowTuck.set(s,.114,-.41),fieldDive?dive:1)
@@ -1631,6 +1662,11 @@ export function makePlayer(team,number) {
           pole.lerp(elbowTuck.set(1,-.72,-.39).applyQuaternion(body.quaternion),smooth(action.phase,.55,.718))
         }
         limb(upper,lower,origin,palm,pole,.326)
+      }
+      if(s>0&&api.pinch){
+        // Palm to the chest for the sleeve, whichever way the forearm comes.
+        seen.subVectors(palm,lower.position).normalize().applyQuaternion(tilt.copy(body.quaternion).invert())
+        pinch.setFromUnitVectors(up,seen.fromArray(thumbOf(seen.toArray(wrist),flair.pinch,wrist)).applyQuaternion(body.quaternion))
       }
       if(batting){
         // Keep fingers around the handle while the wrists roll with the forearms.
@@ -1682,6 +1718,11 @@ export function makePlayer(team,number) {
       } else if(diving) {
         foot.position.set(s*(.126+.058*dive),.084+(.063+s*.032)*dive,z-.819*sin(lean))
         toe=1.21*dive
+      } else if(leaping) {
+        if(s>0)foot.position.set(act.fx,act.fy,act.fz)
+        else foot.position.set(act.bx,act.by,act.bz)
+        toe=s>0?act.fp:act.bp
+        footYaw=s*.1
       } else if(jumping) {
         foot.position.y+=jump+(.114+s*.046)*reachUp
         foot.position.z=(s*.177-.098)*reachUp
@@ -1711,10 +1752,14 @@ export function makePlayer(team,number) {
           toe=(.37*drive+.52*finish)*(1-landing)+.22*brace+.20*hopAir*hopPower
           footYaw-=(.86*wind-.771*drive)*(1-landing)+.26*brace*braceDir
         }
+      } else if(rising) {
+        if(s>0)foot.position.set(risen.fx,risen.fy,risen.fz)
+        else foot.position.set(risen.bx,risen.by,risen.bz)
+        toe=s>0?risen.fp:risen.bp
       } else if(cheering)foot.position.y+=y-.903
       // Shoes that remember their place know how far they are off the
       // ground. For the others the heel or the toes lift the ankle.
-      let raise=fieldDive?0:1
+      let raise=fieldDive||leaping?0:1
       if(planted) {
         foot.position.copy(shoe)
         toe=shoe.pitch
@@ -1751,7 +1796,7 @@ export function makePlayer(team,number) {
       if((planted||gait)&&origin.distanceTo(foot.position)>.8755)foot.position.sub(origin).setLength(.8755).add(origin)
       // Knees point where the hips do, and barely apart on the run.
       const apart=s*(catcher?.98:.19-.13*w)
-      pole.set(sin(hipYaw)+apart*(w?cos(hipYaw):1),sliding?1:0,cos(hipYaw)-(w?apart*sin(hipYaw):0))
+      pole.set(sin(hipYaw)+apart*(w?cos(hipYaw):1),sliding?1:rising?1-smooth(p,.1,.6):0,cos(hipYaw)-(w?apart*sin(hipYaw):0))
       if(pitching){
         const angle=(s>0?action.front:action.back)[5]
         const down=smooth(action.phase,.56,.78)*(1-smooth(action.phase,.88,1))
@@ -1765,9 +1810,10 @@ export function makePlayer(team,number) {
     // On the run the mitt rides the forearm with its pocket turned inwards.
     // In a dive the pocket opens towards the ball.
     const carry=max(left.swing,secure)
-    if(carry||fieldDive) {
+    if(carry||fieldDive||acting) {
       fold.subVectors(l,left.lower.position).normalize()
       if(fieldDive)pole.set((motion?.open??1)*.85,.62,.1)
+      else if(acting)pole.fromArray(act.pocket).lerp(origin.set(-1,-.12,.16),left.swing).applyQuaternion(body.quaternion)
       else {
         if(secure)fold.lerp(up,.45*secure*(1-left.swing)).normalize()
         pole.set(-1,-.12,.16-.5*secure*(1-left.swing)).applyQuaternion(body.quaternion)
@@ -1775,12 +1821,12 @@ export function makePlayer(team,number) {
       origin.crossVectors(fold,pole).normalize()
       pole.crossVectors(origin,fold)
       tilt.setFromRotationMatrix(basis.makeBasis(origin,fold,pole))
-      glove.quaternion.slerp(tilt,fieldDive?1:carry)
+      glove.quaternion.slerp(tilt,fieldDive||acting?1:carry)
     }
     if(transition)glove.quaternion.slerp(transition.glove,weight)
     // The realistic body straightens a standing leg. Leave it alone on the
     // run and on the ground, where the knees should stay bent.
-    const settled=fieldDive?0:(1-w)*(pose==='ready'?.5:1)
+    const settled=fieldDive||leaping?0:(1-w)*(pose==='ready'?.5:1)
     api.stand=dt>0?settled+(api.stand-settled)*exp(-dt*12):settled
     api.inward=w
     releasePoint.position.copy(fieldDive?l:r)
@@ -1834,7 +1880,7 @@ export function makePlayer(team,number) {
     for(const point of [hips.position,body.position,...sides.flatMap(s=>[s.palm,s.foot.position])])point.applyQuaternion(tilt).add(origin)
     for(const part of [hips,body,face,glove,...sides.map(s=>s.foot)])part.quaternion.premultiply(tilt)
   }
-  const api={root,update,stance,reseat,uniformFor,stand:1,inward:0,releasePoint,body,hips,face,helmet,club,glove,sides,build,shoulder,hollow,trail:0,streak:[1,.9,.7],detail,get grip(){return grip?.hand},get guarded(){return cage.visible}}
+  const api={root,update,rest:REST,clasp:null,stance,reseat,uniformFor,stand:1,inward:0,releasePoint,body,hips,face,helmet,club,glove,sides,build,shoulder,hollow,trail:0,streak:[1,.9,.7],detail,get grip(){return grip?.hand},get guarded(){return cage.visible}}
   update()
   return api
 }

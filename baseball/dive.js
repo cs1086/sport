@@ -5,7 +5,7 @@
 //
 // Metres in the skeleton's frame, for a glove on the left hand: y up, z the
 // way the player dives. The root stays on the ground and does the travelling.
-import {spline} from './stride.js?v=sport40'
+import {spline} from './stride.js?v=sport41'
 
 export const LAND=.31,GETUP=.55,UPRIGHT=1.02
 const AT=[0,.08,.16,.24,LAND,.4,.52,.63,.74,.86,UPRIGHT]
@@ -35,10 +35,41 @@ const TRACKS={
   // 1 bends the knees towards the ground, 0 ahead of the player
   prone:[0,   .2,  .7,  1,   1,   1,   1,   .3,  .05, 0,   0],
 }
-const curves=Object.entries(TRACKS).map(([name,values])=>[name,spline(AT,values)])
-export function diveAt(age,out={}) {
-  const t=Math.max(0,Math.min(UPRIGHT,age))
-  for(const [name,at] of curves)out[name]=at(t)
+// With the out made nobody hurries. They stay down, hold the mitt up with the
+// ball in it for everyone to see, and come up on one knee with it. The first
+// two columns are those of the dive above.
+export const SHOWN=2.25
+const DONE=[.4,.52,.7,.9,1.1,1.3,1.5,1.75,2,SHOWN]
+const SHOW={
+  y:    [.158,.156,.158,.16, .165,.31, .485,.5,  .72, .9],
+  z:    [-.36,-.38,-.38,-.38,-.38,-.35,-.25,-.22,-.12,-.03],
+  tilt: [1.54,1.5, 1.5, 1.48,1.42,1.02,.3,  .1,  .16, .05],
+  chest:[1.39,1.35,1.21,1.08,1.05,.8,  .3,  .1,  .22, .07],
+  twist:[.1,  .08, .12, .2,  .22, .24, .3,  .34, .2,  .05],
+  look: [0,   0,   .1,  .42, .5,  .45, .55, .6,  .4,  .1],
+  nod:  [.38, .36, .12, -.08,-.1, .02, -.02,-.1, .05, .06],
+  gloveX:[.18,.19, .25, .31, .32, .31, .3,  .29, .27, .1],
+  gloveY:[.15,.155,.46, .9,  .95, 1.13,1.41,1.49,1.52,1.26],
+  gloveZ:[.755,.72,.62, .38, .32, .3,  .17, .1,  .2,  .27],
+  handX:[-.37,-.36,-.35,-.36,-.36,-.32,-.3, -.29,-.3, -.13],
+  handY:[.075,.075,.075,.075,.075,.08, .4,  .6,  .7,  1.17],
+  handZ:[.33, .2,  .17, .18, .2,  .22, .3,  .2,  .16, .27],
+  pushX:[-.15,-.15,-.16,-.16,-.16,-.16,-.15,-.15,-.18,-.2],
+  pushY:[.5,  .19, .13, .125,.125,.13, .12, .12, .12, .083],
+  pushZ:[-.98,-1.17,-1.2,-1.21,-1.17,-.84,-.67,-.64,-.38,-.05],
+  pushToe:[1.9,1.4,1.5, 1.52,1.5, 1.38,1.35,1.35,.8,  0],
+  leadX:[.15, .16, .17, .18, .22, .29, .21, .19, .19, .19],
+  leadY:[.4,  .17, .13, .125,.13, .19, .09, .083,.083,.083],
+  leadZ:[-1.03,-1.17,-1.2,-1.21,-1.1,-.46,.14,.17,.12, .04],
+  leadToe:[1.75,1.4,1.5,1.52,1.4, .75, .04, 0,   0,   0],
+  prone:[1,   1,   1,   1,   .95, .5,  .05, 0,   0,   0],
+}
+const curved=(at,tracks)=>Object.entries(tracks).map(([name,values])=>[name,spline(at,values)])
+const curves=curved(AT,TRACKS),shown=curved(DONE,SHOW)
+export function diveAt(age,out={},proud=false) {
+  const late=proud&&age>DONE[0],t=Math.max(0,Math.min(late?SHOWN:UPRIGHT,age))
+  out.look=0
+  for(const [name,at] of late?shown:curves)out[name]=at(t)
   return out
 }
 const smooth=(v,a,b)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)}
