@@ -55,7 +55,8 @@ button:active,#outside:active{transform:scale(.97)}
 .note{margin-top:18px;font-size:14px;font-weight:500;color:var(--muted);max-width:40em}
 .note a{white-space:nowrap;text-underline-offset:3px}
 noscript{margin-top:18px;color:var(--gold)}
-.in #google,.in #guest,.in .note{visibility:hidden}
+/* 程式載好以前按了也沒反應，所以能用了才出現。 */
+body:not(.ready) :is(#google,#guest),.in #google,.in #guest,.in .note{visibility:hidden}
 
 /* 帳號和這個瀏覽器各有一份進度時的選擇 */
 #saves:empty{display:none}
