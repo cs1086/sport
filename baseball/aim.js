@@ -1,6 +1,6 @@
 // Pointing at a pitch in a match. The ring follows the mouse, a finger or the
 // arrow keys. A pitch that arrives inside it pulls the ring onto its mark.
-import {lockRadius,offTarget} from './game.mjs?v=sport45';
+import {lockRadius,offTarget} from './game.mjs?v=sport46';
 const EDGE=1.43;
 // A fingertip is coarser than a mouse on a zone two centimetres wide.
 const FINGER=1.35;

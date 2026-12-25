@@ -1,21 +1,21 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,spendable} from './economy.mjs?v=sport45';
-import * as field from './ballpark.js?v=sport45';
-import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport45';
-import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport45';
-import { isVenue, venue, VENUES } from './venues.mjs?v=sport45';
-import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport45';
-import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport45';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport45';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport45';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport45';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport45';
-import {leaderboard} from './rankings.js?v=sport45';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport45';
-import { receiveFrames, streamVersion } from './stream.js?v=sport45';
-import { installReplay } from './replay.js?v=sport45';
-import { createHighlights } from './highlights.js?v=sport45';
-import { gameSlots } from './season-game.mjs?v=sport45';
-import { localGameSocket } from './local-game.js?v=sport45';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,spendable} from './economy.mjs?v=sport46';
+import * as field from './ballpark.js?v=sport46';
+import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport46';
+import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport46';
+import { isVenue, venue, VENUES } from './venues.mjs?v=sport46';
+import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport46';
+import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport46';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport46';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport46';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport46';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport46';
+import {leaderboard} from './rankings.js?v=sport46';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport46';
+import { receiveFrames, streamVersion } from './stream.js?v=sport46';
+import { installReplay } from './replay.js?v=sport46';
+import { createHighlights } from './highlights.js?v=sport46';
+import { gameSlots } from './season-game.mjs?v=sport46';
+import { localGameSocket } from './local-game.js?v=sport46';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -652,7 +652,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport45');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport46');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;
@@ -947,7 +947,7 @@ function handle(m){
     $('#instant').hidden=!(room?.solo&&g.phase==='result'&&(!g.walkFrom||g.pitch)&&films.available);
     // A close-up of an out starts a moment before it. The scoreboard and the
     // loudspeakers only know what the picture has shown.
-    const behind=field.frame(g,id);
+    const behind=field.frame(g,id,m.ahead);
     waiting.push(g);
     let shown=null;
     while(waiting.length&&(!behind||waiting[0].time<=g.time-behind+1e-6))shown=waiting.shift();

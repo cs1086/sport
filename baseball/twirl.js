@@ -8,7 +8,7 @@
 // left, y up, z ahead. The bat is in the right hand; the rig mirrors a
 // left-hander. Degrees: a turn of 0 is barrel up, 90 ahead, 180 down, 270
 // behind. `out` leans the barrel away from the body.
-import {spline} from './stride.js?v=sport45'
+import {spline} from './stride.js?v=sport46'
 
 const {PI,sin,cos,min,max,exp,abs,atan2,asin,hypot}=Math,RAD=PI/180
 const smooth=(v,a,b)=>{const t=max(0,min(1,(v-a)/(b-a)));return t*t*(3-2*t)}

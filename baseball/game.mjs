@@ -1,12 +1,12 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport45'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport46'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport45'
-import {OUTFIELD, MARK, CHEST, CARRY, GETAWAY, QUICKEST, TURNING, barTime, pressBar, forceOf, coast, drift, hopped, footwork, aimZone, strainOf, judge, hurried, luckOf, landing, catchable} from './throwing.mjs?v=sport45'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport46'
+import {OUTFIELD, MARK, CHEST, CARRY, GETAWAY, QUICKEST, TURNING, barTime, pressBar, forceOf, coast, drift, hopped, footwork, aimZone, strainOf, judge, hurried, luckOf, landing, catchable} from './throwing.mjs?v=sport46'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport45'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport45'
-import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,sweepOf,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport45'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport46'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport46'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,sweepOf,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport46'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],

@@ -1,7 +1,7 @@
 // Loaded only when someone requests a card. The barcode is drawn locally.
-import {qrcode} from './qrcode.mjs?v=sport45'
-import {download} from './career-ui.js?v=sport45'
-import {awards,campaignMaximum} from './campaigns.mjs?v=sport45'
+import {qrcode} from './qrcode.mjs?v=sport46'
+import {download} from './career-ui.js?v=sport46'
+import {awards,campaignMaximum} from './campaigns.mjs?v=sport46'
 
 const gold='#ffd15f', cream='#fff9ef', mist='#bed6ef', ink='#091c33'
 const han='"Noto Sans TC","PingFang TC",sans-serif', latin='"Barlow",sans-serif'

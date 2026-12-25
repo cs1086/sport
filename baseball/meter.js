@@ -1,12 +1,11 @@
 // The bar of a pitch or a throw, as it is on this device.
 //
-// The rules judge the presses. In a solo match their clock is the one the
-// player sees. In a room the bar runs from the player's own first press, and
-// every press is sent with the time their bar showed: the trip over the network
-// must not turn a good release into a late one.
-import {MARK, MARK_AT, PEAK, aimZone, needle, pressBar} from './throwing.mjs?v=sport45';
-import {meterZone, sweepOf} from './drills.mjs?v=sport45';
-import {pitchSpeed} from './game.mjs?v=sport45';
+// The rules judge the presses, by the time the player's own bar showed. In a
+// room it runs from their own first press: the trip over the network must not
+// turn a good release into a late one, and neither must a slow picture.
+import {MARK, MARK_AT, PEAK, aimZone, needle, pressBar} from './throwing.mjs?v=sport46';
+import {meterZone, sweepOf} from './drills.mjs?v=sport46';
+import {pitchSpeed} from './game.mjs?v=sport46';
 
 const cue=document.querySelector('#releaseCue');
 const tag=cue.querySelector('.meter-tag'),sub=cue.querySelector('.meter-sub'),mark=cue.querySelector('.meter-mark');
@@ -58,9 +57,16 @@ export function barWaits(kind,base){
   if(kind&&bar.kind!==kind||base!=null&&bar.base!==base||bar.pressed!=null)return null;
   return bar.power==null&&needle(bar.t/bar.sweep).dir==='up'?'power':'release';
 }
-// A press on the running bar. In a room the rules want to know when it was.
+// When the key went down or the finger landed. A page that is busy drawing gets
+// to hear of it a little later.
+const TARDY=250
+function pressedAt(){
+  const now=performance.now(),at=globalThis.event?.timeStamp;
+  return at<=now&&now-at<TARDY?at:now;
+}
+// A press on the running bar: when it was, for the rules.
 export function pressNow(){
-  const now=performance.now(),bar=current(now);
+  const now=pressedAt(),bar=current(now);
   if(bar&&bar.pressed==null){
     own??={kind:bar.kind,base:bar.base??0,at:now-bar.t*1000,told:-Infinity,seen:true};
     const next={sweep:bar.sweep,power:bar.power,pressed:null,tapped:own.tapped};
@@ -68,7 +74,7 @@ export function pressNow(){
       Object.assign(own,{power:next.power,pressed:next.pressed,tapped:next.tapped,told:now});
   }
   const t=bar?bar.t:own&&since(now,own.at);
-  return game?.solo||t==null?undefined:Math.round(t*1e4)/1e4;
+  return t==null?undefined:Math.round(t*1e4)/1e4;
 }
 export function barShown(g){
   game=g;

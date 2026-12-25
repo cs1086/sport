@@ -1,28 +1,28 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport45';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport45';
-import {jerseyFor} from './career.mjs?v=sport45';
-import {drawBar,shiftBar} from './meter.js?v=sport45';
-import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport45';
-import {stayInside} from './physics.mjs?v=sport45';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport45';
-import {createBroadcast} from './broadcast.js?v=sport45';
-import {createLights} from './lighting.js?v=sport45';
-import {createGrounds} from './grounds.js?v=sport45';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport45';
-import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport45';
-import {createCast,entrancePose} from './walkup.js?v=sport45';
-import {createClubhouse} from './clubhouse.js?v=sport45';
-import {createMover} from './stride.js?v=sport45';
-import {diveAge,diveAt,diveLead,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport45';
-import {arrival,meeting} from './glovework.js?v=sport45';
-import {AWAY,LOW,lowered} from './scoop.js?v=sport45';
-import {createLane} from './basepath.js?v=sport45';
-import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport45';
-import {strollAt,tumble,walkOff} from './swagger.js?v=sport45';
-import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport45';
-import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport45';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport45';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport46';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport46';
+import {jerseyFor} from './career.mjs?v=sport46';
+import {drawBar,shiftBar} from './meter.js?v=sport46';
+import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport46';
+import {stayInside} from './physics.mjs?v=sport46';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport46';
+import {createBroadcast} from './broadcast.js?v=sport46';
+import {createLights} from './lighting.js?v=sport46';
+import {createGrounds} from './grounds.js?v=sport46';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport46';
+import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport46';
+import {createCast,entrancePose} from './walkup.js?v=sport46';
+import {createClubhouse} from './clubhouse.js?v=sport46';
+import {createMover} from './stride.js?v=sport46';
+import {diveAge,diveAt,diveLead,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport46';
+import {arrival,meeting} from './glovework.js?v=sport46';
+import {AWAY,LOW,lowered} from './scoop.js?v=sport46';
+import {createLane} from './basepath.js?v=sport46';
+import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport46';
+import {strollAt,tumble,walkOff} from './swagger.js?v=sport46';
+import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport46';
+import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport46';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport46';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -2148,8 +2148,9 @@ function renderScene(now,force,game,shot=null){
   lights.follow(camera,game?lastMode:'lobby',look);
   broadcast(scene,camera,game?lastMode:'lobby',quality==='high');
 }
-// Returns how many seconds the picture is behind this state.
-export function frame(g,id) {
+// `ahead`: how far the clock of the rules has run on since. Returns how many
+// seconds the picture is behind this state.
+export function frame(g,id,ahead=0) {
   if(!g){
     game=null;cutin.reset();lastMode='';view=0;fieldYaw=0;fieldPitch=0;fieldSpin=0;pendingSwing=false;stageCue=null;localId=undefined;
     if(renderer){resize();park.userData.setScore?.(0,0,1);}
@@ -2159,7 +2160,7 @@ export function frame(g,id) {
     fieldYaw=0;fieldPitch=0;
   }
   {
-    const start=performance.now()-g.elapsed*1000;
+    const start=performance.now()-(g.elapsed+ahead)*1000;
     if(game?.phase!==g.phase||game.ballPath?.kind!==g.ballPath?.kind||game.carryBase!==g.carryBase||g.elapsed<game.elapsed){
       phaseStart=start;shownTime=g.elapsed;
       throwOffset.set(0,0,0);

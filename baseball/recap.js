@@ -1,7 +1,7 @@
-import { venue, VENUES } from './venues.mjs?v=sport45'
-import { CLUBS, battingAverage } from './career.mjs?v=sport45'
-import { PITCHES } from './game.mjs?v=sport45'
-import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport45'
+import { venue, VENUES } from './venues.mjs?v=sport46'
+import { CLUBS, battingAverage } from './career.mjs?v=sport46'
+import { PITCHES } from './game.mjs?v=sport46'
+import { safe, symbol, xpMeter, crest, download } from './career-ui.js?v=sport46'
 const names=g=>(g.clubs||[0,1]).map(id=>CLUBS[id])
 const hits=(g,t)=>g.players.reduce((n,p)=>n+(p.team===t?g.stats[p.id]?.h||0:0),0)
 export function boxscore(g) {

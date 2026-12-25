@@ -1,6 +1,6 @@
-import { Game, START, POS } from './game.mjs?v=sport45';
-import { lengthOf } from './career.mjs?v=sport45';
-import { saveGame, loadGame } from './season-game.mjs?v=sport45';
+import { Game, START, POS } from './game.mjs?v=sport46';
+import { lengthOf } from './career.mjs?v=sport46';
+import { saveGame, loadGame } from './season-game.mjs?v=sport46';
 
 // The static build runs the same simulation and delivers the same JSON events
 // as the server. Nothing in a solo match depends on a network connection.
@@ -181,7 +181,9 @@ export function localGameSocket(slots) {
         }
         remaining -= step;
       }
-      emit({type: 'frame', s: game.state(id)});
+      // The clock is a little further on than the last whole step. A press is
+      // judged by it, so the picture has to run by it as well.
+      emit({type: 'frame', s: game.state(id), ahead: remaining + (performance.now() - now) / 1000});
     }
     if (game.phase === 'over') pause();
     else resume();
