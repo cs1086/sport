@@ -2,21 +2,38 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-<script data-login>(function guard(key, ticket, keep, login) {
+<script data-login>(function guard(key, ticket, keep, login, guest, guests) {
+  let real, tab
+  try { real = localStorage; tab = sessionStorage } catch {}
   const signedIn = () => {
     try {
-      const me = JSON.parse(localStorage.getItem(key)), now = Date.now()
-      if (!(me.until > now) || !localStorage.getItem(ticket)) return false
-      if (me.until - now < keep / 2) localStorage.setItem(key, JSON.stringify({ ...me, until: now + keep }))
+      const me = JSON.parse(real.getItem(key)), now = Date.now()
+      if (!(me.until > now) || !real.getItem(ticket)) return false
+      if (me.until - now < keep / 2) real.setItem(key, JSON.stringify({ ...me, until: now + keep }))
       return true
     } catch { return false }
   }
   const leave = () => location.replace(login + '?to=' + encodeURIComponent(location.pathname + location.search + location.hash))
   if (signedIn()) return addEventListener('pageshow', event => { if (event.persisted && !signedIn()) leave() })
+  if (guests && tab?.getItem(guest)) {
+    const setting = /^(sport\.(sound|music|keys|entrance)|baseball\.\w+|maoge\w+|rr\.(sound|layout))$/
+    const name = /^(sport\.nickname|sunportName|rr\.profile|\w+\.role)$/
+    const progress = new Map(), stays = item => setting.test(item) || name.test(item), slot = item => guest + '.' + item
+    const box = {
+      getItem: item => !stays(item) ? progress.get(item) ?? null : tab.getItem(slot(item)) ?? (setting.test(item) ? real.getItem(item) : null),
+      setItem: (item, value) => { stays(item) ? tab.setItem(slot(item), value) : progress.set(item, String(value)) },
+      removeItem: item => { stays(item) ? tab.removeItem(slot(item)) : progress.delete(item) },
+    }
+    Object.defineProperty(window, 'localStorage', { configurable: true, value: box })
+    Object.defineProperty(window, 'indexedDB', { configurable: true, value: undefined })
+    document.documentElement.dataset.guest = ''
+    addEventListener('storage', event => { if (!setting.test(event.key)) event.stopImmediatePropagation() }, true)
+    return addEventListener('pageshow', event => { if (event.persisted && signedIn()) location.reload() })
+  }
   document.documentElement.style.background = '#0b0e16'
   stop()
   leave()
-})("sport.login","sport.login.ticket",2592000000,"./login/")</script>
+})("sport.login","sport.login.ticket",2592000000,"./login/","sport.guest",true)</script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b0e16">
   <title>貓哥體育｜Mao Ge Sports</title>
@@ -26,13 +43,13 @@
   <meta name="description" content="選擇棒球、籃球、足球、排球或格鬥，單人開打或和朋友一起玩，並串聯貓可夢、貓哥群俠傳、貓哥傳奇、棋聚、貓哥部隊等全部貓哥作品。">
   <link rel="icon" href="./art/cat.svg">
   <link rel="stylesheet" href="./fonts/tc.css">
-  <link rel="stylesheet" href="./lobby.css?v=10">
-  <link rel="modulepreload" href="./login/sync.js?v=1">
-<link rel="modulepreload" href="./login/session.js?v=1">
-<link rel="modulepreload" href="./login/cloud.js?v=1">
-<link rel="modulepreload" href="./login/saves.js?v=1">
-<link rel="modulepreload" href="./lobby.js?v=12">
-<script type="module" data-login>import("./login/sync.js?v=1").then(sync=>sync.ready).catch(()=>{}).then(()=>import("./lobby.js?v=12"))</script>
+  <link rel="stylesheet" href="./lobby.css?v=11">
+  <link rel="modulepreload" href="./login/sync.js?v=2">
+<link rel="modulepreload" href="./login/session.js?v=2">
+<link rel="modulepreload" href="./login/cloud.js?v=2">
+<link rel="modulepreload" href="./login/saves.js?v=2">
+<link rel="modulepreload" href="./lobby.js?v=13">
+<script type="module" data-login>import("./login/sync.js?v=2").then(sync=>sync.ready).catch(()=>{}).then(()=>import("./lobby.js?v=13"))</script>
 </head>
 <body>
   <header>
@@ -155,6 +172,11 @@
       <span class="keyboard"><kbd>Enter</kbd>進入遊戲</span>
       <span class="touch">輕觸項目開始遊戲</span>
     </footer>
+    <div class="account" id="visitor">
+      <span>訪客模式，貓幣和紀錄不會留下</span>
+      <a class="join" href="./login/">登入</a>
+      <a href="./privacy/">隱私說明</a>
+    </div>
     <div class="account" id="account" hidden>
       <span>已用 Google 登入：<b></b></span>
       <button id="logout" type="button">登出</button>
@@ -176,9 +198,13 @@
     <p>手機可以直接觸控操作。想換項目時，先退出比賽，再按大廳左上角的返回箭頭。</p>
     <h3>貓幣與商城</h3>
     <p>每場比賽都能賺貓幣：贏球、表現好、連勝和每天第一場勝利都有加成，每天登入也有簽到獎勵。按右上角的頭像進入貓哥商城，買帽子、飾品、上衣、下衣、襪子、鞋子、手套、球棒和整套服裝。男生和女生的衣服分開，角色只能穿自己性別的衣服。穿得越貴，稱號越威風，連線對戰時房間裡的玩家都看得到。</p>
+    <div id="guest-help">
+      <h3>訪客模式</h3>
+      <p>訪客可以玩所有項目，也能開房間或加入朋友的房間，房間裡的人會看到「訪客」標籤。訪客沒有貓幣、球員生涯、球季和排行榜，也不能進商城，打完的紀錄不會留下。按右上角的「登入」改用 Google 帳戶，從那之後的進度才會存起來。</p>
+    </div>
     <div id="login-help" hidden>
       <h3>Google 登入</h3>
-      <p>所有項目都要先用 Google 帳戶登入。貓幣、衣服、球員生涯、練習紀錄和排行榜名次都存在這個帳戶，換手機或電腦登入同一個帳戶就能接著玩。打到一半的比賽和精彩回放只留在原本的裝置。想換帳戶時，按大廳最下面的「登出」。</p>
+      <p>貓幣、衣服、球員生涯、練習紀錄和排行榜名次都存在這個帳戶，換手機或電腦登入同一個帳戶就能接著玩。打到一半的比賽和精彩回放只留在原本的裝置。想換帳戶時，按大廳最下面的「登出」。</p>
       <div id="spares" hidden>
         <p>第一次登入時沒選的進度還留在這個瀏覽器，可以換過來用。現在的進度會放到旁邊，之後還能再換。</p>
       </div>

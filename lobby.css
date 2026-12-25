@@ -141,6 +141,12 @@ kbd:last-child{margin-right:10px}
 .account small{flex-basis:100%;text-align:center;font-size:13px}
 .account small:not([data-status=saved]){color:var(--gold)}
 .account[hidden],#login-help[hidden],#spares[hidden]{display:none}
+/* 訪客模式：沒有登入，見 scripts/login-gate.mjs。 */
+html:not([data-guest]) :is(#visitor,#guest-help){display:none}
+#visitor .join{padding:7px 18px;border-radius:99px;background:var(--gold);color:#1d1300;font-weight:900;text-decoration:none}
+[data-guest] .me{--rank:#7fd4ff;border-color:#7fd4ff99;background:linear-gradient(180deg,#11283a,#0a1620);box-shadow:0 0 22px -8px #7fd4ff}
+[data-guest] .me .coins{display:none}
+[data-guest] .me .shop{display:block}
 #spares p{margin-top:16px}
 #spares button{display:block;width:100%;height:auto;margin-top:10px;padding:10px 16px 11px;border-radius:14px;font:inherit;font-size:14px;text-align:left}
 #spares b{display:block;font-size:15px;color:var(--gold)}

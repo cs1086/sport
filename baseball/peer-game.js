@@ -1,8 +1,8 @@
-import { sendFrames, receiveFrames, roomVersion, streamVersion } from './stream.js?v=sport49';
-import { lengthOf, cleanBuild } from './career.mjs?v=sport49';
-import { Game, START, POS } from './game.mjs?v=sport49';
-import { isVenue } from './venues.mjs?v=sport49';
-import { listenTabs, connectTab } from './tab-link.js?v=sport49';
+import { sendFrames, receiveFrames, roomVersion, streamVersion } from './stream.js?v=sport50';
+import { lengthOf, cleanBuild } from './career.mjs?v=sport50';
+import { Game, START, POS } from './game.mjs?v=sport50';
+import { isVenue } from './venues.mjs?v=sport50';
+import { listenTabs, connectTab } from './tab-link.js?v=sport50';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => alphabet[b % 32]).join('');
@@ -112,6 +112,7 @@ export function peerGameSocket() {
     const player = { id, build:cleanBuild(m.build), name: clean(m.name, 10) || '旅人', team, pos: free(team) };
     const look = cleanLook(m.look);
     if (look) player.look = look;
+    if (m.guest === true) player.guest = true; // 訪客標籤，房間裡每個人都看得到。
     members.set(link, player);
     if (!link) {
       host = player;

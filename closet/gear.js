@@ -1,7 +1,7 @@
 // 帽子、飾品、手套與球棒的畫法，並匯出所有類別的繪製表。
-import { INK, r1, smooth, ribbon, mirror, along, poly, circle, ellipse, ellipseRot, star, heart, sparkle, flower, darker, lighter } from './paint.js?v=6'
-import { flip } from './body.js?v=6'
-import { CLOTHES, bow, line, dot, emblem, letter } from './clothes.js?v=6'
+import { INK, r1, smooth, ribbon, mirror, along, poly, circle, ellipse, ellipseRot, star, heart, sparkle, flower, darker, lighter } from './paint.js?v=7'
+import { flip } from './body.js?v=7'
+import { CLOTHES, bow, line, dot, emblem, letter } from './clothes.js?v=7'
 
 const W = '#fbfaf6'
 const PINK = '#ff9ab8'

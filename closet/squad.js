@@ -1,12 +1,13 @@
 // 電腦球員：四隊共用一副真人模型（scripts/human/squad.mjs 烘焙），穿自己球隊的制服，
 // 臉是每個人自己的照片。和玩家的角色用同一套骨架、布料和皮膚。
 import * as T from 'three'
-import { file, texture, creases, skinMaterial } from './human.js?v=6'
-import { unpack } from './unpack.js?v=6'
-import { clubCloth, printCloth, stage, clamp } from './cloth3d.js?v=6'
-import { lettering } from './wear3d.js?v=6'
-import { BONE } from './body3d.js?v=6'
-import { Rigging, Pose } from './pose.js?v=6'
+import { file, texture, creases, skinMaterial } from './human.js?v=7'
+import { unpack } from './unpack.js?v=7'
+import { loadFace, wearFace } from './face.js?v=7'
+import { clubCloth, printCloth, stage, clamp } from './cloth3d.js?v=7'
+import { lettering } from './wear3d.js?v=7'
+import { BONE } from './body3d.js?v=7'
+import { Rigging, Pose } from './pose.js?v=7'
 
 const IDENTITY = new T.Matrix4()
 let data = null, waiting = null
@@ -106,8 +107,9 @@ function inscribe({ style, number, name, body, skinned }) {
 
 // club 是第幾隊，style 是印在球衣上的 { name, fill, line }；face 是照片和五官位置；
 // build 是體型（-1 精瘦到 1 壯碩），height 是身高比例，mitt 是手套款式。
+// portrait 是這位球員自己的臉（human/face 裡的檔名），載好以前先用照片；coming 在換好時完成，之後是 null。
 // kit 是 club（球員）或 crew（裁判，沒有背號、手套和球棒）。
-export function createAthlete({ kit: worn = 'club', club = 0, style, number, name, face, build = 0, height = 1, mitt = 'mitt' }) {
+export function createAthlete({ kit: worn = 'club', club = 0, style, number, name, face, portrait, build = 0, height = 1, mitt = 'mitt' }) {
   const { rigging, raw } = data, pose = new Pose(rigging), root = new T.Group(), body = Math.round(clamp(build, -1, 1) * 4) / 4
   root.name = 'athlete'
   pose.size = height
@@ -118,7 +120,7 @@ export function createAthlete({ kit: worn = 'club', club = 0, style, number, nam
   const lettered = worn === 'club' ? inscribe({ style, number, name, body, skinned }) : null
   const held = worn === 'club' ? { mitt: new T.Mesh(gearGeometry(mitt, club, 1), clubCloth()), bat: new T.Mesh(gearGeometry('bat', club, 1), clubCloth()) } : {}
   for (const [k, m] of Object.entries(held)) { m.name = k; m.castShadow = m.receiveShadow = true }
-  let rig = null, level = 1, hat = 'field', guarded = false
+  let rig = null, head = null, gone = false, still = false, level = 1, hat = 'field', guarded = false
   const refresh = () => {
     const state = guarded ? 'guard' : hat
     kit.geometry = kitGeometry(worn, club, body, state, level)
@@ -126,7 +128,10 @@ export function createAthlete({ kit: worn = 'club', club = 0, style, number, nam
     if (held.mitt) { held.mitt.geometry = gearGeometry(mitt, club, level); held.bat.geometry = gearGeometry('bat', club, level) }
   }
   refresh()
+  let coming = portrait ? loadFace(portrait).then(own => { if (gone) return; head = wearFace(own, { root, pose, skin, full: skinGeometry(0, 0, 0), body, hair: face.hair, seed: number || 1 }) }).catch(() => {}).finally(() => { coming = null }) : null
   return {
+    get head() { return head },
+    get coming() { return coming },
     root, pose, items: [], trail: null,
     each(fn) { root.traverse(fn); Object.values(held).forEach(fn) },
     mount(next) {
@@ -142,7 +147,8 @@ export function createAthlete({ kit: worn = 'club', club = 0, style, number, nam
     guard(on) { if (on !== guarded) { guarded = on; refresh() } },
     ball(on) { pose.ball = !!on },
     hands(left, right = left) { pose.hands.l = left; pose.hands.r = right },
-    mood() {},
+    // 拍靜態照片時用 still：張開眼睛看前方。
+    mood(name) { still = name === 'still' },
     glow() {},
     label(nextNumber, nextName) { lettered?.write(nextNumber, nextName) },
     update(time, dt, { visible = true } = {}) {
@@ -151,7 +157,8 @@ export function createAthlete({ kit: worn = 'club', club = 0, style, number, nam
       const flip = pose.mirror ? -1 : 1
       root.scale.x = flip * height
       skin.geometry = skinGeometry(body, rig.mitt?.visible ? flip > 0 ? 1 : 2 : 0, level)
+      head?.update(time, dt, level, still)
     },
-    dispose() { root.removeFromParent(); for (const m of Object.values(held)) m.removeFromParent(); lettered?.dispose(); complexion.dispose(); pose.skeleton.dispose(); rig = null },
+    dispose() { gone = true; head?.dispose(); root.removeFromParent(); for (const m of Object.values(held)) m.removeFromParent(); lettered?.dispose(); complexion.dispose(); pose.skeleton.dispose(); rig = null },
   }
 }

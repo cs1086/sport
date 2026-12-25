@@ -1,5 +1,5 @@
-import {createGame, step} from './sim.js?v=sport10'
-import {cleanName, lineup} from './roster.js?v=sport10'
+import {createGame, step} from './sim.js?v=sport11'
+import {cleanName, lineup} from './roster.js?v=sport11'
 
 // 商城造型只檢查格式；有哪些商品、能不能穿，由各玩家的瀏覽器再判斷。
 const LOOK_ID = /^[mf]-[a-z]{2,8}-[a-z]{2,14}-[a-z]{2,12}$/
@@ -9,7 +9,11 @@ export function cleanLook(look) {
   const o = [...new Set(look.o.filter(id => typeof id === 'string' && LOOK_ID.test(id)))].slice(0, 14)
   return { g: look.g === 'f' ? 'f' : 'm', s: small(look.s, 16), h: small(look.h, 16), c: small(look.c, 16), e: small(look.e, 16), o }
 }
-const withLook = (profile, look) => look ? { ...profile, look } : profile
+// 房間裡每個人都看得到的造型和訪客標籤。之後的更新沒帶到就沿用原本的。
+function dress(profile, m, was) {
+  const look = cleanLook(m.look) ?? was?.look
+  return { ...profile, ...(look && { look }), ...((m.guest === true || was?.guest) && { guest: true }) }
+}
 
 // The Node server and the Pages host use the same room rules, input queue,
 // and snapshot format. A transport only needs readyState, bufferedAmount, send.
@@ -71,7 +75,7 @@ export function createRooms(nextCode, rules = {createGame, step}) {
       const name = cleanName(m.name)
       if(!name || ![0,1,2].includes(m.character)) return error(ws,'請輸入球員暱稱並選擇職業')
       if (r && m.type!=='profile') return
-      ws.profile = withLook({name, character:m.character}, cleanLook(m.look) ?? ws.profile?.look)
+      ws.profile = dress({name, character:m.character}, m, ws.profile)
       if (r) return notify(r)
       if (m.type==='create'){
         let code

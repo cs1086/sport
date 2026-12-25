@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b0e16">
   <title>隱私說明｜貓哥體育</title>
-  <meta name="description" content="貓哥體育登入時會取得哪些資料、存在哪裡，以及怎麼移除。">
+  <meta name="description" content="登入貓哥體育或用訪客試玩時會留下哪些資料、存在哪裡，以及怎麼移除。">
   <link rel="icon" href="../art/cat.svg">
   <style>
     :root{color:#e4e7ee;background:#0b0e16;color-scheme:dark;font:500 17px/1.8 'PingFang TC','Microsoft JhengHei',system-ui,sans-serif}
@@ -24,10 +24,12 @@
 <body>
   <a href="../">返回貓哥體育</a>
   <h1>隱私說明</h1>
-  <p>貓哥體育是免安裝的網頁運動遊戲，有棒球、籃球、足球、排球和格鬥，可以單人玩，也可以和朋友連線。所有項目都要先用 Google 帳戶登入，進度會跟著帳戶走。</p>
+  <p>貓哥體育是免安裝的網頁運動遊戲，有棒球、籃球、足球、排球和格鬥，可以單人玩，也可以和朋友連線。用 Google 帳戶登入，進度會跟著帳戶走。不想登入的人可以選「訪客試玩」。</p>
   <h2>登入時會取得什麼</h2>
   <p>Google 會提供你的名字、大頭貼網址和一組帳戶識別碼，用來認出你的進度。網站沒有要求電子郵件、聯絡人或其他資料，也不能用你的帳戶做任何事。</p>
-  <h2>資料存在哪裡</h2>
+  <h2>訪客試玩會留下什麼</h2>
+  <p>訪客不必登入，網站不會取得名字、大頭貼或帳戶資料。比賽成績不會存下來，也不會上傳。遊戲暱稱、選過的角色和音效設定只記在目前的分頁，關掉分頁就會清掉。</p>
+  <h2>登入後，資料存在哪裡</h2>
   <ul>
     <li>名字、大頭貼網址和識別碼存在 Google 的 Firebase 登入服務，機房在美國。為了防止盜用，Firebase 會記錄登入時的網路位址和瀏覽器種類，網路位址保留幾個星期。</li>
     <li>貓幣、衣服、遊戲暱稱、球員生涯、練習紀錄和排行榜憑證存在 Firebase 的資料庫，機房在台灣。只有你自己的 Google 帳戶能讀取和修改，網站管理員維護時也看得到。</li>
@@ -37,7 +39,7 @@
   <h2>別人看得到什麼</h2>
   <ul>
     <li>棒球全服排行榜會公開你在遊戲裡取的暱稱、球團、等級和成績，不會公開 Google 的名字和大頭貼。</li>
-    <li>連線對戰時，同一個房間的玩家看得到你的遊戲暱稱和造型。雙方的瀏覽器會直接連線，過程中會交換網路位址。</li>
+    <li>連線對戰時，同一個房間的玩家看得到你的遊戲暱稱和造型，訪客的名字旁邊會標示「訪客」。不論有沒有登入，雙方的瀏覽器都會直接連線，過程中會交換網路位址。</li>
   </ul>
   <h2>用到的服務</h2>
   <p>網站放在 GitHub Pages，登入、進度和排行榜由 <a href="https://firebase.google.com/support/privacy" rel="noopener">Google Firebase</a> 處理，連線對戰用 PeerJS 配對。這些服務會依自己的隱私權政策處理連線紀錄。</p>

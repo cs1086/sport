@@ -1,5 +1,5 @@
 // 玩家的貓幣、衣櫃與角色設定。存在瀏覽器裡，五款遊戲和商城共用同一份資料。
-import { byId, items, STARTERS, SKINS, HAIR_COLORS, EYE_COLORS, outfitValue, rankFor, dealsFor } from './wardrobe.js?v=6'
+import { byId, items, STARTERS, SKINS, HAIR_COLORS, EYE_COLORS, outfitValue, rankFor, dealsFor } from './wardrobe.js?v=7'
 
 export const KEY = 'sport.closet'
 export const NAME_KEY = 'sport.nickname'

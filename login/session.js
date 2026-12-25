@@ -3,6 +3,9 @@ export const KEY = 'sport.login'
 export const TICKET = KEY + '.ticket' // 讀寫雲端進度的通行證，見 cloud.js。沒有它就算沒登入。
 export const KEEP = 30 * 864e5 // 三十天沒來就要重新登入，常來的人會一直延長。
 export const GOOGLE = 'https://accounts.google.com/o/oauth2/v2/auth'
+// 訪客模式只記在這個分頁：GUEST 有值就是訪客，GUEST.xxx 是訪客的名字和音效這類設定。
+// 遊戲頁由 scripts/login-gate.mjs 換成假的存檔區，訪客玩的東西不會留下來。
+export const GUEST = 'sport.guest'
 const ISSUERS = ['https://accounts.google.com', 'accounts.google.com']
 const PHOTO = /^https:\/\/[\w-]+\.googleusercontent\.com\//
 const hex = bytes => Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
@@ -21,6 +24,11 @@ export function save({ uid, name, picture }, ticket, storage = globalThis.localS
 export function clear(storage = globalThis.localStorage) {
   storage.removeItem(TICKET)
   storage.removeItem(KEY)
+}
+
+export const enterAsGuest = (tab = globalThis.sessionStorage) => tab.setItem(GUEST, '1')
+export function leaveGuest(tab = globalThis.sessionStorage) {
+  for (const key of Object.keys(tab)) if (key === GUEST || key.startsWith(GUEST + '.')) tab.removeItem(key)
 }
 
 // 登入後要回去的網址。只接受這個網站裡面的頁面，其他一律回大廳。

@@ -1,7 +1,7 @@
-import { roster, isFighter } from './roster.js?v=10'
-import { createGame, step, MAX_HP, MAX_METER } from './sim.js?v=10'
-import { createArena } from './arena.js?v=10'
-import { play, unlock, setSound, setMatchMusic } from './sound.js?v=10'
+import { roster, isFighter } from './roster.js?v=11'
+import { createGame, step, MAX_HP, MAX_METER } from './sim.js?v=11'
+import { createArena } from './arena.js?v=11'
+import { play, unlock, setSound, setMatchMusic } from './sound.js?v=11'
 
 const names=roster.map(f=>f.name)
 const finishers=roster.map(f=>f.skill)

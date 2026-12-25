@@ -1,4 +1,4 @@
-import { roster } from './roster.js?v=10'
+import { roster } from './roster.js?v=11'
 
 // World-space motion trails, ink slashes and luminous accents are projected by
 // the same camera as the skinned meshes. No canned animation runs on missed hits.

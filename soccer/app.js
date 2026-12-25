@@ -1,10 +1,10 @@
-import {config as c} from './config.js?v=10'
-import {lineup,cleanName} from './roster.js?v=10'
-import {pagesChannel} from './peer.js?v=10'
-import {createGame} from './sim.js?v=10'
-import {startMatch} from './match.js?v=10'
-import {play,unlock,setSound,setMatchMusic} from './sound.js?v=10'
-import {$,icon,escape,square,toast} from './ui.js?v=10'
+import {config as c} from './config.js?v=11'
+import {lineup,cleanName} from './roster.js?v=11'
+import {pagesChannel} from './peer.js?v=11'
+import {createGame} from './sim.js?v=11'
+import {startMatch} from './match.js?v=11'
+import {play,unlock,setSound,setMatchMusic} from './sound.js?v=11'
+import {$,icon,escape,square,toast} from './ui.js?v=11'
 
 const pages = document.documentElement.hasAttribute('data-pages')
 const modal = $('dialog')
@@ -14,10 +14,11 @@ const store = (key,value) => { try {localStorage.setItem(key,value)} catch {} }
 const read = key => { try {return localStorage.getItem(key)} catch {return null} }
 const code = new URL(location.href).searchParams.get('room')?.toUpperCase()
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時比賽照常進行。
-const closet = import('../closet/reward.js?v=6').catch(() => null)
+const closet = import('../closet/reward.js?v=8').catch(() => null)
+const guest = 'guest' in document.documentElement.dataset
 // 商城買的造型穿上場：3D 紙娃娃和開賽前的上場亮相，載入失敗就用原本的球員。
 let wardrobe = null, openings = 0
-const dressing = closet.then(m => m && Promise.all(['avatar','entrance','opening'].map(name => import('../closet/'+name+'.js?v=6')))).then(parts => { if (parts) wardrobe = Object.assign({}, ...parts) }).catch(() => {})
+const dressing = closet.then(m => m && Promise.all(['avatar','entrance','opening'].map(name => import('../closet/'+name+'.js?v=7')))).then(parts => { if (parts) wardrobe = Object.assign({}, ...parts) }).catch(() => {})
 // 真人模組先在選單背景下載，按開始時就已經穿好。
 const fitting = () => dressing.then(() => shop && wardrobe?.prepare?.(shop.look())).catch(() => {})
 function entrance(){
@@ -30,7 +31,7 @@ let sound = (read('sport.sound') ?? read('rr.sound')) !== 'off'
 let role=0, room=null, starting=null, channel, online=false, busy=false, lan='', match, dialogType, retry
 let keys=read('sport.keys')==='wasd'
 const bindings=()=>keys ? ['WASD','L','K','J'] : ['方向鍵','A','S','D']
-const profile=()=>({name:cleanName(nameField.value)||'小貓',character:role,...(shop?{look:shop.look()}:{})})
+const profile=()=>({name:cleanName(nameField.value)||'小貓',character:role,...(shop?{look:shop.look()}:{}),...(guest?{guest}:{})})
 nameField.value||=read('sport.nickname')||'小貓'
 document.documentElement.style.setProperty('--left',c.colors[0])
 document.documentElement.style.setProperty('--right',c.colors[1])
@@ -171,8 +172,9 @@ function invitation(){
     catch {toast('請長按或按 Ctrl / ⌘ + C 複製')}
   }
 }
-// 座位上的稱號：顏色跟著稱號等級。
+// 座位上的稱號：顏色跟著稱號等級。沒登入的人掛訪客標籤，不放頭像，大家都是同一個預設造型，位置留給名字。
 function rank(slot){
+  if(slot.guest)return '<em class="rank guest">訪客</em>'
   const r=slot.look&&shop?.rankOf(slot.look)
   return r?`<em class="rank" style="--mg-rank:${r.color}">${r.name}</em>`:''
 }
@@ -185,7 +187,7 @@ function renderRoom(){
     <h3>${c.teams[t]}</h3>${[t,t+2,t+4].map(i=>{
       const slot=slots[i]
       return `<button data-seat="${i}" class="${i===index?'self':''}" ${slot?'disabled':''}>
-        ${slot?`<img src="${art(slot.character)}" alt=""><span>${escape(slot.name)}<small>${c.roles[slot.character][0]}${rank(slot)||(i===index?' · 你':'')}</small></span>${slot.look&&shop?shop.badge(slot.look,{label:slot.name}):''}${host===i?icon('crown'):''}` : icon('plus')+'空位'}
+        ${slot?`<img src="${art(slot.character)}" alt=""><span>${escape(slot.name)}<small>${c.roles[slot.character][0]}${rank(slot)||(i===index?' · 你':'')}</small></span>${slot.look&&shop&&!slot.guest?shop.badge(slot.look,{label:slot.name}):''}${host===i?icon('crown'):''}` : icon('plus')+'空位'}
       </button>`
     }).join('')}</div>`
   $('#room').innerHTML=`<div class="eyebrow">3 VS 3</div>

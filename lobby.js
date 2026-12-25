@@ -65,6 +65,16 @@ document.addEventListener('keydown', event => {
   tick()
 })
 
+// 訪客沒有登入，不發貓幣也不進商城，右上角改成登入的入口。見 scripts/login-gate.mjs。
+const me = document.querySelector('#me'), guest = 'guest' in document.documentElement.dataset
+if (guest) {
+  me.href = './login/'
+  me.title = '登入'
+  me.setAttribute('aria-label', '訪客模式，登入後可以賺貓幣和逛商城')
+  me.querySelector('.shop').textContent = '登入'
+  document.querySelector('#me-name').textContent = '訪客'
+  document.querySelector('#me-rank').textContent = '不計貓幣和紀錄'
+}
 // 右上角的角色頭像、稱號與貓幣，順便發每日簽到獎勵。
 const short = n => n >= 1e12 ? Math.floor(n / 1e12) + '兆' : n >= 1e8 ? Math.floor(n / 1e8) + '億' : n >= 1e5 ? (n / 1e4).toFixed(n >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '萬' : n.toLocaleString('en-US')
 let toastTimer
@@ -75,8 +85,8 @@ function toast(html) {
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { el.hidden = true }, 3600)
 }
-Promise.all([import('./closet/closet.js?v=6'), import('./closet/doll.js?v=6'), import('./closet/wardrobe.js?v=6')]).then(([closet, { renderDoll }, { rankFor, outfitValue }]) => {
-  const me = document.querySelector('#me')
+Promise.all([import('./closet/closet.js?v=7'), import('./closet/doll.js?v=7'), import('./closet/wardrobe.js?v=7')]).then(([closet, { renderDoll }, { rankFor, outfitValue }]) => {
+  if (guest) return document.querySelector('#avatar').innerHTML = renderDoll(closet.look(), { anim: false, view: 'bust', label: '訪客' })
   function paint(state = closet.read()) {
     const look = closet.look(state)
     const rank = rankFor(outfitValue(look), look.g)
@@ -105,7 +115,7 @@ Promise.all([import('./closet/closet.js?v=6'), import('./closet/doll.js?v=6'), i
 })
 
 // 最下面顯示登入的 Google 帳戶，還有進度是不是都存好了。本機版不必登入，不會出現。
-import('./login/sync.js?v=1').then(({ me, watch, logout, others, change }) => {
+import('./login/sync.js?v=2').then(({ me, watch, logout, others, change }) => {
   if (!me) return
   const box = document.querySelector('#account'), kept = document.querySelector('#kept'), leave = document.querySelector('#logout')
   box.querySelector('b').textContent = me.name || 'Google 帳戶'

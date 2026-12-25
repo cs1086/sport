@@ -9,7 +9,7 @@ function mix() {
   const on=enabled&&!document.hidden
   output.gain.setTargetAtTime(on?.72:0,audio.currentTime,.009)
   if(inMatch&&on&&!score&&!loading) {
-    loading=import('./score.js?v=sport10').then(({matchScore})=>{
+    loading=import('./score.js?v=sport11').then(({matchScore})=>{
       score=matchScore(audio,output,sport)
       score.sync(inMatch,enabled)
     }).catch(()=>{loading=null})

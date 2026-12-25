@@ -342,6 +342,6 @@ dialog[data-result=win] h2{color:var(--brand)}
 @media(max-width:560px){
   #tools .me .mg-cash{display:none}
   #tools .me .mg-me{padding-right:2px}
-  .slot .mg-badge i{display:none}
+  .slot .mg-badge:not(.mg-guest) i{display:none}
 }
 @media(max-width:380px){#tools .me{display:none}}

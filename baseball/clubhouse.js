@@ -2,8 +2,8 @@
 // names and numbers. This module puts it on the stock rigs once the model
 // and the portraits have arrived. Until then the stock athlete plays on.
 import * as T from 'three'
-import {clubKit,faceSheet,officialFace,officialSheet,rosterOf} from './players.js?v=sport49'
-import {CATCHER,FIRST} from './kit.js?v=sport49'
+import {clubKit,faceSheet,officialFace,officialSheet,rosterOf} from './players.js?v=sport50'
+import {CATCHER,FIRST} from './kit.js?v=sport50'
 
 const ghost=new T.MeshBasicMaterial({visible:false})
 // The three cushions are set square to the base lines and stand 11 cm high.
@@ -30,6 +30,10 @@ export const rigOf=(player,scene)=>({
 })
 // Heights in the order P C 1B 2B 3B SS LF CF RF, as a share of 1.81 m.
 const HEIGHT=[1.025,.985,1.035,.975,1.005,.985,1.01,.995,1.02]
+
+// Clubs whose nine have a face of their own in closet/human/face.
+const FACED=new Set(['SOLAR'])
+export const portraitOf=(club,person)=>FACED.has(club)?(club+'-'+person).toLowerCase():undefined
 
 export function createClubhouse(scene,arrived=()=>{}){
   let studio=null
@@ -58,7 +62,8 @@ export function createClubhouse(scene,arrived=()=>{}){
       const person=rosterOf(team)[(slot+8)%9],club=clubKit(team)
       const athlete=studio.createAthlete({
         club:team,style:{name:club.name,fill:'#fff4df',line:club.dark},number:slot,name:person.name,
-        face:{...person,map:sheet.map,sheet:sheet.size},build:(player.build-1)*20,height:HEIGHT[(slot+8)%9],
+        face:{...person,map:sheet.map,sheet:sheet.size},
+        portrait:portraitOf(club.name,person.name),build:(player.build-1)*20,height:HEIGHT[(slot+8)%9],
         mitt:{[CATCHER]:'catcher',[FIRST]:'first'}[slot]
       })
       athlete.mount(rigOf(player,scene))

@@ -1,8 +1,8 @@
 // 開賽前的上場亮相：籃球、足球、排球共用。紙娃娃先掛在這副走路骨架上走進場，
 // 亮相結束後再換回比賽用的骨架。
 import * as T from 'three'
-import { BONE } from './body3d.js?v=6'
-import { shot, lift } from './entrance.js?v=6'
+import { BONE } from './body3d.js?v=7'
+import { shot, lift } from './entrance.js?v=7'
 
 const { sin, cos, PI, min, max, sqrt } = Math
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)

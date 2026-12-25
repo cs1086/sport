@@ -1370,9 +1370,17 @@ nav .me{display:flex}
 }
 @media(max-width:380px),(max-width:600px) and (orientation:landscape){nav .me{display:none}}
 @media(min-width:381px) and (max-width:430px) and (orientation:portrait){#brand{font-size:5.2vw}}
-/* 連線房間：先發名單上每位玩家的商城稱號。 */
-.position .rank{flex:none;margin-left:6px;padding:1px 7px;border-radius:99px;font:normal 900 11px/1.4 var(--display);color:var(--mg-rank);border:1px solid var(--mg-rank);background:#0006;white-space:nowrap}
-.position button.mine .rank{background:#0000004d}
-@media(max-width:560px){.position .rank{display:none}}
+/* 連線房間：先發名單上每位玩家的商城稱號。沒登入的人掛訪客標籤，手機上也看得到。 */
+:is(.position,.entry) .rank{flex:none;align-self:center;margin-left:6px;padding:1px 7px;border-radius:99px;font:normal 900 11px/1.4 var(--display);color:var(--mg-rank);border:1px solid var(--mg-rank);background:#0006;white-space:nowrap}
+.position button.mine .rank{background:#101828}
+@media(max-width:560px){
+  .position .rank:not(.guest){display:none}
+  /* 自己那一列已經是黃底，省下位置放名字。 */
+  .position button:has(.guest) .status span{display:none}
+}
+:is(.position button,.entry) .rank.guest{color:#04263a;border-color:#7fd4ff;background:#7fd4ff}
+/* 訪客只能打球和練習，生涯、球季、排行榜、續打和珍藏的入口都收起來。 */
+[data-guest] :is(#career,#goLeague,#resumeSlot,#rankNow,#rankSync,#filmKeep,.daily-week){display:none!important}
+[data-guest] #careerDock #trainNow{border-left:0}
 /* The walk-up owns the screen until the player steps in. */
 .on-stage #hud,.on-stage nav{opacity:0;pointer-events:none;visibility:hidden}

@@ -2,13 +2,13 @@
 // paper-doll outfit on the baseball skeleton and stages the walk to the
 // plate or the run out to a position.
 import * as T from 'three'
-import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport49'
-import {handSign} from './delivery.mjs?v=sport49'
-import {START} from './game.mjs?v=sport49'
-import {uniform} from './kit.js?v=sport49'
-import {rigOf} from './clubhouse.js?v=sport49'
-import {gesture} from './celebrate.js?v=sport49'
-import {restFor} from './twirl.js?v=sport49'
+import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport50'
+import {handSign} from './delivery.mjs?v=sport50'
+import {START} from './game.mjs?v=sport50'
+import {uniform} from './kit.js?v=sport50'
+import {rigOf} from './clubhouse.js?v=sport50'
+import {gesture} from './celebrate.js?v=sport50'
+import {restFor} from './twirl.js?v=sport50'
 
 const LAST_STEPS=.3                // seconds it takes to set down both shoes
 const ghost=new T.MeshBasicMaterial({visible:false})

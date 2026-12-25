@@ -1,7 +1,7 @@
-import { roster } from './roster.js?v=10'
-import {unlock,play,setSound} from './sound.js?v=10'
-import {$,square,icon,toast} from './ui.js?v=10'
-import {connectRoom,roomCode} from './online.js?v=10'
+import { roster } from './roster.js?v=11'
+import {unlock,play,setSound} from './sound.js?v=11'
+import {$,square,icon,toast} from './ui.js?v=11'
+import {connectRoom,roomCode} from './online.js?v=11'
 
 let mode='cpu',side=0,level=1,sound=true
 let connection,room,session
@@ -15,11 +15,13 @@ if(invited && roomCode.test(invited)){
   joinCode.value=invited
 }
 // Keep the menu responsive while the browser downloads the WebGL engine.
-const arenaModule=import('./play.js?v=10').catch(error=>({error}))
+const arenaModule=import('./play.js?v=11').catch(error=>({error}))
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時照常對戰。
-const closet=import('../closet/reward.js?v=6').catch(()=>null)
+const closet=import('../closet/reward.js?v=8').catch(()=>null)
 let matchKey='',shop=null,chip=null
-const look=()=>shop?.look()
+const guest='guest' in document.documentElement.dataset
+// 房間裡的對手看得到的造型，沒登入的人多一個訪客標籤。
+const wear=()=>({look:shop?.look(),...(guest?{guest}:{})})
 try{sound=(localStorage.getItem('sport.sound')??localStorage.getItem('rr.sound'))!=='off'}catch{}
 if(!sound)setSound(false)
 const tag=i=>i===0?'P1':mode==='cpu'?'CPU':'P2'
@@ -69,12 +71,12 @@ function render(){
       return
     }
     const {name,skill,style,description,palette}=roster[ids[i]]
-    const badge=online&&slot?.look&&shop?shop.badge(slot.look):''
+    const badge=online&&slot?shop?.badge(slot.look,{visitor:slot.guest})??(slot.guest?'<i>訪客</i>':''):''
     button.dataset.flip=Boolean(i)!==(ids[i]===3)
     button.style.setProperty('--color',palette[1])
     const state=slot?.ready?'已準備':'選角中'
     const identity=online?`<small>${i===side?'你':'對手'} · ${state}</small>`:icon('edit')
-    button.setAttribute('aria-label',online?`${tag(i)} ${i===side?'你':'對手'} ${name} ${state}`:`選擇 ${tag(i)} 角色，目前為${name}`)
+    button.setAttribute('aria-label',online?`${tag(i)} ${i===side?'你':'對手'}${slot?.guest?' 訪客':''} ${name} ${state}`:`選擇 ${tag(i)} 角色，目前為${name}`)
     button.innerHTML=`<img src="./${ids[i]}.webp" alt=""><span class="tag${slot?.ready?' locked':''}">${tag(i)} ${identity}</span>${badge&&`<span class="look">${badge}</span>`}
       <span class="bio"><strong>${name}</strong>
       <span class="skill">${style}　/　${skill}</span>
@@ -112,7 +114,7 @@ function render(){
 function choose(id){
   if(connection){
     if(!room || room.slots[side].ready || room.slots[1-side]?.character===id)return
-    connection.send({type:'profile',character:id,ready:false,look:look()})
+    connection.send({type:'profile',character:id,ready:false,...wear()})
   }else{
     if(ids[1-side]===id)ids[1-side]=ids[side]
     ids[side]=id
@@ -191,14 +193,14 @@ function connect(code){
   if(connection)return
   const character=ids[side]
   $('#connecting').textContent=code?'正在尋找房間…':'正在建立房間…'
-  connection=connectRoom(code?{type:'join',code,character,look:look()}:{type:'create',character,look:look()},receive,leaveRoom)
+  connection=connectRoom({...(code?{type:'join',code}:{type:'create'}),character,...wear()},receive,leaveRoom)
   render()
 }
 function toggleReady(){
   if(!room || session)return
   sheet.close()
   const {character,ready}=room.slots[side]
-  connection.send({type:'profile',character,ready:!ready,look:look()})
+  connection.send({type:'profile',character,ready:!ready,...wear()})
 }
 async function copyInvite(){
   const code=room.code

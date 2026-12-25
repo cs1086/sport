@@ -1,8 +1,8 @@
 // 3D 衣服：上衣、下衣、襪子、鞋子和套裝。版型對照商城的 2D 紙娃娃。
 // 每件衣服把零件加到對應的骨頭上，裙子和披風另外描述成會飄動的布片。
-import { torsoLayer, limbLayer } from './tailor.js?v=6'
-import { Shape, TAU, clamp, lerp, ease, shade, starPath, heartPath, circlePath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=6'
-import { REST, BONE, torsoAt, chest, limbRows, armAt, legAt, legDepth, toeSpring } from './body3d.js?v=6'
+import { torsoLayer, limbLayer } from './tailor.js?v=7'
+import { Shape, TAU, clamp, lerp, ease, shade, starPath, heartPath, circlePath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=7'
+import { REST, BONE, torsoAt, chest, limbRows, armAt, legAt, legDepth, toeSpring } from './body3d.js?v=7'
 
 const W = '#fbfaf6', INK = '#2b2430', GOLD = '#f2c14a'
 

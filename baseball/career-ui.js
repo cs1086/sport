@@ -2,16 +2,16 @@ import {
   completionCoins, playerBuild, achievements, STANCES, battingOrder, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES, FACILITY_LEVEL,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
   signClub, skillName, standings, takeBack, train, upgradeCost, battingAverage, onBasePercentage
-} from './career.mjs?v=sport49'
-import {renewSave} from './season-game.mjs?v=sport49'
-import {fulfill,orderFor} from './capsule.mjs?v=sport49'
-import {capsuleShop} from './capsule-shop.js?v=sport49'
-import {playSound} from './audio.js?v=sport49'
-import {buyPitch,buyPoint,spendable} from './economy.mjs?v=sport49'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport49'
-import {arsenal,events,money,wallet,quote,training} from './training.js?v=sport49'
-import {dailyTrack} from './drills.mjs?v=sport49'
-import {highlightLimit} from './highlights.js?v=sport49'
+} from './career.mjs?v=sport50'
+import {renewSave} from './season-game.mjs?v=sport50'
+import {fulfill,orderFor} from './capsule.mjs?v=sport50'
+import {capsuleShop} from './capsule-shop.js?v=sport50'
+import {playSound} from './audio.js?v=sport50'
+import {buyPitch,buyPoint,spendable} from './economy.mjs?v=sport50'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport50'
+import {arsenal,events,money,wallet,quote,training} from './training.js?v=sport50'
+import {dailyTrack} from './drills.mjs?v=sport50'
+import {highlightLimit} from './highlights.js?v=sport50'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -382,7 +382,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport49')
+      const {openCard}=await import('./challenge-card.js?v=sport50')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{

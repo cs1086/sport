@@ -1,5 +1,5 @@
-import {ACTIVE_SEASON,activeRanks,emptyRanks} from './economy.mjs?v=sport49'
-import {cleanName,progress,battingAverage} from './career.mjs?v=sport49'
+import {ACTIVE_SEASON,activeRanks,emptyRanks} from './economy.mjs?v=sport50'
+import {cleanName,progress,battingAverage} from './career.mjs?v=sport50'
 
 export const CATEGORIES={
   avg:['打擊率','AVG'],hr:['全壘打','HR'],rbi:['打點','RBI'],

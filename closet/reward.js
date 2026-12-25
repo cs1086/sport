@@ -1,7 +1,13 @@
 // 遊戲結算的貓幣面板與選單上的角色小卡，五款遊戲共用。
-import * as closet from './closet.js?v=6'
-import { rankFor, outfitValue, cleanLook } from './wardrobe.js?v=6'
-import { renderDoll } from './doll.js?v=6'
+import * as closet from './closet.js?v=7'
+import { rankFor, outfitValue, cleanLook } from './wardrobe.js?v=7'
+import { renderDoll } from './doll.js?v=7'
+
+// 訪客在登入頁選了訪客試玩：不計貓幣和紀錄，也不能進商城。scripts/login-gate.mjs 會先在網頁上標記。
+export const guest = typeof document !== 'undefined' && 'guest' in document.documentElement.dataset
+// 房間裡每個人都看得到的訪客標籤。顏色和稱號的都不一樣，才不會看錯。
+export const GUEST = { name: '訪客', color: '#7fd4ff' }
+export const signIn = () => '../login/?to=' + encodeURIComponent(location.pathname + location.search)
 
 const fmt = n => Math.round(n).toLocaleString('en-US')
 const short = n => n >= 1e12 ? Math.floor(n / 1e12) + '兆' : n >= 1e8 ? Math.floor(n / 1e8) + '億' : n >= 1e5 ? (n / 1e4).toFixed(n >= 1e6 ? 0 : 1).replace(/\.0$/, '') + '萬' : fmt(n)
@@ -32,10 +38,13 @@ const CSS = `
 .mg-me .mg-who i{font-style:normal;font-size:11px;color:var(--mg-rank,#8b919b);white-space:nowrap}
 .mg-me .mg-cash{display:flex;align-items:center;gap:4px;font:italic 900 17px/1 Barlow,Impact,sans-serif;color:#ffce23;white-space:nowrap}
 .mg-me.mg-compact .mg-who{display:none}
+.mg-me.mg-visitor{border-color:#7fd4ff99;background:linear-gradient(180deg,#11283ae6,#0a1620e6);box-shadow:0 0 18px -8px #7fd4ff}
+.mg-me.mg-visitor .mg-cash{font:900 14px/1 'Noto Sans TC','PingFang TC',sans-serif;color:#7fd4ff}
 .mg-badge{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;min-width:0}
 .mg-badge .mg-face{width:30px;height:30px;border-radius:50%;overflow:hidden;flex:none;border:2px solid var(--mg-rank,#8b919b);background:radial-gradient(circle at 50% 38%,#fff 0,#e9e2f3 60%,#cfc6df 100%)}
 .mg-badge .mg-face svg{width:100%;height:100%;display:block}
 .mg-badge i{font:normal 900 11px/1.2 'Noto Sans TC','PingFang TC',sans-serif;color:var(--mg-rank,#8b919b);white-space:nowrap;padding:2px 7px;border-radius:99px;background:#0000004d;border:1px solid var(--mg-rank,#8b919b)}
+.mg-badge.mg-guest i{color:#04263a;border-color:var(--mg-rank,#7fd4ff);background:var(--mg-rank,#7fd4ff)}
 .mg-badge.mg-rainbow i{color:#fff;border-color:#fff8;background:linear-gradient(90deg,#ff3d7f,#ffb000,#3fb950,#2f8cff,#a855f7)}
 @media(max-width:520px){.mg-me .mg-who{display:none}}
 @media(prefers-reduced-motion:reduce){.mg-reward *{animation:none!important}}
@@ -52,6 +61,10 @@ function style() {
 // 發獎並回傳結算面板的 HTML；同一場比賽重複呼叫只會發一次錢。
 export function payout(info, { shop = '../shop/' } = {}) {
   style()
+  if (guest) return `<section class="mg-reward" aria-label="訪客模式">
+    <div class="mg-total">訪客模式</div>
+    <div class="mg-foot"><span>這場不計貓幣和紀錄。登入後打球就能賺貓幣、買衣服。</span><a href="${signIn()}">登入</a></div>
+  </section>`
   const result = closet.reward(info)
   if (!result) return ''
   return `<section class="mg-reward" aria-label="本場獲得貓幣">
@@ -89,18 +102,21 @@ export function settle(slot, info, options) {
   return true
 }
 
-// 選單上的角色小卡：頭像、暱稱、稱號和貓幣，點了進商城。
+// 選單上的角色小卡：頭像、暱稱、稱號和貓幣，點了進商城。訪客的寫著訪客，點了去登入。
 export function chip({ shop = '../shop/', compact = false } = {}) {
   style()
   const state = closet.read()
   const coins = closet.spendable(state)
   const look = closet.look(state)
-  const rank = rankFor(outfitValue(look), look.g)
+  const rank = guest ? GUEST : rankFor(outfitValue(look), look.g)
   const name = closet.nickname() || '小貓'
-  return `<a class="mg-me${compact ? ' mg-compact' : ''}" href="${shop}" style="--mg-rank:${rank.color}" aria-label="貓哥商城：${name}，${rank.name}，${fmt(coins)} 貓幣" title="貓哥商城">
+  const [href, title, about, last] = guest
+    ? [signIn(), '登入', `訪客模式：${name}，登入後可以賺貓幣和逛商城`, '訪客・登入']
+    : [shop, '貓哥商城', `貓哥商城：${name}，${rank.name}，${fmt(coins)} 貓幣`, `<span class="mg-coin"></span>${short(coins)}`]
+  return `<a class="mg-me${compact ? ' mg-compact' : ''}${guest ? ' mg-visitor' : ''}" href="${href}" style="--mg-rank:${rank.color}" aria-label="${about}" title="${title}">
     <span class="mg-face" aria-hidden="true">${renderDoll(look, { anim: false, view: 'bust', label: name })}</span>
     <span class="mg-who" aria-hidden="true">${name.replace(/[<>&"']/g, '')}<i>${rank.name}</i></span>
-    <span class="mg-cash" aria-hidden="true"><span class="mg-coin"></span>${short(coins)}</span>
+    <span class="mg-cash" aria-hidden="true">${last}</span>
   </a>`
 }
 
@@ -117,14 +133,14 @@ export function mountChip(container, options) {
   return stop
 }
 
-// 連線房間裡玩家的小頭像和稱號。造型來自網路，先檢查格式，畫圖時只採用目錄裡有的商品。
-export function badge(raw, { label = '' } = {}) {
+// 連線房間裡玩家的小頭像和稱號，訪客的稱號換成訪客標籤。造型來自網路，先檢查格式，畫圖時只採用目錄裡有的商品。
+export function badge(raw, { label = '', visitor = false } = {}) {
   const look = raw && cleanLook(raw)
-  if (!look) return ''
+  if (!look && !visitor) return ''
   style()
-  const rank = rankFor(outfitValue(look), look.g)
-  return `<span class="mg-badge${rank.rainbow ? ' mg-rainbow' : ''}" style="--mg-rank:${rank.color}" title="${rank.name}">
-    <span class="mg-face" aria-hidden="true">${renderDoll(look, { anim: false, view: 'bust', label: label.replace(/[<>&"']/g, '') })}</span><i>${rank.name}</i></span>`
+  const rank = visitor ? GUEST : rankFor(outfitValue(look), look.g)
+  return `<span class="mg-badge${visitor ? ' mg-guest' : rank.rainbow ? ' mg-rainbow' : ''}" style="--mg-rank:${rank.color}" title="${rank.name}">
+    ${look ? `<span class="mg-face" aria-hidden="true">${renderDoll(look, { anim: false, view: 'bust', label: label.replace(/[<>&"']/g, '') })}</span>` : ''}<i>${rank.name}</i></span>`
 }
 
 // 只要大頭，給比賽畫面的名牌使用。

@@ -7,11 +7,11 @@
   <title>登入｜貓哥體育</title>
   <meta property="og:site_name" content="貓哥體育">
   <meta property="og:title" content="貓哥體育｜Mao Ge Sports">
-  <meta name="description" content="棒球、籃球、足球、排球和格鬥，五款免安裝的 3D 運動遊戲，可以單人開打或和朋友連線。使用 Google 帳戶登入就能玩。">
+  <meta name="description" content="棒球、籃球、足球、排球和格鬥，五款免安裝的 3D 運動遊戲，可以單人開打或和朋友連線。使用 Google 帳戶登入，或先用訪客試玩。">
   <link rel="icon" href="../art/cat.svg">
   <link rel="stylesheet" href="../fonts/tc.css">
-  <link rel="stylesheet" href="./login.css?v=1">
-  <script type="module" src="./login.js?v=1"></script>
+  <link rel="stylesheet" href="./login.css?v=2">
+  <script type="module" src="./login.js?v=2"></script>
 </head>
 <body>
   <div class="wall" aria-hidden="true">
@@ -33,7 +33,8 @@
       <button id="copy" type="button">複製網址</button>
       <input id="address" aria-label="遊戲網址" readonly hidden>
     </div>
-    <p class="note"><span id="note"><span>只會取得你的名字和大頭貼。</span><span>貓幣、衣服和紀錄都存在你的帳戶，</span><span>換手機也不會不見。</span></span> <a href="../privacy/">隱私說明</a></p>
+    <button id="guest" type="button">訪客試玩</button>
+    <p class="note"><span id="note"><span>登入只會取得你的名字和大頭貼，</span><span>貓幣、衣服和紀錄都存在你的帳戶。</span><span>訪客不會留下貓幣和紀錄，</span><span>也不能逛商城。</span></span> <a href="../privacy/">隱私說明</a></p>
     <noscript>請開啟瀏覽器的 JavaScript，才能登入和玩遊戲。</noscript>
   </main>
 </body>

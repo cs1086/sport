@@ -1,6 +1,6 @@
 // 玩家的進度存在貓哥體育的 Firebase：Google 登入換成 Firebase 的通行證，再用通行證讀寫自己那一份。
 // 只呼叫 Google 公開的網路介面，不必多下載 Firebase 的程式庫。
-import { TICKET } from './session.js?v=1'
+import { TICKET } from './session.js?v=2'
 
 const DATA = 'https://firestore.googleapis.com/v1/projects/maoge-baseball-cs1086/databases/(default)/documents'
 const DOCS = DATA.slice(DATA.indexOf('projects/'))

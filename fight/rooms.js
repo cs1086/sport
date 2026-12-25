@@ -1,6 +1,6 @@
-import { createGame, step } from './sim.js?v=10'
+import { createGame, step } from './sim.js?v=11'
 
-import { roster, isFighter } from './roster.js?v=10'
+import { roster, isFighter } from './roster.js?v=11'
 
 // 商城造型只檢查格式；有哪些商品、能不能穿，由各玩家的瀏覽器再判斷。
 const LOOK_ID = /^[mf]-[a-z]{2,8}-[a-z]{2,14}-[a-z]{2,12}$/
@@ -10,7 +10,11 @@ export function cleanLook(look) {
   const o = [...new Set(look.o.filter(id => typeof id === 'string' && LOOK_ID.test(id)))].slice(0, 14)
   return { g: look.g === 'f' ? 'f' : 'm', s: small(look.s, 16), h: small(look.h, 16), c: small(look.c, 16), e: small(look.e, 16), o }
 }
-const withLook = (profile, look) => look ? { ...profile, look } : profile
+// 房間裡每個人都看得到的造型和訪客標籤。之後的更新沒帶到就沿用原本的。
+function dress(profile, m, was) {
+  const look = cleanLook(m.look) ?? was?.look
+  return { ...profile, ...(look && { look }), ...((m.guest === true || was?.guest) && { guest: true }) }
+}
 const buttons = ['up', 'down', 'dash', 'punch', 'kick', 'special', 'super']
 
 function input(message) {
@@ -107,7 +111,7 @@ export function createRooms(generateCode) {
       ws.room = room
       room.slots[1] = ws
     }
-    ws.profile = withLook({ character, ready: false }, cleanLook(message.look))
+    ws.profile = dress({ character, ready: false }, message)
     notify(ws.room)
   }
 
@@ -132,7 +136,7 @@ export function createRooms(generateCode) {
     if (type !== 'profile') return
     if (!isFighter(character) || typeof ready !== 'boolean') return error(ws, '請確認角色與準備狀態')
     if (character === room.slots[1 - index]?.profile.character) return error(ws, '對手已選擇這個角色')
-    ws.profile = withLook({ character, ready }, cleanLook(message.look) ?? ws.profile.look)
+    ws.profile = dress({ character, ready }, message, ws.profile)
     notify(room)
     if (room.slots.every(player => player?.profile.ready)) start(room)
   }

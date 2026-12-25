@@ -1,9 +1,9 @@
 // 3D 配件：帽子、飾品、手套和球棒。頭部座標以兩眼中間為原點，球棒沿 +Y 從握把到棒頭。
-import { Shape, TAU, clamp, lerp, ease, shade, blend, starPath, heartPath, circlePath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=6'
+import { Shape, TAU, clamp, lerp, ease, shade, blend, starPath, heartPath, circlePath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=7'
 import * as T from 'three'
-import { scalp, armAt, torsoAt, BONE, REST } from './body3d.js?v=6'
-import { refit, shellAt } from './tailor.js?v=6'
-import { surface, panel, bow, ribbonBow, around, both, steps, grow, GOLD, INK, W } from './wear3d.js?v=6'
+import { scalp, armAt, torsoAt, BONE, REST } from './body3d.js?v=7'
+import { refit, shellAt } from './tailor.js?v=7'
+import { surface, panel, bow, ribbonBow, around, both, steps, grow, GOLD, INK, W } from './wear3d.js?v=7'
 
 // 這些帽子不壓住頭髮，髮量照常顯示。
 export const OPEN_HATS = ['headband', 'hairband', 'catears', 'bunny', 'bow', 'tiara', 'flowercrown', 'horns', 'visor', 'crown', 'minitop']

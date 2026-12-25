@@ -1,7 +1,7 @@
-import { DRILLS, drillBest, dailyTrack } from './drills.mjs?v=sport49'
-import { datestring } from './career.mjs?v=sport49'
-import { PITCHES } from './game.mjs?v=sport49'
-import { symbol, safe } from './career-ui.js?v=sport49'
+import { DRILLS, drillBest, dailyTrack } from './drills.mjs?v=sport50'
+import { datestring } from './career.mjs?v=sport50'
+import { PITCHES } from './game.mjs?v=sport50'
+import { symbol, safe } from './career-ui.js?v=sport50'
 const $=s=>document.querySelector(s)
 const name=type=>PITCHES[type]?.name||'直球'
 const delta=v=>v==null?'—':(v>0?'+':'')+v+' ms'
@@ -12,7 +12,7 @@ function weekly(d){
     <div aria-hidden="true">${d.week.map(active=>'<i class="'+(active?'hit-day':'')+'"></i>').join('')}</div>
     <span>今天 ${d.current?.rounds||0} 回</span></div>`
 }
-export function drillMenu(storage,goal=null){
+export function drillMenu(storage,goal=null,visitor=false){
   const day=datestring(),best=drillBest(storage,'daily',day).best
   const track=dailyTrack(storage,day)
   return `<section class="daily-cage">
@@ -34,7 +34,7 @@ export function drillMenu(storage,goal=null){
   </div>
   <button class="recap-button" id="drillBat">${symbol('ball')} 開始打擊</button>
   <h3>控球挑戰</h3><p>${guide('pitch')}</p><button class="recap-button" id="drillControl">${symbol('flash')} 挑戰十次出手</button>
-  <p>練習獨立計分，不會覆蓋比賽進度。完成一場比賽即可累積生涯經驗。</p>`
+  <p>${visitor?'訪客的練習成績不會留下，登入後才會記下每天的最佳紀錄。':'練習獨立計分，不會覆蓋比賽進度。完成一場比賽即可累積生涯經驗。'}</p>`
 }
 export function bindDrills(begin){
   $('#drillDaily').onclick=()=>begin({kind:'daily',day:datestring()})
@@ -96,7 +96,7 @@ export function bindChallenge(d){
     card.disabled=true
     where.textContent='正在製作圖卡…'
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport49')
+      const {openCard}=await import('./challenge-card.js?v=sport50')
       await openCard(d,url,message,card)
       where.textContent=''
     }catch{

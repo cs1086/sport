@@ -25,7 +25,7 @@ a{color:inherit}
 @keyframes slide{from{transform:skewX(-9deg) translateY(var(--from,-100%))}}
 
 main{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;
-  padding:46svh 24px max(5.5svh,24px,env(safe-area-inset-bottom))}
+  padding:30svh 24px max(5.5svh,24px,env(safe-area-inset-bottom))}
 .logo{display:flex;align-items:center;gap:10px;font:900 24px/1.12 var(--heavy);letter-spacing:-.04em;text-align:left}
 .logo img{width:2.2em;filter:drop-shadow(0 0 12px #ffce2380)}
 .logo div{transform:skewX(-9deg)}
@@ -49,10 +49,13 @@ button,#outside{font:inherit;cursor:pointer;touch-action:manipulation;border-rad
 #address{width:min(100%,420px);height:46px;padding:0 14px;border-radius:12px;border:1.5px solid #ffffff4d;background:#0008;color:inherit;font:500 15px/1 system-ui,sans-serif}
 button:focus-visible,a:focus-visible{outline:3px solid #6fb3ff;outline-offset:4px}
 button:active,#outside:active{transform:scale(.97)}
+/* 訪客不登入直接玩 */
+#guest{margin-top:14px;height:50px;padding:0 34px;background:#ffffff14;color:inherit;border:1.5px solid #ffffff4d;font-size:17px;font-weight:700}
+#guest:disabled{opacity:.5;cursor:default}
 .note{margin-top:18px;font-size:14px;font-weight:500;color:var(--muted);max-width:40em}
 .note a{white-space:nowrap;text-underline-offset:3px}
 noscript{margin-top:18px;color:var(--gold)}
-.in #google,.in .note{visibility:hidden}
+.in #google,.in #guest,.in .note{visibility:hidden}
 
 /* 帳號和這個瀏覽器各有一份進度時的選擇 */
 #saves:empty{display:none}
@@ -63,18 +66,18 @@ noscript{margin-top:18px;color:var(--gold)}
 #saves p{font-size:15px;color:#e4e7ee}
 #saves small{font-size:13px;color:var(--muted)}
 #saves p span{display:inline-block}
-.choose #google,.choose .note{display:none}
+.choose #google,.choose #guest,.choose .note{display:none}
 .choose main{padding-top:24px}
 
 @media(hover:hover){
   #google:not(:disabled):hover,#outside:hover{transform:translateY(-2px);box-shadow:0 16px 40px -8px #ffce2388}
-  #copy:hover{background:#ffffff26}
+  #copy:hover,#guest:not(:disabled):hover{background:#ffffff26}
   #saves button:hover{transform:translateY(-3px);border-color:var(--gold)}
 }
 
 /* 直式手機：分格改成橫列 */
 @media(max-aspect-ratio:1/1){
-  .wall{inset:-4.4vw 0 41svh;grid-template-columns:none;grid-template-rows:repeat(5,1fr);gap:7px}
+  .wall{inset:-4.4vw 0 48svh;grid-template-columns:none;grid-template-rows:repeat(5,1fr);gap:7px}
   .wall div{transform:skewY(-5deg);animation-name:slide-row}
   .wall img{width:100%;height:calc(100% + 9vw);margin:-4.5vw 0 0;object-position:50% var(--y);transform:skewY(5deg)}
   .wall div:nth-child(1){--y:12%}
@@ -83,9 +86,10 @@ noscript{margin-top:18px;color:var(--gold)}
   .wall div:nth-child(4){--y:20%}
   .wall div:nth-child(5){--y:16%}
   .wall:after{inset:0 0 -12vw;background:linear-gradient(0deg,var(--bg) 9vw,transparent 34%)}
-  main{padding-top:58svh}
+  main{padding-top:50svh}
   @keyframes slide-row{from{transform:skewY(-5deg) translateX(var(--from,-100%))}}
 }
+@media(max-aspect-ratio:1/1) and (min-width:600px){.wall{bottom:41svh}}
 @media(max-aspect-ratio:1/1) and (max-height:700px){
   .wall{bottom:52svh}
   .wall div:nth-child(1){--y:3%}
@@ -96,7 +100,12 @@ noscript{margin-top:18px;color:var(--gold)}
   #lead{font-size:15px;line-height:1.5}
   #google,.away{margin-top:16px}
   #google,#outside,#copy{height:52px;font-size:17px;padding-inline:22px}
+  #guest{margin-top:12px;height:46px;font-size:16px}
   .note{margin-top:14px;font-size:13px;line-height:1.5}
+}
+@media(max-aspect-ratio:1/1) and (max-height:600px){
+  .wall{bottom:58svh}
+  main{padding-top:37svh}
 }
 /* 窄畫面的進度一份一列：左邊是名稱和貓幣，右邊是日期和其他數字。 */
 @media(max-width:720px) and (max-aspect-ratio:1/1),(max-width:720px) and (min-height:521px){
@@ -124,8 +133,9 @@ noscript{margin-top:18px;color:var(--gold)}
   #lead{font-size:15px;line-height:1.5}
   #google,.away{margin-top:14px}
   #google,#outside,#copy{height:48px;font-size:17px;padding-inline:22px}
+  #guest{margin-top:10px;height:42px;font-size:16px}
   #problem{margin-top:10px;padding:7px 14px;font-size:14px;line-height:1.45}
-  .note{margin-top:12px;font-size:12.5px;line-height:1.5}
+  .note{margin-top:11px;font-size:12.5px;line-height:1.5}
   /* 選進度時用整個寬度，卡片才排得下。 */
   .choose .wall{inset:0 -9svh;opacity:.22}
   .choose main{width:auto;margin:0;padding:12px max(20px,env(safe-area-inset-right)) 12px max(20px,env(safe-area-inset-left))}

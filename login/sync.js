@@ -1,9 +1,10 @@
 // 進度跟著 Google 帳號走。每一頁開場前先看雲端有沒有新的進度，玩的時候有變動就存上去。
-import { clear, read } from './session.js?v=1'
-import { dropTicket, load, peek, renew, store } from './cloud.js?v=1'
-import { SAVE, crowded, leave, pending, sending, spares, state, stored, swap, take, unsent } from './saves.js?v=1'
+import { clear, leaveGuest, read } from './session.js?v=2'
+import { dropTicket, load, peek, renew, store } from './cloud.js?v=2'
+import { SAVE, crowded, leave, pending, sending, spares, state, stored, swap, take, unsent } from './saves.js?v=2'
 
 export const me = read()
+if (me) leaveGuest()
 const box = localStorage
 const wait = ms => new Promise(done => setTimeout(done, ms))
 // 別的分頁可能已經登出或換人，每次等完網路都要再確認。

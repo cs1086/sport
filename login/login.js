@@ -1,17 +1,17 @@
-import { clientId } from './config.js?v=1'
-import { read, save, target, attempt, request, answer, insideApp, outside } from './session.js?v=1'
-import { signIn, load } from './cloud.js?v=1'
-import { arrive, choices, offer, state, swap } from './saves.js?v=1'
-import { pack, unpack } from './carry.js?v=1'
+import { clientId } from './config.js?v=2'
+import { read, save, target, attempt, request, answer, insideApp, outside, enterAsGuest } from './session.js?v=2'
+import { signIn, load } from './cloud.js?v=2'
+import { arrive, choices, offer, state, swap } from './saves.js?v=2'
+import { pack, unpack } from './carry.js?v=2'
 
 const $ = id => document.getElementById(id)
 const page = location.origin + location.pathname.replace(/index\.html$/, ''), root = new URL('../', page).href
 const WAIT = 'sport.login.wait', CARRY = 'sport.login.carry' // 去 Google 的這段時間，記著要回哪一頁、從 LINE 帶來什麼。
 const query = new URLSearchParams(location.search), agent = navigator.userAgent
 const app = insideApp(agent, navigator.standalone)
-const names = { baseball: '棒球', basketball: '籃球', soccer: '足球', volleyball: '排球', fight: '貓哥格鬥', shop: '貓哥商城' }
+const names = { baseball: '棒球', basketball: '籃球', soccer: '足球', volleyball: '排球', fight: '貓哥格鬥' }, SHOP = root + 'shop/'
 const messages = {
-  cancelled: '你取消了登入。要登入才能玩，再按一次就好。',
+  cancelled: '你取消了登入。再按一次就能登入，也可以先用訪客試玩。',
   stale: '這次登入隔太久了，請再按一次。',
   refused: 'Google 沒有完成登入，請再試一次。',
   blocked: '瀏覽器擋住了網站資料，沒辦法記住登入。請離開無痕模式或允許 Cookie，再重新整理。',
@@ -33,16 +33,17 @@ function welcome(to) {
   const room = url.searchParams.get('room')?.trim().toUpperCase()
   if (sport && /^[A-Z0-9]{4,8}$/.test(room ?? '')) {
     $('title').textContent = `朋友約你打${sport.replace('貓哥', '')}`
-    write('lead', `登入後直接進房間 ${room}。`)
-  } else if (sport) write('lead', `登入後直接進入${sport}。`)
+    write('lead', `登入或訪客試玩，都會直接進房間 ${room}。`)
+  } else if (to.startsWith(SHOP)) write('lead', '商城要登入才能逛，訪客會先回大廳。')
+  else if (sport) write('lead', `登入或訪客試玩，都會直接進入${sport}。`)
 }
 // App 的內建瀏覽器不能登入，改請手機的瀏覽器打開。
 async function leaveApp(to) {
   const bag = app === 'LINE' ? await pack(localStorage).catch(() => '') : ''
   const link = outside(page + '?to=' + encodeURIComponent(to.slice(location.origin.length)), agent) + (bag ? '#carry=' + bag : '')
   $('title').textContent = '請用瀏覽器開啟'
-  write('lead', `${app} 裡面不能用 Google 登入。用手機的瀏覽器打開就能玩${bag ? '，貓幣、衣服和球員會一起帶過去' : ''}。`)
-  write('note', '沒有反應的話，點畫面上的「⋯」選單，選擇用瀏覽器開啟。')
+  write('lead', `${app} 裡面不能用 Google 登入。用手機的瀏覽器打開就能登入${bag ? '，貓幣、衣服和球員會一起帶過去' : ''}。`)
+  write('note', '沒有反應的話，點畫面上的「⋯」選單，選擇用瀏覽器開啟。訪客試玩不會留下貓幣和紀錄，也不能逛商城。')
   $('google').hidden = true
   $('outside').href = link
   document.querySelector('.away').hidden = false
@@ -121,6 +122,11 @@ function ready(problem) {
   say(usable ? messages[problem] : messages.blocked)
   $('google').disabled = !usable || !clientId
 }
+$('guest').disabled = !usable
+$('guest').addEventListener('click', () => {
+  enterAsGuest()
+  location.replace(to.startsWith(SHOP) ? root : to)
+})
 $('google').addEventListener('click', async () => {
   if (!navigator.onLine) return say(messages.offline)
   const wait = await attempt(to)

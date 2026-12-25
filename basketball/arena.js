@@ -1,7 +1,7 @@
 import * as T from 'three'
-import {createCourt} from './game/court.js?v=sport10'
-import {createPlayers} from './game/players.js?v=sport10'
-import {roster} from './game/roster.js?v=sport10'
+import {createCourt} from './game/court.js?v=sport11'
+import {createPlayers} from './game/players.js?v=sport11'
+import {roster} from './game/roster.js?v=sport11'
 
 const clamp = (n,lo,hi)=>Math.min(hi,Math.max(lo,n))
 const floorLayer = 1

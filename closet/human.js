@@ -1,7 +1,7 @@
 // 真人模組：身體、臉、眼睛、頭髮的模型與材質。素材由 scripts/human 離線烘焙。
 import * as T from 'three'
-import { HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=6'
-import { unpack, sparse } from './unpack.js?v=6'
+import { HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=7'
+import { unpack, sparse } from './unpack.js?v=7'
 
 const at = name => new URL('./human/' + name, import.meta.url).href
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t
@@ -51,20 +51,35 @@ export const light = { rim: { value: new T.Color(.3, .3, .32) } }
 // 貼圖裡臉頰和身體的平均色（線性），換膚色時先除掉再乘上目標膚色。
 // 商城色票是卡通色，這裡換成同深淺的真人膚色。
 export const FLESH = ['#efd3c3', '#e3b99f', '#d2a081', '#b67e5d', '#8a583e', '#593a2b']
-const MEAN = { m: [.57, .359, .293], f: [.603, .383, .332] }, BODY = [.64, .665, .665]
+const MEAN = { m: [.57, .359, .293], f: [.621, .394, .316] }
+export const BODY = [.64, .665, .665]
 export const skinTone = look => new T.Color(FLESH[look.s] ?? FLESH[1])
+
+// 把 three 的直接光照換成皮膚用的：紅光散得比較遠，明暗交界變柔；反光分成鈍、銳兩層。
+// r183 和 r187 的這段寫法不同，所以只認每一行的開頭。
+export function skinLights() {
+  let code = T.ShaderChunk.lights_physical_pars_fragment, hits = 0
+  code = code.replace(/reflectedLight\.directSpecular \+= irradiance \* ([^;]+);/, (_, lobe) => { hits++; return `
+    PhysicalMaterial oily = material; oily.roughness = max( material.roughness * .66, .3 );
+    reflectedLight.directSpecular += irradiance * skinGloss * ( .72 * ${lobe} + .26 * BRDF_GGX( directLight.direction, geometryViewDir, geometryNormal, oily ) );` })
+  code = code.replace(/reflectedLight\.directDiffuse \+= irradiance \* ([^;]+);/, (_, lobe) => { hits++; return `
+    vec3 skinNL = vec3( dot( mix( geometryNormal, skinSoft, .85 ), directLight.direction ), dot( mix( geometryNormal, skinSoft, .5 ), directLight.direction ), dot( mix( geometryNormal, skinSoft, .3 ), directLight.direction ) );
+    reflectedLight.directDiffuse += clamp( ( skinNL + skinWrap ) / ( 1. + skinWrap ), 0., 1. ) * directLight.color * ${lobe};` })
+  if (hits !== 2) console.error('three.js 的光照寫法改了，皮膚材質要更新')
+  return 'vec3 skinSoft,skinWrap;float skinGloss;\n' + code
+}
 
 // photo 給電腦球員用：臉上貼每個人自己的照片。照片上的眼睛、鼻子、嘴和下巴各在第幾個
 // 像素，對到臉上同一個位置。
 export function skinMaterial(look, photo) {
   const g = look.g === 'f' ? 'f' : 'm', tone = photo ? new T.Color(photo.tone) : skinTone(look), hair = new T.Color(photo ? photo.hair : (HAIR_COLORS[look.c] ?? HAIR_COLORS[0])[1])
   // 皮膚材質同膚色、同髮色的人共用。
-  const uniforms = { face: { value: texture(`face-${g}.webp`) }, tone: { value: tone }, faceMean: { value: new T.Vector3(...MEAN[g]) }, bodyMean: { value: new T.Vector3(...BODY) }, hairTint: { value: hair }, bare: { value: hairName(look) === BUZZ ? .035 : .008 }, mgRim: light.rim, dark: { value: 1 - clamp((tone.r + tone.g + tone.b) / 3 / .55) } }
+  const uniforms = { face: { value: texture(`face-${g}.webp`) }, tone: { value: tone }, faceMean: { value: new T.Vector3(...MEAN[g]) }, bodyMean: { value: new T.Vector3(...BODY) }, hairTint: { value: hair }, bare: { value: hairName(look) === BUZZ ? .035 : .008 }, bright: { value: (tone.r * .3 + tone.g * .59 + tone.b * .11) / .318 }, mgRim: light.rim, dark: { value: 1 - clamp((tone.r + tone.g + tone.b) / 3 / .55) } }
   if (photo) {
     const { cx, eye, span, nose, mouth, chin, marks, at, sheet, map } = photo, k = span / at[0]
     Object.assign(uniforms, { face: { value: map }, faceMean: { value: new T.Vector3(tone.r, tone.g, tone.b) }, dark: { value: 0 }, bare: { value: .035 }, spot: { value: new T.Vector4(cx, eye, k, span * 2.12) }, drop: { value: new T.Vector3(nose - eye, mouth - eye, chin - eye) }, marks: { value: new T.Vector4(marks.nose, marks.mouth, marks.chin, at[1]) }, sheet: { value: new T.Vector2(...sheet) } })
   }
-  const m = new T.MeshPhysicalMaterial({ map: texture('skin.webp'), normalMap: texture('skin-n.webp', { srgb: false }), roughness: .52, clearcoat: .18, clearcoatRoughness: .42 })
+  const m = new T.MeshPhysicalMaterial({ map: texture('skin.webp'), normalMap: texture('skin-n.webp', { srgb: false }), ...photo ? { roughness: .52, clearcoat: .18, clearcoatRoughness: .42 } : { roughness: .54, ior: 1.42 } })
   m.normalScale.setScalar(.55)
   if (photo) m.defines.PHOTO = ''
   m.onBeforeCompile = shader => {
@@ -79,9 +94,10 @@ export function skinMaterial(look, photo) {
         #endif`)
       .replace('#include <common>', '#include <common>\nattribute vec2 faceUv;attribute vec4 facial;attribute vec3 tint;attribute float tuck;varying vec2 vFace;varying vec4 vFacial;varying vec3 vTint;varying vec3 vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed-=normal*tuck*.009;vFace=faceUv;vFacial=facial;vTint=tint;vRest=position;\n#ifdef PHOTO\nvFace=photoUv(position);\n#endif')
+    if (!photo) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', skinLights())
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D face;uniform vec3 tone,faceMean,bodyMean,hairTint,mgRim;uniform float dark,bare;varying vec2 vFace;varying vec4 vFacial;varying vec3 vTint;varying vec3 vRest;
+        uniform sampler2D face;uniform vec3 tone,faceMean,bodyMean,hairTint,mgRim;uniform float dark,bare,bright;varying vec2 vFace;varying vec4 vFacial;varying vec3 vTint;varying vec3 vRest;
         float hsH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
         float hsN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hsH(i),hsH(i+vec3(1,0,0)),f.x),mix(hsH(i+vec3(0,1,0)),hsH(i+vec3(1,1,0)),f.x),f.y),mix(mix(hsH(i+vec3(0,0,1)),hsH(i+vec3(1,0,1)),f.x),mix(hsH(i+vec3(0,1,1)),hsH(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
       .replace('#include <map_fragment>', `
@@ -104,16 +120,30 @@ export function skinMaterial(look, photo) {
         #ifdef PHOTO
         roughnessFactor=mix(roughnessFactor,.16,vFacial.y); // 眼球是濕的
         #endif`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        #ifndef PHOTO
+          // 深膚色的底色暗，同樣的反光會顯得像沾了粉，所以減弱；頭皮上的短髮不反光。
+          skinSoft=normalize(vNormal);skinWrap=vec3(.4,.2,.14)*(1.-scalpMask);skinGloss=mix(.85,.35,scalpMask)*mix(.45,1.,smoothstep(.25,.8,bright))*mix(.7,1.,faceMask);
+        #endif`)
       .replace('#include <opaque_fragment>', `
         vec3 sv=normalize(vViewPosition);float facing=saturate(dot(normal,sv)),edge=1.-facing;
         // 光線在皮膚底下散開：明暗交界帶偏紅，暗部不會死黑。
         #if NUM_DIR_LIGHTS > 0
-          float sl=dot(normal,directionalLights[0].direction);
-          vec3 bleed=vec3(.34,.105,.055)*exp(-sl*sl*5.2)*smoothstep(-.55,.3,sl);
-          outgoingLight+=diffuseColor.rgb*bleed*directionalLights[0].color*.3*(1.-scalpMask);
+          #ifdef PHOTO
+            float sl=dot(normal,directionalLights[0].direction);
+            vec3 bleed=vec3(.34,.105,.055)*exp(-sl*sl*5.2)*smoothstep(-.55,.3,sl)*.3;
+          #else
+            float sl=dot(skinSoft,directionalLights[0].direction);
+            vec3 bleed=vec3(.3,.07,.03)*exp(-sl*sl*7.)*.16;
+          #endif
+          outgoingLight+=diffuseColor.rgb*bleed*directionalLights[0].color*(1.-scalpMask);
         #endif
         outgoingLight+=diffuseColor.rgb*vec3(.085,.05,.04)*(1.-scalpMask);
+        #ifdef PHOTO
         outgoingLight+=mgRim*mix(vec3(.8,.7,.66),diffuseColor.rgb,.5)*edge*edge*edge*.7;
+        #else
+        outgoingLight+=mgRim*mix(vec3(.8,.7,.66),diffuseColor.rgb,.6)*edge*edge*edge*.3;
+        #endif
         #include <opaque_fragment>`)
   }
   m.customProgramCacheKey = () => 'human-skin' + (photo ? '-photo' : '')
@@ -142,13 +172,23 @@ export function eyeMaterial(look, body, iris) {
   return m
 }
 
+// 帽簷底下的眼睛照不到整片天空，不然白天的黑眼珠會變藍。
+export function dryEye(m) {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey()
+  m.onBeforeCompile = shader => { before(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=.2;clearcoatSpecularIndirect*=.12;') }
+  m.customProgramCacheKey = () => key + '-dry'
+  return m
+}
+
 // 髮片：貼圖只有明暗，顏色由髮色決定；高光沿著髮流移動。
 export function hairMaterial(look, map) {
   const tint = new T.Color((HAIR_COLORS[look.c] ?? HAIR_COLORS[0])[1])
   // 純黑在球場燈光下會糊成一片，留一點底色才看得到髮絲。
   tint.r = Math.max(tint.r, .021); tint.g = Math.max(tint.g, .017); tint.b = Math.max(tint.b, .016)
   const uniforms = { mgRim: light.rim, crown: { value: new T.Vector3(0, 1.86, -.02) }, sway: { value: new T.Vector2() } }
-  const m = new T.MeshPhysicalMaterial({ map, color: tint, vertexColors: true, roughness: .62, side: T.DoubleSide, alphaToCoverage: true })
+  const m = new T.MeshPhysicalMaterial({ map, color: tint, vertexColors: true, roughness: .7, side: T.DoubleSide, alphaToCoverage: true,
+    // 髮絲邊緣的透明度只決定蓋住幾個取樣點，不寫進畫布，不然網頁底色會從縫裡透出來變成一條條淺線。
+    blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor })
   m.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 crown;uniform vec2 sway;varying vec3 vStrand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat loose=clamp((1.66-position.y)/.34,0.,1.);transformed.xz+=sway*loose*loose;').replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -164,11 +204,11 @@ export function hairMaterial(look, map) {
         // 縮小時補回變薄的髮絲，邊緣交給多重取樣抹平。
         vec2 texel=vMapUv*vec2(textureSize(map,0));float mip=max(0.,.5*log2(max(dot(dFdx(texel),dFdx(texel)),dot(dFdy(texel),dFdy(texel)))));
         float cover=lock.a*(1.+mip*.25);diffuseColor.a=saturate((cover-.3)/max(fwidth(cover),.06)+.5);if(diffuseColor.a<.05)discard;
-        float strandTone=lock.r*vColor.r*1.2;
+        float strandTone=min(lock.r,mix(.5,1.,smoothstep(.3,.95,lock.a)))*vColor.r*1.2;
         diffuseColor.rgb*=.3+1.5*strandTone*strandTone+.25*strandTone;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         // 貼圖的明暗當成髮絲起伏，讓光線在每一束上斷開。
-        float near=1.-smoothstep(.2,2.2,mip);
+        float near=(1.-smoothstep(.2,2.2,mip))*smoothstep(.55,.95,lock.a);
         if(near>.01){
           vec2 px=1.5/vec2(textureSize(map,0));float hu=texture2D(map,vMapUv+vec2(px.x,0.)).r-texture2D(map,vMapUv-vec2(px.x,0.)).r,hw=texture2D(map,vMapUv+vec2(0.,px.y)).r-texture2D(map,vMapUv-vec2(0.,px.y)).r;
           vec3 q0=dFdx(vViewPosition),q1=dFdy(vViewPosition);vec2 s0=dFdx(vMapUv),s1=dFdy(vMapUv);
@@ -181,7 +221,7 @@ export function hairMaterial(look, map) {
         #if NUM_DIR_LIGHTS > 0
           vec3 hl=directionalLights[0].direction,hh=normalize(hl+hv);float th=dot(st,hh),lit=saturate(dot(normal,hl)*.65+.35);
           float s1=pow(sqrt(max(0.,1.-th*th)),70.),th2=dot(normalize(st+normal*.2),hh),s2=pow(sqrt(max(0.,1.-th2*th2)),22.);
-          outgoingLight+=directionalLights[0].color*lit*strandTone*strandTone*(vec3(.032)*s1+(diffuseColor.rgb+vec3(.004))*.4*s2);
+          outgoingLight+=directionalLights[0].color*lit*strandTone*strandTone*(vec3(.026)*s1+(diffuseColor.rgb+vec3(.004))*.3*s2);
         #endif
         float hedge=1.-saturate(dot(normal,hv));
         outgoingLight+=mgRim*mix(vec3(.12),diffuseColor.rgb,.7)*hedge*hedge*.7;
@@ -213,7 +253,8 @@ const shared = g => { g.userData.shared = true; return g }
 export function bodyParts(body) {
   const { raw } = body, eye = part => { const p = raw[part], g = new T.BufferGeometry(); g.setAttribute('position', buffer(unpack(p.position), 3)); g.setAttribute('normal', buffer(Float32Array.from(unpack(p.normal), v => v / 127), 3)); g.setAttribute('uv', buffer(unpack(p.uv), 2)); g.setAttribute('color', buffer(Float32Array.from(unpack(p.color), v => v / 255 * 3), 3)); g.setIndex(buffer(unpack(p.index), 1)); return shared(g) }
   const liner = new T.BufferGeometry(), l = raw.liner, lp = unpack(l.position), close = sparse(l.blink, lp.length / 3)
-  liner.setAttribute('position', buffer(lp, 3)); liner.setAttribute('color', buffer(Float32Array.from(unpack(l.color), v => v / 255), 4)); liner.setIndex(buffer(unpack(l.index), 1))
+  // 女生的眼線淡一點，眼尾不拉長。
+  liner.setAttribute('position', buffer(lp, 3)); liner.setAttribute('color', buffer(Float32Array.from(unpack(l.color), (v, i) => v / 255 * (body.g === 'f' && i % 4 === 3 ? .95 * (1 - .55 * smooth(Math.abs(lp[(i - 3) / 4 * 3]) - body.eye[0], .0125, .019)) : 1)), 4)); liner.setIndex(buffer(unpack(l.index), 1))
   liner.morphTargetsRelative = true
   liner.morphAttributes.position = [1, -1].map(s => buffer(close.map((v, i) => Math.sign(lp[i - i % 3]) === s ? v : 0), 3))
   const t = raw.teeth, teeth = new T.BufferGeometry(), tp = unpack(t.position)
@@ -224,7 +265,7 @@ export function bodyParts(body) {
   const n = body.count, facial = new Float32Array(n * 4)
   for (let i = 0; i < n; i++) { facial[i * 4] = body.mask[i * 2]; facial[i * 4 + 1] = body.mask[i * 2 + 1]; facial[i * 4 + 2] = scalpAt(body, i) }
   const skin = { position: buffer(body.position, 3), normal: buffer(body.normal, 3), uv: buffer(body.uv, 2), faceUv: buffer(body.face, 2), tint: buffer(body.color, 3), facial: buffer(facial, 4) }
-  return { sclera: eye('sclera'), iris: eye('iris'), liner: shared(liner), teeth: shared(teeth), skin }
+  return { sclera: eye('sclera'), iris: gazing(eye('iris'), body.eye), liner: shared(liner), teeth: shared(teeth), skin }
 }
 // 離髮際線多遠（公尺，髮際線以內是正的），換成 0 到 1。
 export function scalpAt(body, i) {
@@ -286,8 +327,10 @@ export function skinDecal(mesh, body, fit, pose, ok, laid) {
 // 眼睛、睫毛、牙齒固定在頭骨上；頭髮有自己的骨架權重，長髮會跟著背。
 export function dressHead(look, { body, parts, hold, skinned, hatted, press }) {
   const head = hold('head'), add = (g, m, name) => { const mesh = new T.Mesh(g, m); mesh.name = name; mesh.frustumCulled = false; head.add(mesh); return mesh }
-  add(parts.sclera, eyeMaterial(look, body, false), 'sclera').receiveShadow = true
-  add(parts.iris, eyeMaterial(look, body, true), 'iris').receiveShadow = true
+  const white = dryEye(eyeMaterial(look, body, false)), color = dryEye(eyeMaterial(look, body, true))
+  white.color.multiplyScalar(1.6)
+  add(parts.sclera, white, 'sclera').receiveShadow = true
+  add(parts.iris, color, 'iris').receiveShadow = true
   const liner = add(parts.liner, linerMaterial(), 'liner')
   liner.renderOrder = 1
   const teeth = add(parts.teeth, teethMaterial(), 'teeth')
@@ -323,21 +366,50 @@ function teethMaterial() { if (!enamel) { enamel = new T.MeshPhysicalMaterial({ 
 
 // ---------- 表情 ----------
 
-const MOODS = { calm: {}, still: {}, blink: { blinkL: 1, blinkR: 1 }, happy: { smile: 1, jaw: .62, brow: .25, blinkL: .16, blinkR: .16 }, wink: { smile: .85, jaw: .2, brow: .2, blinkL: 1, blinkR: .08 } }
+// 眼球兩眼共用一個模型，轉動的角度很小，用左右、上下兩個位移代替旋轉。
+export function gazing(g, center) {
+  const P = g.attributes.position.array, turn = new Float32Array(P.length), lift = new Float32Array(P.length)
+  for (let i = 0; i < P.length; i += 3) { const x = P[i] - Math.sign(P[i]) * center[0], y = P[i + 1] - center[1], z = P[i + 2] - center[2]; turn[i] = z; turn[i + 2] = -x; lift[i + 1] = z; lift[i + 2] = -y }
+  g.morphTargetsRelative = true
+  g.morphAttributes.position = [buffer(turn, 3), buffer(lift, 3)]
+  return g
+}
+// 平常的神情：每 2 到 6 秒眨一次眼，偶爾連眨兩下；眼睛多半盯著前方，隔一陣子很快瞄一下旁邊。
+// 換視線常常伴隨眨眼，嘴角和眉頭慢慢地變，站著才不像假人。
+export function createMood(seed) {
+  let state = seed * 9301 + 49297
+  const random = () => { state = (state * 16807) % 2147483647; return state / 2147483647 }, now = { lid: 0, x: 0, y: 0, smile: 0, frown: 0 }, goal = { x: 0, y: 0 }
+  let blinkAt = -1, next = 0, twice = false, lookAt = 0
+  random()
+  return (t, dt) => {
+    if (blinkAt < 0 || t < blinkAt - 8) { blinkAt = t + 1 + 2 * random(); lookAt = t + random() }
+    if (t > lookAt) { const away = random() < .3; goal.x = (random() - .5) * (away ? .24 : .05); goal.y = (random() - .5) * (away ? .1 : .03); lookAt = t + (away ? .35 + .6 * random() : .8 + 2.2 * random()); if (away && random() < .35) blinkAt = Math.min(blinkAt, t) }
+    const b = t - blinkAt
+    // 閉得快、睜得慢。
+    now.lid = b < 0 ? 0 : b < .07 ? b / .07 : b < .1 ? 1 : Math.max(0, 1 - (b - .1) / .16) ** 1.5
+    if (b > .27) { twice = !twice && random() < .13; next = twice ? .08 : 2 + 4 * random(); blinkAt = t + next }
+    const k = 1 - Math.exp(-dt * 45)
+    now.x += (goal.x - now.x) * k; now.y += (goal.y - now.y) * k
+    now.smile = .22 + .16 * Math.sin(t * .37 + seed) + .08 * Math.sin(t * .91); now.frown = .3 + .3 * Math.sin(t * .29 + 2 + seed)
+    return now
+  }
+}
+
+const MOODS = { calm: {}, still: {}, blink: { blinkL: 1, blinkR: 1 }, happy: { smile: 1, jaw: 0, brow: .25, blinkL: .16, blinkR: .16 }, wink: { smile: .85, jaw: 0, brow: .2, blinkL: 1, blinkR: .08 } }
 const KEYS = ['blinkL', 'blinkR', 'jaw', 'smile', 'brow']
-export function expression(skin, root) {
-  const now = Object.fromEntries(KEYS.map(k => [k, 0])), find = name => { let m = null; root.traverse(o => { if (o.name === name) m = o }); return m }, liner = find('liner'), teeth = find('teeth'), sways = [], spring = { x: 0, z: 0, vx: 0, vz: 0 }
+export function expression(skin, root, seed = 1) {
+  const now = Object.fromEntries(KEYS.map(k => [k, 0])), find = name => { let m = null; root.traverse(o => { if (o.name === name) m = o }); return m }, liner = find('liner'), teeth = find('teeth'), iris = find('iris'), live = createMood(seed), sways = [], spring = { x: 0, z: 0, vx: 0, vz: 0 }
   root.traverse(o => { if (o.name === 'hair') sways.push(o.material.userData.sway) })
   skin.updateMorphTargets()
   return {
     update(mood, time, dt) {
       const goal = MOODS[mood] ?? MOODS.calm, k = dt > 0 ? 1 - Math.exp(-dt * 11) : 1
-      // 眨眼：閉得快、睜得慢。
-      const beat = time * .27 % 1 * 3.7, blink = mood === 'still' ? 0 : smooth(beat, 0, .06) * (1 - smooth(beat, .09, .22))
+      const own = live(time, dt), alive = mood === 'still' ? 0 : 1, blink = own.lid * alive
       for (const key of KEYS) { now[key] += ((goal[key] ?? 0) - now[key]) * k }
       const L = Math.max(now.blinkL, blink), R = Math.max(now.blinkR, blink), w = skin.morphTargetInfluences
-      w[0] = L; w[1] = R; w[2] = now.jaw; w[3] = now.smile; w[4] = now.brow
+      w[0] = L; w[1] = R; w[2] = now.jaw; w[3] = Math.max(now.smile, own.smile * .5 * alive); w[4] = now.brow
       if (liner) { liner.morphTargetInfluences[0] = L; liner.morphTargetInfluences[1] = R }
+      if (iris) { iris.morphTargetInfluences[0] = own.x * alive; iris.morphTargetInfluences[1] = own.y * alive }
       if (teeth) { teeth.visible = now.jaw > .06; teeth.morphTargetInfluences[0] = now.jaw }
     },
     // 髮尾像彈簧一樣慢半拍跟上來。

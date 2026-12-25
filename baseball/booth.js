@@ -1,6 +1,6 @@
-import { plateCalls } from './calls.js?v=sport49'
-import { ANNOUNCERS } from './announcers.js?v=sport49'
-import { venue, VENUES } from './venues.mjs?v=sport49'
+import { plateCalls } from './calls.js?v=sport50'
+import { ANNOUNCERS } from './announcers.js?v=sport50'
+import { venue, VENUES } from './venues.mjs?v=sport50'
 
 // One short field call per ruling. A steal may continue after that ruling.
 // Do not call a foul at contact, or repeat a call when the steal ends.
@@ -127,10 +127,10 @@ export function commentary(before, state, variant = false) {
 // The bat and the gloves go on when the talking is switched off.
 const struck = key => key === 'bat' || key === 'crush'
 const tracks = {
-  plate: './sound/plate.mp3?v=sport49',
-  stands: './sound/stands.mp3?v=sport49',
-  bat: './sound/crack.wav?v=sport49',
-  crush: './sound/crush.wav?v=sport49',
+  plate: './sound/plate.mp3?v=sport50',
+  stands: './sound/stands.mp3?v=sport50',
+  bat: './sound/crack.wav?v=sport50',
+  crush: './sound/crush.wav?v=sport50',
 }
 
 export function createBooth(context, output, musicBus) {

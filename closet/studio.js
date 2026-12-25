@@ -1,8 +1,8 @@
 // 攝影棚：把穿著造型的真人角色放在打好燈的小舞台上。商城試穿和炫耀卡共用。
 import * as T from 'three'
-import { prepare, isReady, createAvatar, printed } from './avatar.js?v=6'
-import { createWalker } from './opening.js?v=6'
-import { wornItems } from './wardrobe.js?v=6'
+import { prepare, isReady, createAvatar, printed } from './avatar.js?v=7'
+import { createWalker } from './opening.js?v=7'
+import { wornItems } from './wardrobe.js?v=7'
 
 const { sin, cos, min, max, PI } = Math
 const lerp = (a, b, t) => a + (b - a) * t
@@ -19,14 +19,14 @@ export function createStudio(canvas, { phone = false, still = false, onframe } =
   renderer.setClearColor(0, 0)
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(24, 1, .1, 30)
   // 主燈在左前上方、背後一盞冷色輪廓光、右側淡淡的補光。
-  const key = new T.DirectionalLight('#fff1de', 2.9), rim = new T.DirectionalLight('#bcd0ff', 2.3), side = new T.DirectionalLight('#ffc6e6', .7)
+  const key = new T.DirectionalLight('#fff1de', 2.6), rim = new T.DirectionalLight('#bcd0ff', 2.3), side = new T.DirectionalLight('#ffc6e6', .7)
   key.position.set(-2.4, 4.2, 3.6); key.target.position.set(0, .95, 0); key.castShadow = true
   key.shadow.mapSize.setScalar(phone ? 1024 : 2048); key.shadow.bias = -.0004; key.shadow.normalBias = .01; key.shadow.radius = 3
   Object.assign(key.shadow.camera, { left: -1.25, right: 1.25, top: 1.35, bottom: -1.2, near: 1, far: 9 })
   rim.position.set(2.4, 3, -3.4); side.position.set(3.4, 1.4, 2)
   const floor = new T.Mesh(new T.CircleGeometry(1.7, 48).rotateX(-PI / 2), new T.ShadowMaterial({ opacity: .42 }))
   floor.receiveShadow = true
-  scene.add(key, key.target, rim, side, new T.HemisphereLight('#e6e9ff', '#6c5566', 1.35), floor)
+  scene.add(key, key.target, rim, side, new T.HemisphereLight('#e6e9ff', '#8a7280', 1.75), floor)
 
   let walker = null, avatar = null, wearing = '', wanted = 0, raf = 0, last = 0, clock = 1.4, born = -9, flair = 3, spin = 0, turn = -.32, goal = null, close = 0, zoom = 0, visible = true, dead = false, seen = '', carry = null, slow = 0, level = 0, skip = false
   function stand(look) {

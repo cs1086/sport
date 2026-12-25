@@ -2,17 +2,17 @@
 // 身體、臉和頭髮來自 human.js，衣服由 tailor.js 裁成貼合真人的版型，
 // pose.js 把每種球類的動作轉成真人骨架。裙襬、披風、髮尾跟著移動擺動。
 import * as T from 'three'
-import { THEMES, wornItems, outfitValue, rankFor } from './wardrobe.js?v=6'
-import { Shape, V, TAU, clamp, lerp, ease, shade, themed, basics, decal, printed, stage, starPath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=6'
-import { BONE, REST, scalp } from './body3d.js?v=6'
-import { WEAR, Piece, coverage, both, steps, RAISE, SHAFT, OPEN_SHOES } from './wear3d.js?v=6'
-import { GEAR, OPEN_HATS, ironHand, hatPress } from './gear3d.js?v=6'
-import { GUARD } from './guard3d.js?v=6'
-import { Fit, GRID, ORIGIN } from './fit.js?v=6'
-import { Batch, pattern, cut, sew, hemTube, refit, pipe, pressOn, smoothNormals, mixWeights } from './tailor.js?v=6'
-import { region, foldAt, loadFolds } from './folds.js?v=6'
-import { Rigging, Pose } from './pose.js?v=6'
-import * as human from './human.js?v=6'
+import { THEMES, wornItems, outfitValue, rankFor } from './wardrobe.js?v=7'
+import { Shape, V, TAU, clamp, lerp, ease, shade, themed, basics, decal, printed, stage, starPath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=7'
+import { BONE, REST, scalp } from './body3d.js?v=7'
+import { WEAR, Piece, coverage, both, steps, RAISE, SHAFT, OPEN_SHOES } from './wear3d.js?v=7'
+import { GEAR, OPEN_HATS, ironHand, hatPress } from './gear3d.js?v=7'
+import { GUARD } from './guard3d.js?v=7'
+import { Fit, GRID, ORIGIN } from './fit.js?v=7'
+import { Batch, pattern, cut, sew, hemTube, refit, pipe, pressOn, smoothNormals, mixWeights } from './tailor.js?v=7'
+import { region, foldAt, loadFolds } from './folds.js?v=7'
+import { Rigging, Pose } from './pose.js?v=7'
+import * as human from './human.js?v=7'
 
 export { printed, stage }
 // 穿在外面、下襬蓋住皮帶的上衣。
@@ -904,7 +904,7 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
   }
   for (const s of aura.children) s.renderOrder = -1
 
-  const value = outfitValue(look), rank = rankFor(value, g), last = V(), move = V(), drift = V(), tmp = V(), thigh = V(), face = human.expression(skin, root)
+  const value = outfitValue(look), rank = rankFor(value, g), last = V(), move = V(), drift = V(), tmp = V(), thigh = V(), face = human.expression(skin, root, 1 + (look.s ?? 0) * 7 + (look.h ?? 0) * 13 + (look.c ?? 0) * 29)
   let rig = null, power = glow, moved = false, turn = 0, lastTurn = null, mood = 'calm', guarded = false
   const ANCHOR = { head: 'head', torso: 'spine_03', hips: 'pelvis', footL: 'foot_l', footR: 'foot_r' }
   // 大腿、膝蓋、腳踝的中心和粗細（肌肉偏前、小腿偏後），褲管、襪子和上面的皺褶都算進去，裙襬照這個避開雙腿。

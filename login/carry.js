@@ -1,6 +1,6 @@
 // 在 LINE 裡玩過的進度，存在 LINE 自己的瀏覽器裡，手機的瀏覽器讀不到。改用瀏覽器開啟時，
 // 把進度放在網址的 # 後面一起帶過去，登入後才存進帳號。這一段只留在手機上，不會送到放網頁的伺服器。
-import { collect, played } from './saves.js?v=1'
+import { collect, played } from './saves.js?v=2'
 
 const LIMIT = 60000 // 網址太長時，App 可能打不開。玩到滿的存檔大約 28,000 字。
 const through = async (bytes, transform) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(transform)).arrayBuffer())

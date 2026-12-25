@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {playerLook} from './players.js?v=sport49'
+import {playerLook} from './players.js?v=sport50'
 
 // All hues are specified in display sRGB. Shader math and light mixing stay
 // linear and the renderer applies one tone curve. Warm key against a cool fill at
@@ -224,9 +224,9 @@ export function createLights(scene,portrait,renderer,park,cardRenderer){
     fill.target.position.copy(key.target.position)
     // A soft key travels with the lens during a walk-up, so the outfit reads
     // even when the sun is behind the player. Same lamp, no shader rebuild.
-    if(mode==='entrance'||team){
+    if(close||team){
       onStage=true
-      fill.color.set(0xfff1de);fill.intensity=team?.95:1.75
+      fill.color.set(0xfff1de);fill.intensity=team?.95:mode==='entrance'?1.75:.85
       fill.target.position.copy(target)
       fill.position.set(cam.position.x+.4*(cam.position.z-target.z),cam.position.y+2.1,cam.position.z-.4*(cam.position.x-target.x))
     }else if(onStage){
