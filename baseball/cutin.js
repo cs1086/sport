@@ -12,11 +12,11 @@
 // it, slowing down before and pulling up after.
 //
 // Field metres: x to the right, y towards centre field.
-import {bag,fieldRuling,FIELD_SPEED,liveBallAt} from './game.mjs?v=sport47'
-import {stayInside} from './physics.mjs?v=sport47'
-import {moment} from './replay.js?v=sport47'
-import {AIR,airborne,catchAt,smooth,wayOf} from './outs.js?v=sport47'
-import {diveAt,diveLead,travelled,UPRIGHT} from './dive.js?v=sport47'
+import {bag,fieldRuling,FIELD_SPEED,liveBallAt} from './game.mjs?v=sport48'
+import {stayInside} from './physics.mjs?v=sport48'
+import {moment} from './replay.js?v=sport48'
+import {AIR,FULL,airborne,catchAt,smooth,wayOf} from './outs.js?v=sport48'
+import {diveAt,diveLead,travelled,UPRIGHT} from './dive.js?v=sport48'
 
 const {min,max,abs,hypot,floor,sin,cos,atan2,sqrt,sign,exp}=Math
 // Seconds shown ahead of the out, and how old a call may be to go back for it.
@@ -105,8 +105,9 @@ function planCatch(frames,call) {
   if(!f)return null
   if(f.lunge)return planDive(frames,call,f.lunge,ball,{path,start,ball,run})
   let leap=null
+  const rise=f.leap??FULL
   if(f.jump>.01) {
-    const was=frames[max(0,i-1)].players.find(p=>p.id===call.fielder)?.jump??0,half=sqrt(max(0,1-f.jump/airborne(.5)))/2
+    const was=frames[max(0,i-1)].players.find(p=>p.id===call.fielder)?.jump??0,half=sqrt(max(0,1-f.jump/rise))/2
     leap=call.at-AIR*(f.jump>=was?.5-half:.5+half)
   }
   // Nobody turns round for a ball that is there in the blink of an eye. They
@@ -129,7 +130,7 @@ function planCatch(frames,call) {
       let gx,gz,cost
       if(up) {
         // Stretched out, the glove is about two metres over the shoes.
-        const u=(t-leap)/AIR,miss=b.z-2.02-airborne(u)
+        const u=(t-leap)/AIR,miss=b.z-2.02-airborne(u,rise)
         if(u<.15||u>.85||b.z<2.1||abs(miss)>.3)continue
         gx=.1;gz=.24;cost=8*sq(miss)
       }else {
@@ -157,7 +158,7 @@ function planCatch(frames,call) {
   const high=leap==null?null:meet(true),low=meet(false),best=high&&!(high.cost>low?.cost+1.5)?high:low
   if(!best)return null
   if(best!==high)leap=null
-  return {...best,path,start,ball,run,leap,fast,speed}
+  return {...best,path,start,ball,run,leap,rise,fast,speed}
 }
 const glove={}
 const RUNUP=.7

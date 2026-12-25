@@ -1,12 +1,16 @@
+import {ALL_POINTS,PITCH_KEYS,TOP,pointsIn} from './abilities.mjs?v=sport48'
+import {BETA,BETA_SEASON,RANK_SEASON} from './season.mjs?v=sport48'
+export {PITCH_KEYS} from './abilities.mjs?v=sport48'
+export {BETA,BETA_SEASON,RANK_SEASON} from './season.mjs?v=sport48'
 // Currency is earned in the game, apart from the one gift below. Team
 // facilities have a separate budget.
-export const LEVEL_CAP=99, SKILL_CAP=20, PITCH_CAP=10
-export const PITCH_KEYS=['fast','curve','change','slider','sinker','split']
+export const LEVEL_CAP=99
 export const PITCH_PRICE=500, BREAKING_PRICE=100, POINT_PRICE=500
-export const MAX_BOUGHT=9*SKILL_CAP-(LEVEL_CAP-1)
-export const BETA=true, BETA_SEASON='beta1'
+// Points come with player levels only. Setting this puts them in the shop, and
+// back in the capsule machine.
+export const POINTS_FOR_SALE=false
+export const MAX_BOUGHT=ALL_POINTS-1
 export const GAME_LEVEL=BETA?'rookie':'standard'
-export const RANK_SEASON='standard1'
 export const ACTIVE_SEASON=BETA?BETA_SEASON:RANK_SEASON
 export const activeRanks=c=>BETA?c.betaRanked:c.ranked
 export const emptyRanks=(season=RANK_SEASON)=>({season,games:0,ab:0,h:0,hr:0,rbi:0,coins:0})
@@ -32,29 +36,29 @@ export function changeCoins(c,amount,ranked=true){
 }
 export const completionXP={1:55,3:150,6:300,9:480}
 export const completionCoins={1:120,3:240,6:340,9:420}
-export const xpNeeded=lv=>lv>=LEVEL_CAP?0:180+48*(lv-1)
-export const xpForLevel=lv=>180*(lv-1)+24*(lv-1)*(lv-2)
+// Every level takes 4.25 % more than the last one, from 180 XP on. The way to
+// the top is as long as it was when they went up by 48 each.
+const GROWTH=1.0425, ALL_XP=245784
+export const xpForLevel=lv=>Math.round(ALL_XP*(GROWTH**(lv-1)-1)/(GROWTH**(LEVEL_CAP-1)-1))
+export const xpNeeded=lv=>lv>=LEVEL_CAP?0:xpForLevel(lv+1)-xpForLevel(lv)
 export const validAmount=(n,cap=1e9)=>Number.isSafeInteger(n)&&n>=0&&n<=cap
 
+// One point comes with every player level, the first one included.
 export function progress(c){
-  let lv=1,left=c.xp
-  while(lv<LEVEL_CAP&&left>=xpNeeded(lv)){left-=xpNeeded(lv);lv++}
-  const spent=Object.values(c.skills).reduce((n,v)=>n+v,0)
-  const total=lv-1+(c.boughtPoints||0)
-  return {lv,left:lv===LEVEL_CAP?0:left+(c.inventory?.hundredths||0)/100,need:xpNeeded(lv),points:total-spent,total}
+  let lv=1
+  while(lv<LEVEL_CAP&&c.xp>=xpForLevel(lv+1))lv++
+  const total=lv+(c.boughtPoints||0)
+  return {lv,left:lv===LEVEL_CAP?0:c.xp-xpForLevel(lv)+(c.inventory?.hundredths||0)/100,need:xpNeeded(lv),
+    points:total-pointsIn(c.skills,c.pitches),total}
 }
 export function repertoire(raw){
-  return Object.fromEntries(PITCH_KEYS.map(k=>[k,validAmount(raw?.[k],PITCH_CAP)&&raw[k]?raw[k]:k==='fast'?1:0]))
+  return Object.fromEntries(PITCH_KEYS.map(k=>[k,validAmount(raw?.[k],TOP)&&raw[k]?raw[k]:k==='fast'?1:0]))
 }
 export function validRepertoire(r){
-  return !!r&&r.fast>=1&&PITCH_KEYS.every(k=>validAmount(r[k],PITCH_CAP))
+  return !!r&&r.fast>=1&&PITCH_KEYS.every(k=>validAmount(r[k],TOP))
 }
-export const pitchMultiplier=rank=>1+.05*(Math.min(PITCH_CAP,Math.max(1,rank||1))-1)
-export function priceForPitch(rank,type){
-  if(!validAmount(rank,PITCH_CAP-1))return Infinity
-  if(rank>0)return 400*rank
-  return type==='curve'||type==='slider'?BREAKING_PRICE:PITCH_PRICE
-}
+// Coins teach a pitch. Points make it better.
+export const priceForPitch=(rank,type)=>rank!==0?Infinity:type==='curve'||type==='slider'?BREAKING_PRICE:PITCH_PRICE
 // Check the exact rank that was displayed when the player confirmed. Another
 // open tab may already have made the purchase or spent the same coins.
 export function buyPitch(c,type,expected=c.pitches?.[type]){
@@ -66,7 +70,7 @@ export function buyPitch(c,type,expected=c.pitches?.[type]){
   return true
 }
 export function buyPoint(c,expected=c.boughtPoints){
-  if(!validAmount(c.boughtPoints,MAX_BOUGHT-1)||c.boughtPoints!==expected||
+  if(!POINTS_FOR_SALE||!validAmount(c.boughtPoints,MAX_BOUGHT-1)||c.boughtPoints!==expected||
     !validAmount(c.coins)||spendable(c)<POINT_PRICE)return false
   changeCoins(c,-POINT_PRICE)
   c.boughtPoints++

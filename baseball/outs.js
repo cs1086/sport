@@ -8,7 +8,7 @@
 // are metres in the chest's frame, from the middle of the hips: x to the
 // glove side, y up, z ahead; the glove is on the left and the rig mirrors a
 // left-hander. Hips and shoes are in the skeleton's frame.
-import {spline} from './stride.js?v=sport47'
+import {spline} from './stride.js?v=sport48'
 
 const {PI,sin,min,max,abs}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t
@@ -177,7 +177,7 @@ export function catchAt(t,{height=1.6,way='ball',speed=0,landed=null,side=0}={},
 // above 1 on the ground again, and height how far off the ground. The shoes
 // hang from the hips: the left one drives up and comes down first.
 export const AIR=.72,FULL=.85
-export const airborne=u=>u>0&&u<1?FULL*4*u*(1-u):0
+export const airborne=(u,height=FULL)=>u>0&&u<1?height*4*u*(1-u):0
 const LEAP=[-.18,0,.2,.45,.7,.9,1]
 const flying=table(LEAP,{
   y:[.83,.93,.965,.965,.95,.925,.9],lean:[.3,.13,.02,-.05,.02,.16,.24],yaw:[-.05,-.2,-.34,-.36,-.26,-.16,-.12],
@@ -187,9 +187,9 @@ const flying=table(LEAP,{
   fx:[.13,.12,.11,.12,.12,.12,.12],fy:[-.72,-.55,-.52,-.6,-.76,-.81,-.8],fz:[.1,.24,.24,.12,.1,.2,.24],fp:[.2,.35,.45,.55,.3,-.08,-.12],
   bx:[-.12,-.11,-.12,-.13,-.12,-.12,-.12],by:[-.72,-.76,-.79,-.74,-.72,-.78,-.76],bz:[-.12,-.24,-.32,-.36,-.26,-.12,-.12],bp:[.3,.95,1.15,1.05,.7,.35,.3],
 })
-export function leapAt(t,u,out={}) {
+export function leapAt(t,u,out={},height=FULL) {
   flying(clamp(u,-.18,1),out)
-  out.y+=airborne(u)
+  out.y+=airborne(u,height)
   out.fy+=out.y;out.by+=out.y
   // The glove is up in time, and brings the ball in on the way down.
   const up=smooth(u,-.12,.24),back=smooth(t,.05,.3)

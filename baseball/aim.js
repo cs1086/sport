@@ -1,7 +1,7 @@
 // Pointing at a pitch in a match. The ring follows the mouse, a finger or the
-// arrow keys. A pitch that arrives inside it pulls the ring onto its mark.
+// arrow keys. A mark inside it pulls the ring along until the ball is there.
 // Behind the plate the same hand moves the mitt, and nothing pulls that.
-import {limitAim,lockRadius,MITT,offTarget} from './game.mjs?v=sport47';
+import {limitAim,lockRadius,MITT,offTarget} from './game.mjs?v=sport48';
 const EDGE=1.43;
 // A fingertip is coarser than a mouse on a zone two centimetres wide.
 const FINGER=1.35;
@@ -90,7 +90,8 @@ export function createAim(zone,coarse){
     },
     drop(){keys.clear();finger=null},
     forget(){hand=[0,0];mouse=finger=home=null;locked=false;keys.clear()},
-    // `ball` is where the pitch arrives, or null while there is nothing to hit.
+    // `ball` is where the pitch looks like arriving, or null while there is
+    // nothing to hit.
     update(ball,power,vision){
       const p=mouse&&at(...mouse);
       if(p)hand=moved||p.every(v=>Math.abs(v)<=AWAY)?p.map(clamp):[0,0];

@@ -1,5 +1,5 @@
-import {makeUmpire} from './players.js?v=sport47'
-import {createMover} from './stride.js?v=sport47'
+import {makeUmpire} from './players.js?v=sport48'
+import {createMover} from './stride.js?v=sport48'
 
 // Strike three can also start a live steal, or get away from the catcher. Only
 // leave the wide shot when the pitch ended the play here, including a

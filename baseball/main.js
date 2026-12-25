@@ -1,21 +1,21 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,spendable} from './economy.mjs?v=sport47';
-import * as field from './ballpark.js?v=sport47';
-import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport47';
-import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport47';
-import { isVenue, venue, VENUES } from './venues.mjs?v=sport47';
-import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport47';
-import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport47';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport47';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport47';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport47';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport47';
-import {leaderboard} from './rankings.js?v=sport47';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport47';
-import { receiveFrames, streamVersion } from './stream.js?v=sport47';
-import { installReplay } from './replay.js?v=sport47';
-import { createHighlights } from './highlights.js?v=sport47';
-import { gameSlots } from './season-game.mjs?v=sport47';
-import { localGameSocket } from './local-game.js?v=sport47';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,POINTS_FOR_SALE,spendable} from './economy.mjs?v=sport48';
+import * as field from './ballpark.js?v=sport48';
+import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport48';
+import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport48';
+import { isVenue, venue, VENUES } from './venues.mjs?v=sport48';
+import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport48';
+import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport48';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport48';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport48';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport48';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport48';
+import {leaderboard} from './rankings.js?v=sport48';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport48';
+import { receiveFrames, streamVersion } from './stream.js?v=sport48';
+import { installReplay } from './replay.js?v=sport48';
+import { createHighlights } from './highlights.js?v=sport48';
+import { gameSlots } from './season-game.mjs?v=sport48';
+import { localGameSocket } from './local-game.js?v=sport48';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -366,8 +366,8 @@ $('#identity').onclick=()=>{
   const st=snapshot.stats[id];
   const traits=snapshot.traits;
   const features=traits?'<h3>球員能力</h3>'+metrics([[traits.run,'跑壘 m/s'],[traits.field,'守備 m/s'],[traits.reach,'接球半徑 m']])+
-    '<p>按住接球鍵時可擴大接球範圍。打擊力道越高，瞄準容許誤差越小。</p>':'';
-  const stamina=snapshot.pitcher===id&&snapshot.condition?'<h3>投手體力　'+snapshot.condition.energy+'%</h3><p>力道越大越耗體力，快投再多一點。體力越低，控球讀條跑得越快；低於 55% 後，球速與變化幅度也會逐漸下降。</p>':'';
+    '<p>按住接球鍵時可擴大接球範圍。打擊力道越高，瞄準容許誤差越小。能力在「球員生涯 → 升級」分配，下一場生效。</p>':'';
+  const stamina=snapshot.pitcher===id&&snapshot.condition?'<h3>投手體力　'+snapshot.condition.energy+'%</h3><p>力道越大越耗體力，快投再多一點。體力越低，控球讀條跑得越快；低於 60% 後，球速最多會掉 12%，位移也會變小。</p>':'';
   show('PLAYER  /  '+pos,'本場表現',matchStats(st)+stamina+features+'<p>'+statusNote()+'</p>');
 };
 function book(){
@@ -397,20 +397,21 @@ $('#scene').addEventListener('webglcontextlost',()=>loadFailure('顯示裝置中
 $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>第一次玩</h3><p>封測採最簡單的入門規則。打擊時把黃圈移到藍色落點上，罩住就會自動瞄準，再抓時機揮棒。選擇球隊和守位，按「封測開打」。想先打擊就選烈日橘隊。也能到練習場選「開始打擊」練慢速正中直球。今天想和朋友比遠，試試今日十球。打完能複製挑戰連結。控球挑戰按投球後，讀條往上跑時按第一下定力道，折返進綠黃區間時按第二下出手。</p>
 <h3>球場與主播</h3><p>在大廳點球場名稱，可選港灣球場或大巨蛋，再從海叔、小晴、阿翔挑一位主播。兩座球場大小相同，球路和全壘打距離一樣，成績一起排名。單人賽中途也能到「畫面與聲音設定」更換。連線比賽使用房主的球場，主播各選各的。</p>
-<h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。初始 1 級，九項能力均為 0（含投手控球）。封測全員滿體力直球最快 170 km/h，讀條滿格時定力道就是全力，快投降低 5 km/h。新秀直球起初沒有尾勁。升級直球或變化幅度會增加尾勁，升級控球可放大控球讀條的精準區間。每升一級得 1 點，最高 99 級。球威、控球、打擊力道和打擊框等能力在下一場單人或連線賽生效。到「球員生涯」選擇主守位，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
+<h3>球員生涯與球季</h3><p>完成比賽即可累積經驗、個人紀錄和球團經費，落敗或和局也有完賽獎勵。每升一級得 1 點技能點，最高 99 級。到「球員生涯」選擇主守位，到「球團賽季」選隊、升級設施、爭取冠軍。</p>
+<h3>五項能力與六種球路</h3><p>每項都從 1 級開始，最高 10 級，在「球員生涯 → 升級」分配，隨時可以取回重配，下一場生效。力量決定打擊力道、傳球和投球球速：1 級直球最快 130 km/h，全力打中也飛不到全壘打牆；10 級是 170 km/h。速度管跑壘、追球和跳多高。柔軟度讓瞄準圈和傳球的準區變大，撲球起身、落地站穩和接到球後出手都更快。投球體力決定能投多久，控球讓投球讀條的綠區變寬。球路等級越高位移越大，直球則是尾勁越強。單項上限會隨球員等級開放，Lv. 30 全部開放。電腦球員的總點數跟著你的等級走，兩隊相同。</p>
 <h3>球場轉蛋與經驗水</h3><p>從「球員生涯 → 商城 → 球場轉蛋」查看完整機率。每抽花費 1,000 球幣，獎品自動入帳。500 球幣可直接買一瓶小經驗水，每瓶增加目前等級升級門檻的 1%。</p>
 <h3>全服排行榜</h3><p>在賽後或「球員生涯 → 排行」查看打擊率、全壘打、打點、安打、球幣和完賽場次。封測成績與標準榜分開。完賽或取得球幣後，暱稱、球團、等級、本期打擊成績、完賽場次及本期球幣餘額會自動上榜。改版前已開始的比賽只記入個人生涯。請用遊戲暱稱。斷線時先留在本機，恢復連線後自動補傳。按「圖卡」可邀朋友比同一項。</p>
-<h3>球種商城與連動</h3><p>封測期間六種球路都能用，尚未購買的暫借 1 級。到「球員生涯 → 商城」學習曲球、滑球各需 ${BREAKING_PRICE} 球幣，其他新球種各 ${PITCH_PRICE} 球幣。每種最高練至 10 級，每級增加初始位移的 5%。升級頁也可花 ${POINT_PRICE} 球幣購買 1 點技能點。每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
+<h3>球種商城與連動</h3><p>封測期間六種球路都能用，尚未購買的暫借 1 級。到「球員生涯 → 商城」學習曲球、滑球各需 ${BREAKING_PRICE} 球幣，其他新球種各 ${PITCH_PRICE} 球幣。學會後用技能點升級。${POINTS_FOR_SALE?'升級頁也可花 '+POINT_PRICE+' 球幣購買 1 點技能點。':''}每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
 <h3>局數與續打</h3><p>可選 1、3、6、9 局。九局平手從第十局開始放跑者在二壘，最多打到十二局。點比分牌打開逐局得分和打席圖。單人比賽打開選單會暫停，每一球之後自動暫存。比賽結束才計算經驗。</p>
 <h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間，按邀請複製連結。朋友開啟後先確認房號，再按進入房間。等候開賽時，先發名單會顯示兩隊球員。金色是你的守位，點任一隊的 AI 即可換位。已由玩家選擇的守位會鎖定。每隊最多 9 人，每半局 3 出局換邊。</p>
-<h3>守備　W 跳接，S 撲球，360° 轉視角</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。跳起來就不能再改變方向，落地要蹲一下才站得穩；撲出去之後約 1.4 秒才爬得起來，沒把握時用跑的比較安全。腳下的灰色圈跑完就能再動。拖曳球場畫面或按住 Z / X 可 360 度旋轉守備視角查看身後的球，按 Q 可立即轉向球的位置，按 C 回正面向本壘。按 V 切換全場視角，點球員名牌查看本場數據。</p>
-<h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘，再按兩下</h3><p>持球後按壘包鍵或點場上壘包標籤，球員會先煞車、墊步、轉身，把重心移向目標，傳球讀條同時開始跑。往上跑時再按一次同一個鍵定力道，越接近滿格球越快、準的範圍越窄；不按就是全力。折返進到黃色區時按最後一下出手，是完美傳球，球速多 5%；落在綠區也傳得準。太早出手會傳高，太晚會傳低，差太多會拉開隊友甚至暴傳。讀條跑完還沒按，球員只好勉強傳出。撲球後還沒站穩就能先定力道，起身後才傳得出去。</p><p>逆著跑動方向或距離很遠時，準的範圍會變窄；「守備範圍」和「臂力」越高就越寬。讀條跑動時按別的壘包可改傳，按 E 收手。球快進手套時先按 D、A 或數字 1 到 4，接到球就會開始傳。離壘包很近又沒人補位時，按那個壘包會直接跑去踩壘。短傳不用讀條。壘包按鈕下方的青綠線表示已有隊友補位，距離太遠時按 E 傳給沒在守壘的二壘手或游擊手中繼。不想讀條可到「畫面與聲音設定」改成直接傳球。</p>
+<h3>守備　W 跳接，S 撲球，360° 轉視角</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。跳起來就不能再改變方向，落地要蹲一下才站得穩；撲出去之後要 1 到 2 秒才爬得起來，沒把握時用跑的比較安全。柔軟度越高，兩種都恢復得越快。腳下的灰色圈跑完就能再動。拖曳球場畫面或按住 Z / X 可 360 度旋轉守備視角查看身後的球，按 Q 可立即轉向球的位置，按 C 回正面向本壘。按 V 切換全場視角，點球員名牌查看本場數據。</p>
+<h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘，再按兩下</h3><p>持球後按壘包鍵或點場上壘包標籤，球員會先煞車、墊步、轉身，把重心移向目標，傳球讀條同時開始跑。往上跑時再按一次同一個鍵定力道，越接近滿格球越快、準的範圍越窄；不按就是全力。折返進到黃色區時按最後一下出手，是完美傳球，球速多 5%；落在綠區也傳得準。太早出手會傳高，太晚會傳低，差太多會拉開隊友甚至暴傳。讀條跑完還沒按，球員只好勉強傳出。撲球後還沒站穩就能先定力道，起身後才傳得出去。</p><p>逆著跑動方向或距離很遠時，準的範圍會變窄；「柔軟度」越高就越寬，「力量」越高球越快。讀條跑動時按別的壘包可改傳，按 E 收手。球快進手套時先按 D、A 或數字 1 到 4，接到球就會開始傳。離壘包很近又沒人補位時，按那個壘包會直接跑去踩壘。短傳不用讀條。壘包按鈕下方的青綠線表示已有隊友補位，距離太遠時按 E 傳給沒在守壘的二壘手或游擊手中繼。不想讀條可到「畫面與聲音設定」改成直接傳球。</p>
 <h3>左右投打　H　　投球姿勢　J</h3><p>投手開始動作前，點選左投、右投或左打、右打，也可以按 H 換邊。投手點姿勢或按 J 可切換上肩、四分之三、低肩側投和下勾。放球高度與位置跟著姿勢改變，左右投的橫向變化相反。這場比賽會分別記住你的投球手與打擊側。</p>
-<h3>打擊　F 切換強振 / Contact，空白鍵揮棒</h3><p>球一出手，藍色菱形就標出落點。用滑鼠或方向鍵移動黃圈，罩住菱形會變綠並自動瞄準，再按空白鍵、點擊畫面或按揮棒出手。沒罩住就照黃圈的位置打，球會比較弱。手機可直接點落點，或用拇指在九宮格旁拖曳黃圈，另一手按揮棒。按一下 F 立即切換為 100% 最強力道，黃圈會變小，再按一次 F 恢復原來的 Contact 力道。練習場全程手動瞄準。打出全壘打會播放繞壘慶祝動畫。</p>
+<h3>打擊　F 切換強振 / Contact，空白鍵揮棒</h3><p>球一出手，藍色菱形就標出現在看起來的落點。變化球的菱形會一路移到真正的進壘點，位移越大越難打扎實；尾勁強的直球像往上竄，容易打成高飛球。用滑鼠或方向鍵移動黃圈，罩住菱形會變綠並自動跟著它，再按空白鍵、點擊畫面或按揮棒出手。沒罩住就照黃圈的位置打，球會比較弱。手機可直接點落點，或用拇指在九宮格旁拖曳黃圈，另一手按揮棒。按一下 F 立即切換為 100% 最強力道，會用上全部力量，黃圈也會變小；一般揮棒只用上四成力量。再按一次 F 恢復原來的 Contact 力道。練習場全程手動瞄準。打出全壘打會播放繞壘慶祝動畫。</p>
 <h3>短打　按住 C 配合方向鍵</h3><p>按住 C 或短打鈕，對準來球並保持到球碰棒。用方向鍵調整，往左點向三壘，往右點向一壘。手機用另一指瞄準。球到本壘前放開可收棒。兩好球後短打界外會三振。</p>
 <h3>跑壘　W 進壘，S 退壘</h3><p>擊球後自動起跑。按 W 多跑一個壘包，按住連續推進，按 S 退回前一壘。被迫進壘時必須先踩壘。接近壘包時按 R 滑壘或 G 撲壘。深遠飛球可在原壘等待，按 W 預約接殺後起跑，S 取消。對方捕手漏接時，也能按 W 搶下一個壘包。</p>
 <h3>盜壘　W 起跑，S 取消或回壘</h3><p>下一壘空著時，投球前按 W 會在投手抬腿時起跑，等投手出手再按也能跑。提早離壘要小心牽制，按 G 可撲回壘包。輪到你再打時，可用 W、S 或盜壘鈕指揮代跑，方向鍵照常瞄準。</p>
-<h3>捕手配球與投球控球讀條</h3><p>封測免費開放全部六種球路。按 1 直球、2 曲球、3 變速球、4 滑球、5 伸卡球或 6 指叉球，用方向鍵或點九宮格瞄準。捕手按空白鍵送暗號，出多少力由投手決定。投手按 Q 採用建議或自行選球，按空白鍵投球，讀條馬上開始跑。往上跑時按第一下定力道，越接近滿格球越快，也越耗體力、綠區越窄；不按就是全力。折返進入綠黃區間時按第二下出手，越接近中心越準。控球能力和球種等級越高，區間越寬；體力越低，讀條跑得越快。按 V 可在投手與本壘視角切換。</p>
+<h3>捕手配球與投球控球讀條</h3><p>封測免費開放全部六種球路。按 1 直球、2 曲球、3 變速球、4 滑球、5 伸卡球或 6 指叉球，用方向鍵或點九宮格瞄準。捕手按空白鍵送暗號，出多少力由投手決定。投手按 Q 採用建議或自行選球，按空白鍵投球，讀條馬上開始跑。往上跑時按第一下定力道，越接近滿格球越快，也越耗體力、綠區越窄；不按就是全力。折返進入綠黃區間時按第二下出手，越接近中心越準。控球越高，區間越寬；體力越低，讀條跑得越快。按 V 可在投手與本壘視角切換。</p>
 <h3>捕手接球　用手套罩住落點</h3><p>投手出手後，藍色菱形標出這球會進來的位置。用滑鼠或方向鍵移動手套圈，手機用手指拖曳，在球到之前罩住落點，圈變綠就接得牢。手套圈一開始停在你送的暗號位置，投手投偏了就要跟過去。差一點沒接到，球會掉在身前；差太多，球會滾到後面的擋網，壘上跑者會趁機進壘。球漏掉以後用方向鍵或搖桿跑過去撿，撿到就能傳壘。</p><p>第三個好球漏接時，如果一壘沒人或已經兩人出局，打者可以跑上一壘，這叫不死三振。撿起球傳到一壘，才算抓到這個出局。輪到你當跑者時，對方漏接的球滾到擋網才值得跑，掉在捕手身前就先別動。</p>
 <h3>敬遠　I</h3><p>投手抬腿前按 I 或點「敬遠」，確認壘位後直接保送。滿壘會擠回一分。由電腦投球時，玩家捕手也可以申告。連線比賽不會暫停。</p>
 <h3>內角近身球</h3><p>瞄準打者一側的九宮格外可投近身球。打者會試著閃開，躲過是壞球，沒閃過就保送一壘。觸身時死球，盜壘取消，只有被迫進壘的跑者前進。如果已經揮棒或短打，這一球算好球。</p>
@@ -653,7 +654,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport47');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport48');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;

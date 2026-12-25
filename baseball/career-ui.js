@@ -1,16 +1,17 @@
 import {
-  completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES,
+  completionCoins, playerBuild, achievements, STANCES, battingOrder, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES, FACILITY_LEVEL,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
-  signClub, skillEffect, STEADY, velocityBonus, SKILLS, standings, train, upgradeCost, battingAverage, onBasePercentage
-} from './career.mjs?v=sport47'
-import {fulfill,orderFor} from './capsule.mjs?v=sport47'
-import {capsuleShop} from './capsule-shop.js?v=sport47'
-import {playSound} from './audio.js?v=sport47'
-import {BETA,buyPitch,buyPoint,spendable} from './economy.mjs?v=sport47'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport47'
-import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport47'
-import {dailyTrack} from './drills.mjs?v=sport47'
-import {highlightLimit} from './highlights.js?v=sport47'
+  signClub, skillName, standings, takeBack, train, upgradeCost, battingAverage, onBasePercentage
+} from './career.mjs?v=sport48'
+import {renewSave} from './season-game.mjs?v=sport48'
+import {fulfill,orderFor} from './capsule.mjs?v=sport48'
+import {capsuleShop} from './capsule-shop.js?v=sport48'
+import {playSound} from './audio.js?v=sport48'
+import {buyPitch,buyPoint,spendable} from './economy.mjs?v=sport48'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport48'
+import {arsenal,events,money,wallet,quote,training} from './training.js?v=sport48'
+import {dailyTrack} from './drills.mjs?v=sport48'
+import {highlightLimit} from './highlights.js?v=sport48'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -94,24 +95,6 @@ function overview(c,ctx) {
   </div>`
 }
 
-function training(c,ctx) {
-  const p=progress(c)
-  return `<div class="rank-strip">${xpMeter(p)}<strong>可用技能點　<b>${p.points}</b></strong></div>
-    <p>每級獲得 1 點，可按 − 取回。下一場生效。滿體力直球上限 <strong data-fastball-max>${BETA?170:130+velocityBonus(p.lv,c.skills.velocity)} km/h</strong>。${BETA?'封測全員可全力投出 170 km/h，球威仍會提升一般出力時的球速。':'練到 99 級、球威 20 點可達 170 km/h。'}</p>
-    ${pointsOffer(c,ctx)}
-    <div class="builds"><small>分配剩餘點數</small>${Object.entries(BUILDS).map(([id,[name]])=>`<button data-build="${id}"${disabled(!p.points)}>${name}</button>`).join('')}
-      <button data-refund="yes"${disabled(p.points===p.total)}>全部取回</button>
-    </div>
-    <div class="attributes">${Object.entries(SKILLS).map(([k,[label,category,unit]])=>{
-      const n=c.skills[k]
-      return `<section><div><small>${category}</small><strong>${label}</strong><span>${unit}　${skillEffect(k,k==='velocity'?Math.min(p.lv-1,n):n)}${STEADY[k]?'・傳球容錯　+'+ +(STEADY[k]*n).toFixed(1)+'%':''}</span></div>
-      <div><button data-minus="${k}" aria-label="減少${label}"${disabled(n<1)}>−</button>
-        <div class="rank-pips"><b>${n} <small>/ ${SKILL_CAP}</small></b><div>${Array.from({length:SKILL_CAP},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div></div>
-        <button data-plus="${k}" aria-label="提升${label}"${disabled(p.points===0||n>=SKILL_CAP)}>+</button></div></section>`
-    }).join('')}</div>
-    <p>每升一級可發揮 1 點球威，每點增加 1 km/h。變化幅度也會增強直球尾勁。球團賽 5 級開啟球團專長，設施另計，單項最高 ${SKILL_CAP} 點。</p>`
-}
-
 function league(c,ctx) {
   const s=c.season,locked=(!!s.results.length&&s.champion===null)||!!ctx.leagueSlot
   const table=standings(c)
@@ -127,13 +110,13 @@ function league(c,ctx) {
   return `<div class="columns">
     <div>
       ${section(s.champion!==null?'新球季簽約':'選擇球團',locked?'<small>季末開放轉隊</small>':'<small>Lv. 5 解鎖專長</small>')}
-      <div class="clubs">${CLUBS.map((club,id)=>`<button data-club="${id}"${disabled(locked)}${selection(c.club,id)} style="--club:${club.color}">${crest(id)}<span>${club.name}<small>${SKILLS[club.boost][0]} ${progress(c).lv>=5?'+1':'Lv. 5'}</small></span></button>`).join('')}</div>
+      <div class="clubs">${CLUBS.map((club,id)=>`<button data-club="${id}"${disabled(locked)}${selection(c.club,id)} style="--club:${club.color}">${crest(id)}<span>${club.name}<small>${skillName(club.boost)} ${progress(c).lv>=5?'+1 級':'Lv. 5'}</small></span></button>`).join('')}</div>
       ${s.champion!==null?'<p>點選球團簽下新合約，開始第 '+(s.year+1)+' 季。設施等級與教練團一同保留。</p>':nextGame(c,ctx.leagueSlot,ctx.innings)}
       <button class="line-action order-btn" id="manageOrder" data-tab="roster">${symbol('user')} 先發打序與本季成績 ${symbol('next')}</button>
       ${section('球團設施','<b>經費 '+c.funds+'</b>')}
       <ul class="facilities">${Object.entries(FACILITIES).map(([id,[label,desc]])=>{
         const n=c.facilities[id],cost=upgradeCost(n)
-        return `<li><span>${label}　LV. ${n}<small>${desc} +${n}</small></span>
+        return `<li><span>${label}　LV. ${n}<small>${desc} +${n*FACILITY_LEVEL} 級</small></span>
           <button data-upgrade="${id}"${disabled(c.funds<cost)}>${n===3?'已滿級':'升級　'+cost}</button></li>`
       }).join('')}</ul>
     </div>
@@ -162,7 +145,7 @@ function roster(c,ctx){
       const no=jerseyFor(pos,c.position,c.number)
       return `<li class="${mine?'my-slot':''}">
         <select data-slot="${i}" aria-label="${safe(name)} ${pos} 棒次">${order.map((_,j)=>`<option value="${j}" ${j===i?'selected':''}>${j+1} 棒</option>`).join('')}</select>
-        <div class="order-name"><i>${pos}</i><strong>${safe(name)}</strong><small>#${no}　${mine?'你':SKILLS[teamTraits[pos]][0]+(progress(c).lv>=10?' +2':' Lv. 10')}</small></div>
+        <div class="order-name"><i>${pos}</i><strong>${safe(name)}</strong><small>#${no}　${mine?'你':skillName(teamTraits[pos])+(progress(c).lv>=10?' +1 級':' Lv. 10')}</small></div>
         <div class="order-figures">${[[battingAverage(st),'打擊率'],[st.h+'/'+st.ab,'安打 / 打數'],[st.hr,'全壘打'],[st.rbi,'打點'],[pos==='P'?st.so:st.sb,pos==='P'?'奪三振':'盜壘']].map(([v,k])=>`<span>${v}<small>${k}</small></span>`).join('')}</div>
       </li>`
     }).join('')}</ol>
@@ -230,7 +213,7 @@ export function download(blob,name){
 }
 export function careerPanel({store,ranks,slots,storage,library,showClip,inform,roles,getLength,setLength,enter,profileChanged,portrait}){
   const panel=$('#clubHouse'),body=$('#clubBody')
-  const tabs={home:overview,training,shop:arsenal,capsule:capsuleShop,events,league,ranks:ranks.panel,roster,badges:medals,records,profile}
+  const tabs={home:overview,training:(c,ctx)=>training(c,ctx,xpMeter),shop:arsenal,capsule:capsuleShop,events,league,ranks:ranks.panel,roster,badges:medals,records,profile}
   let active='home',pitch='fast',pending=null,notice='',reward=null,processing=false
   const drawDock=()=>{
     const c=store.current,p=progress(c)
@@ -397,7 +380,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport47')
+      const {openCard}=await import('./challenge-card.js?v=sport48')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{
@@ -444,7 +427,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
       ...(league?{clubs,lineup:c.lineup,facilities:c.facilities,seasonKey:fixtureKey(c)}:{})}
     panel.close()
     enter({name:selected?.name||c.name,team:selected?.team??clubs?.indexOf(c.club),pos:selected?.pos||c.position,
-      innings:slot?.game.innings||getLength(),options,resume:slot?.data})
+      innings:slot?.game.innings||getLength(),options,resume:slot&&renewSave(slot.data,playerBuild(c))})
   }
   panel.onclick=e=>{
     if(e.target===panel)return panel.close()
@@ -474,7 +457,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
         return redraw('capsule',true)
       }
     }
-    if(d.shop){pitch=d.shop;pending=null;notice='';return redraw('shop',true)}
+    if(d.shop){pitch=d.shop;pending=null;notice='';return redraw('shop',active==='shop')}
     if(d.buy){
       store.refresh()
       pending=quote(store.current,d.buy)
@@ -497,7 +480,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     pending=null;notice=''
     if(d.resetOrder)store.update(c=>{c.lineup=null})
     else if(d.build)store.update(c=>trainBuild(c,d.build))
-    else if(d.refund)store.update(c=>{for(const k of Object.keys(SKILLS))c.skills[k]=0})
+    else if(d.refund)store.update(takeBack)
     else if(d.plus||d.minus)store.update(c=>train(c,d.plus||d.minus,d.plus?1:-1))
     else if(d.upgrade)store.update(c=>improve(c,d.upgrade))
     else if(d.club)store.update(c=>signClub(c,+d.club))

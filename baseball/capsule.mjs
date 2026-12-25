@@ -1,7 +1,7 @@
 // Shop prices are in earned game coins. The machine and the displayed
 // odds use the same integer tickets. There is no paid currency or cash-out.
-import {LEVEL_CAP,MAX_BOUGHT,PITCH_KEYS,PITCH_PRICE,POINT_PRICE,changeCoins,priceForPitch,progress,
-  spendable,validAmount,validRepertoire,xpForLevel,xpNeeded} from './economy.mjs?v=sport47'
+import {LEVEL_CAP,MAX_BOUGHT,PITCH_KEYS,PITCH_PRICE,POINTS_FOR_SALE,POINT_PRICE,changeCoins,priceForPitch,progress,
+  spendable,validAmount,validRepertoire,xpForLevel,xpNeeded} from './economy.mjs?v=sport48'
 
 export const DRAW_PRICE=1000
 export const DRINK_PRICE=500
@@ -12,8 +12,10 @@ export const prizes=Object.freeze([
   {key:'drink',tickets:307,drinks:1,value:DRINK_PRICE},
   {key:'trio',tickets:130,drinks:3,value:3*DRINK_PRICE},
   {key:'case',tickets:10,drinks:10,value:10*DRINK_PRICE},
-  {key:'pitch',tickets:2,value:PITCH_PRICE},
-  {key:'point',tickets:1,value:POINT_PRICE}
+  // While points cannot be had for coins, their ticket goes to the pitches. The
+  // two are worth the same.
+  {key:'pitch',tickets:POINTS_FOR_SALE?2:3,value:PITCH_PRICE},
+  {key:'point',tickets:POINTS_FOR_SALE?1:0,value:POINT_PRICE}
 ].map(Object.freeze))
 export const expectedValue=prizes.reduce((n,p)=>n+p.tickets*p.value,0)/TICKETS
 const lookup=new Map(prizes.map(p=>[p.key,p]))

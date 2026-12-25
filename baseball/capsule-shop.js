@@ -1,7 +1,7 @@
-import {prizes,prizeEstimate,DRAW_PRICE,DRINK_PRICE,TICKETS,missingPitches} from './capsule.mjs?v=sport47'
-import {MAX_BOUGHT,progress,spendable} from './economy.mjs?v=sport47'
-import {PITCHES} from './game.mjs?v=sport47'
-import {wallet,shopTabs,money} from './training.js?v=sport47'
+import {prizes,prizeEstimate,DRAW_PRICE,DRINK_PRICE,TICKETS,missingPitches} from './capsule.mjs?v=sport48'
+import {MAX_BOUGHT,POINTS_FOR_SALE,progress,spendable} from './economy.mjs?v=sport48'
+import {PITCHES} from './game.mjs?v=sport48'
+import {wallet,shopTabs,money} from './training.js?v=sport48'
 
 const colors=['#55d8d6','#ffb63d','#ed6653','#368cde']
 const balls=[[73,100,1,-20],[104,104,0,31],[137,104,2,-14],[170,104,1,21],[201,100,3,-33],
@@ -82,7 +82,7 @@ export function capsuleShop(c,ctx){
   const result=ctx.reward,draw=result?.action==='draw'
   const rare=draw&&['point','pitch'].includes(result.key)
   const label=draw?title(result):'球場轉蛋'
-  const sub=!draw?'用球幣抽球種、技能點與補給。':
+  const sub=!draw?'用球幣抽球種'+(POINTS_FOR_SALE?'、技能點':'')+'與補給。':
     result.exchange?'已依獎品價值換成球幣。':result.pitch?'新球種已學會，下一場可使用。':
     result.key==='point'?'已加入可用技能點，到「升級」分配。':result.key==='coins'||result.key==='purse'?'已加入球幣餘額。':'已放進背包，可以直接使用。'
   return `<header class="shop-head">${shopTabs('capsule')}${wallet(c)}</header>
@@ -108,8 +108,8 @@ export function capsuleShop(c,ctx){
     <div class="capsule-info">
       <section class="capsule-odds"><header><h3>獎池機率</h3><span>每抽平均價值 <b>${average}</b> 球幣</span></header>
         <table><thead><tr><th>獎品</th><th>球幣價值</th><th>機率</th></tr></thead>
-        <tbody>${[...prizes].reverse().map(r=>`<tr data-prize="${r.key}"><th scope="row">${title(r)}</th><td>${r.key==='pitch'?pitchValue:money(r.value)}</td><td>${(r.tickets*100/TICKETS).toFixed(1)}%</td></tr>`).join('')}</tbody></table>
-        <p>${missing.length?'抽到球種時，從尚未學會的 '+missing.length+' 種等機率選出。':'球種已全數學會。'}球種全滿、額外技能點滿 ${MAX_BOUGHT} 點或球員滿級時，對應獎品改發等值球幣。</p>
+        <tbody>${prizes.filter(r=>r.tickets).reverse().map(r=>`<tr data-prize="${r.key}"><th scope="row">${title(r)}</th><td>${r.key==='pitch'?pitchValue:money(r.value)}</td><td>${(r.tickets*100/TICKETS).toFixed(1)}%</td></tr>`).join('')}</tbody></table>
+        <p>${missing.length?'抽到球種時，從尚未學會的 '+missing.length+' 種等機率選出。':'球種已全數學會。'}球種全滿${POINTS_FOR_SALE?'、額外技能點滿 '+MAX_BOUGHT+' 點':''}或球員滿級時，對應獎品改發等值球幣。</p>
         <small>每次獨立抽出，平均價值不代表單次所得。球幣榜只扣淨支出，折換溢額不加分。</small>
       </section>
       <section class="capsule-history"><header><h3>最近獲獎</h3><small>累計 ${money(inv.draws)} 抽</small></header>

@@ -1,8 +1,8 @@
-import { ARM_SLOTS, isHand } from './delivery.mjs?v=sport47'
-import { INSIDE_LIMIT } from './drills.mjs?v=sport47'
-import { GAME_LEVEL } from './economy.mjs?v=sport47'
-import { Game, PITCHES, POS } from './game.mjs?v=sport47'
-import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport47'
+import { ARM_SLOTS, isHand } from './delivery.mjs?v=sport48'
+import { INSIDE_LIMIT } from './drills.mjs?v=sport48'
+import { GAME_LEVEL } from './economy.mjs?v=sport48'
+import { Game, PITCHES, POS } from './game.mjs?v=sport48'
+import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport48'
 
 // A save point always starts at a dead ball. No timer, uncommitted throw,
 // private input, or object reference from a live play is serialized.
@@ -10,11 +10,18 @@ export function saveGame(game,profile,options) {
   if(game.practice||game.phase!=='ready'&&game.phase!=='result')return null
   const {matchId,inning,innings,batting,outs,score,strikes,balls,cursors,sequence,line,errors,
     workload,stats,pitchHistory,pitchReview,lastPitch,log,scouting}=game
-  return JSON.stringify({version:1,rankingSeason:game.rankingSeason,matchId,profile,options,inning,innings,batting,outs,score,strikes,balls,
+  return JSON.stringify({version:2,rankingSeason:game.rankingSeason,matchId,profile,options,inning,innings,batting,outs,score,strikes,balls,
     cursors,sequence,line,errors,workload,stats,pitchHistory,pitchReview,lastPitch,log,scouting,
     sides:game.players.filter(p=>!p.bot).map(({id,batHand,throwHand,armSlot})=>({id,batHand,throwHand,armSlot})),
     started:[...game.startedBatting],runners:game.runners.map(({id,start,credit})=>({id,start,credit})),
     next:game.phase==='result',endAtBat:!!game.endAtBat})
+}
+
+// The first saves knew other abilities. Their match goes on with the ones the
+// player has now.
+export function renewSave(raw,build) {
+  const s=JSON.parse(raw)
+  return s.version===1?JSON.stringify({...s,version:2,options:{...s.options,...build}}):raw
 }
 
 const pair=(v,check)=>Array.isArray(v)&&v.length===2&&v.every(check)
@@ -24,7 +31,7 @@ const isPitch=p=>p&&Object.hasOwn(PITCHES,p.type)&&pair(p.aim,Number.isFinite)&&
 export function loadGame(raw) {
   const s=JSON.parse(raw)
   const {profile:p,options:o,innings,batting,inning}=s
-  if(s.version!==1||!LENGTHS.includes(innings)||p?.id!=='local-player'||!POS.includes(p.pos)||
+  if(![1,2].includes(s.version)||!LENGTHS.includes(innings)||p?.id!=='local-player'||!POS.includes(p.pos)||
     !uint(p.team,1)||!uint(batting,1)||!uint(inning,innings===9?12:innings)||!inning||
     !uint(s.outs,s.next?3:2)||!uint(s.balls,s.next?4:3)||!uint(s.strikes,s.next?3:2)||
     !pair(s.score,uintValue)||!uint(s.sequence,1000000)||
@@ -34,7 +41,7 @@ export function loadGame(raw) {
       row.reduce((sum,n)=>sum+(n||0),0)===s.score[t]))throw Error('比賽存檔不完整')
   function uintValue(n){return uint(n)}
   const profile={id:p.id,team:p.team,pos:p.pos,name:cleanName(p.name)||'小海'}
-  const options={...cleanBuild(o),stance:stanceOf(o.stance),number:uint(o.number,99)?o.number:0,
+  const options={...cleanBuild(s.version===1?{level:o.level}:o),stance:stanceOf(o.stance),number:uint(o.number,99)?o.number:0,
     difficulty:GAME_LEVEL}
   if(o.clubs){
     if(!pair(o.clubs,n=>uint(n,CLUBS.length-1))||o.clubs[0]===o.clubs[1])throw Error('球團資料錯誤')

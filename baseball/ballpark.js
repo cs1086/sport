@@ -1,29 +1,29 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport47';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport47';
-import {jerseyFor} from './career.mjs?v=sport47';
-import {drawBar,shiftBar} from './meter.js?v=sport47';
-import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport47';
-import {stayInside} from './physics.mjs?v=sport47';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport47';
-import {createBroadcast} from './broadcast.js?v=sport47';
-import {createLights} from './lighting.js?v=sport47';
-import {createGrounds} from './grounds.js?v=sport47';
-import {BATTER_DEPTH,battingLoad,clubKit,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport47';
-import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport47';
-import {createCast,entrancePose} from './walkup.js?v=sport47';
-import {createClubhouse} from './clubhouse.js?v=sport47';
-import {createMover} from './stride.js?v=sport47';
-import {diveAge,diveAt,diveLead,downClock,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport47';
-import {arrival,meeting} from './glovework.js?v=sport47';
-import {createMitt} from './mitt.js?v=sport47';
-import {AWAY,LOW,lowered} from './scoop.js?v=sport47';
-import {createLane} from './basepath.js?v=sport47';
-import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport47';
-import {strollAt,tumble,walkOff} from './swagger.js?v=sport47';
-import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport47';
-import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport47';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, MITT, offTarget, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport47';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport48';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport48';
+import {jerseyFor} from './career.mjs?v=sport48';
+import {drawBar,shiftBar} from './meter.js?v=sport48';
+import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport48';
+import {stayInside} from './physics.mjs?v=sport48';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport48';
+import {createBroadcast} from './broadcast.js?v=sport48';
+import {createLights} from './lighting.js?v=sport48';
+import {createGrounds} from './grounds.js?v=sport48';
+import {BATTER_DEPTH,battingLoad,clubKit,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport48';
+import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport48';
+import {createCast,entrancePose} from './walkup.js?v=sport48';
+import {createClubhouse} from './clubhouse.js?v=sport48';
+import {createMover} from './stride.js?v=sport48';
+import {diveAge,diveAt,diveLead,downClock,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport48';
+import {arrival,meeting} from './glovework.js?v=sport48';
+import {createMitt} from './mitt.js?v=sport48';
+import {AWAY,LOW,lowered} from './scoop.js?v=sport48';
+import {createLane} from './basepath.js?v=sport48';
+import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport48';
+import {strollAt,tumble,walkOff} from './swagger.js?v=sport48';
+import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport48';
+import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport48';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, MITT, offTarget, pitchFlight, deflectedPitch, RELEASE_DISTANCE, seeming, SWING_POINT} from './game.mjs?v=sport48';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -112,6 +112,14 @@ function ease(x){
 }
 let phaseStart=0, shownTime=0, pendingSwing=false;
 const target=$('#target');
+// Where the pitch looks like coming over the plate just now. In practice nothing
+// is hidden, and whoever catches it has called it.
+export const pitchMark=g=>g.autoAim&&!ring?seeming(g.pitch,shownTime):g.pitch.aim;
+// How far into the phase the picture is.
+export const pictureTime=()=>shownTime;
+let tracked=null;
+// `fn` runs with every picture of a pitch, once its mark has moved.
+export function trackPitch(fn){tracked=fn}
 
 // Sample the umpire's trajectory at display refresh rate, up to two ticks
 // ahead during network stalls. Never rewind within the same play.
@@ -147,13 +155,14 @@ function presentBall(now,game,filmed=!!reel){
   const contact=game.swung||pending||game.bunting||game.pitch.withdraw;
   const {where,progress,ball}=pitchFlight(game.pitch,contact?Math.min(elapsed,game.duration):elapsed);
   // Only the physical ball travels. The hollow mark shows where to aim.
-  const [x,y]=game.pitch.aim;
   if(!filmed){
+    const [x,y]=pitchMark(game);
     target.style.left=(1+x)*50+'%';
     target.style.top=(1-y)*50+'%';
     // Auto-aim has to be reached in a match, so the mark is there from the
     // release. Practice keeps its later cue.
     target.style.opacity=clamp(game.autoAim?.4+progress*12:(progress-.36)*6,0,1)*clamp((1-progress)*5,0,1);
+    tracked?.();
   }
   return {...game,time,elapsed,ball,swung:game.swung||!!pending,swingAim:game.swingAim||pending,pitch:{...game.pitch,where,progress}};
 }
@@ -973,7 +982,7 @@ function showOut(g,shot,dt) {
   let x=body?.x??taker?.x??call.x,y=body?-body.z:taker?.y??call.y,aim=lens.aim;
   // It goes down with whoever lies there, and up again with them.
   if(shot.dive)aim-=.75*(.88-diveAt(shot.dive.age+g.time-shot.hit,lying,true).y);
-  if(shot.leap!=null)aim+=.62*airborne((g.time-shot.leap)/AIR);
+  if(shot.leap!=null)aim+=.62*airborne((g.time-shot.leap)/AIR,shot.rise);
   if(shot.kind==='tag'){
     // Between the two at first, and then with the glove.
     const prey=bodies.get(call.runner)?.root.position,both=prey?.5*(1-ease((g.time-shot.hit-.15)/.7)):0;
@@ -1854,7 +1863,7 @@ function renderScene(now,force,game,shot=null){
           // After a dive the ball is all there is left to put away.
           const t=laid?1.2+laid-SHOWN:since,going=motion.mark&&since>0?shot.fielder(since):null;
           const up=shot.leap!=null?(g.time-shot.leap)/AIR:9;
-          if(up>-.18&&up<1){pose='leap';motion.act=leapAt(since,up,played)}
+          if(up>-.18&&up<1){pose='leap';motion.act=leapAt(since,up,played,shot.rise)}
           else motion.act=catchAt(t,{height:shot.leap!=null?1.95:meet?.z??1,way:laid?'knock':way,speed:laid?0:shot.speed,side:shot.side,landed:up<9&&up>=1?(up-1)*AIR:null},played);
           if(meet&&since<.3){
             // Once it is in, the glove goes where the body goes.

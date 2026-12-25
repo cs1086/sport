@@ -1,6 +1,6 @@
-import { buildStadium } from './stadium.js?v=sport47'
-import { buildDome } from './dome.js?v=sport47'
-import { setCurrentVenue, venue, VENUES } from './venues.mjs?v=sport47'
+import { buildStadium } from './stadium.js?v=sport48'
+import { buildDome } from './dome.js?v=sport48'
+import { setCurrentVenue, venue, VENUES } from './venues.mjs?v=sport48'
 
 const builders = { harbor:buildStadium, dome:buildDome }
 

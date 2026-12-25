@@ -1,5 +1,5 @@
-import { datestring } from './career.mjs?v=sport47'
-import { MARK, PEAK } from './throwing.mjs?v=sport47'
+import { datestring } from './career.mjs?v=sport48'
+import { MARK, PEAK } from './throwing.mjs?v=sport48'
 export const DRILLS=Object.freeze({daily:'今日十球',bat:'打擊練習',pitch:'控球挑戰'})
 export const DRILL_KEY='sunport.drills.1'
 export const INSIDE_LIMIT=-3
@@ -14,11 +14,10 @@ export const sweepOf=(quick,energy=100)=>
   (quick?METER_QUICK:METER_WINDUP)/(1+.6*(1-clamp(energy/100,0,1))**1.5)
 
 // Half the width of the green and of the gold part on the bar, whose length is
-// 1. Control, an easy pitch and a well-trained one make them wider; more effort
-// and a quick delivery make them narrower. Being tired does not.
-export function meterZone({control=1,type='fast',rank=1,power=1,quick=false}={}){
-  const good=clamp(.068*(.65+.55*clamp(control,.5,2.5))*(PITCH_CONTROL_EASE[type]??1)*
-    (1+.025*(clamp(rank,1,10)-1))*(1.18-.36*clamp(power??1,0,1))*(quick?.86:1),.045,.17)
+// 1. That is what the pitcher's control is worth at half effort. An easy pitch
+// makes it wider, more effort and a quick delivery narrower. Being tired does not.
+export function meterZone({control=.0675,type='fast',power=1,quick=false}={}){
+  const good=clamp(control*(PITCH_CONTROL_EASE[type]??1)*(1.18-.36*clamp(power??1,0,1))*(quick?.86:1),.035,.19)
   return {good,perfect:.44*good}
 }
 
@@ -53,9 +52,9 @@ export function createDrill(options,player,types,random=Math.random){
 // Where a pitch really goes, and how hard, after both presses on its bar. Let
 // go too soon and it stays up, too late and it ends up low. Not letting go at
 // all is as bad as it gets. The rules judge it; nobody sends in a result.
-export function releaseAt(delivery,{control=1,rank=1}={},minX=-1.5,maxX=1.5){
+export function releaseAt(delivery,{control=.0675}={},minX=-1.5,maxX=1.5){
   const {type,quick,sweep,pressed}=delivery,power=delivery.power??1
-  const zone=meterZone({control,type,rank,power,quick})
+  const zone=meterZone({control,type,power,quick})
   const released=Number.isFinite(pressed)
   const delta=released?pressed-MARK*sweep:.36*sweep
   const off=Math.abs(delta)/(sweep*(1-PEAK))
@@ -73,7 +72,7 @@ export function releaseAt(delivery,{control=1,rank=1}={},minX=-1.5,maxX=1.5){
     miss=.14+.86*over
     accuracy=Math.round(80*(1-over))
   }
-  const drift=miss*Math.sign(delta||1)*(1.08-.16*clamp(control,1,2)),amount=.61+.57*power
+  const drift=miss*Math.sign(delta||1)*(1.06-2.05*control),amount=.61+.57*power
   const aim=[clamp(delivery.aim[0]+.64*drift*amount,minX,maxX),
     clamp(delivery.aim[1]-.88*drift*amount,-1.5,1.5)]
   const boost=perfect?3:inZone?1:-Math.round(miss*5)

@@ -3,9 +3,9 @@
 // The rules judge the presses, by the time the player's own bar showed. In a
 // room it runs from their own first press: the trip over the network must not
 // turn a good release into a late one, and neither must a slow picture.
-import {MARK, MARK_AT, PEAK, aimZone, needle, pressBar} from './throwing.mjs?v=sport47';
-import {meterZone, sweepOf} from './drills.mjs?v=sport47';
-import {pitchSpeed} from './game.mjs?v=sport47';
+import {MARK, MARK_AT, PEAK, aimZone, needle, pressBar} from './throwing.mjs?v=sport48';
+import {meterZone, sweepOf} from './drills.mjs?v=sport48';
+import {pitchSpeed} from './game.mjs?v=sport48';
 
 const cue=document.querySelector('#releaseCue');
 const tag=cue.querySelector('.meter-tag'),sub=cue.querySelector('.meter-sub'),mark=cue.querySelector('.meter-mark');
@@ -106,7 +106,7 @@ export function drawBar(g,elapsed,now){
   const {pos,dir}=needle(t/sweep),up=dir==='up';
   // Until the strength is taken, the zone is the one it would get right here.
   const force=power??(up?pos:1);
-  const zone=kind==='pitch'?meterZone({control:g.pitcherControl,rank:g.pitchRanks?.[bar.type],type:bar.type,quick:bar.quick,power:force}):
+  const zone=kind==='pitch'?meterZone({control:g.pitcherControl,type:bar.type,quick:bar.quick,power:force}):
     aimZone({...bar.skill,power:force});
   const scale=kind==='pitch'?1:1/(sweep*(1-PEAK)),good=zone.good*scale,best=zone.perfect*scale;
   const off=pos-MARK_AT,from=Math.max(0,MARK_AT-good);
@@ -122,7 +122,7 @@ export function drawBar(g,elapsed,now){
 }
 function drawPitch(g,bar,{up,inside,perfect,done,over,force}){
   light(0,false);
-  const speed=pitchSpeed(bar.type,force,bar.quick,g.condition?.adjustment??0,g.condition?.fastBoost);
+  const speed=pitchSpeed(bar.type,force,bar.quick,g.condition);
   const ms=Math.round((bar.pressed-MARK*bar.sweep)*1000);
   put(tag,done?perfect?'完美控球！':inside?'精準控球':(ms<0?'早了 ':'晚了 ')+Math.abs(ms)+' ms':over?'沒按到控球':
     up?bar.power==null?'① 力道 →':'力道鎖定':perfect?'就是現在！':inside?'出手！':'← ② 控球');

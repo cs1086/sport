@@ -1,8 +1,8 @@
-import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport47';
-import {beginSwing,holdMitt,switchCamera,movement,reversed,stuck,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport47';
-import {barShown,barWaits,pressNow,resetBar,startBar} from './meter.js?v=sport47';
-import {CLUBS} from './career.mjs?v=sport47';
-import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport47';
+import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport48';
+import {beginSwing,holdMitt,pictureTime,pitchMark,trackPitch,switchCamera,movement,reversed,stuck,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport48';
+import {barShown,barWaits,pressNow,resetBar,startBar} from './meter.js?v=sport48';
+import {CLUBS} from './career.mjs?v=sport48';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport48';
 // A throw has a bar like a pitch: pick a bag, then the strength, then let go.
 // Whoever would rather leave it to the fielder can switch it off.
 export let twoStep=true;
@@ -14,10 +14,10 @@ export function setTwoStep(value){
 const aiming=()=>!!g?.throwMeter&&g.throwMeter.pressed==null;
 // A bag asked for just before the ball is there.
 let early=null;
-import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport47';
-import {insidePitch,limitAim,MITT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius,offTarget} from './game.mjs?v=sport47';
-import {createAim} from './aim.js?v=sport47';
-import {updateAudio,resetAudio} from './audio.js?v=sport47';
+import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport48';
+import {insidePitch,limitAim,MITT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius,offTarget} from './game.mjs?v=sport48';
+import {createAim} from './aim.js?v=sport48';
+import {updateAudio,resetAudio} from './audio.js?v=sport48';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -95,6 +95,8 @@ function action(act,base){
     if(barWaits('throw',base))more.t=pressNow();
     else startBar('throw',base);
   }else if(act==='release')more.t=pressNow();
+  // The rules may be a moment further on: what counts is the mark on this screen.
+  else if(act==='swing')more.t=pictureTime();
   wire({type:'input',act,base,aim,power:power/100,pitchType,...more});
 }
 function canPickoff(base){
@@ -149,7 +151,7 @@ function toggleQuick(){
 // there it says what a full one gives.
 function showPower(){
   const input=$('#power input'),throwing=mode==='pitch'||mode==='call';
-  const velocity=pitchSpeed(pitchType,1,quick&&mode==='pitch',g?.condition?.adjustment??0,g?.condition?.fastBoost);
+  const velocity=pitchSpeed(pitchType,1,quick&&mode==='pitch',g?.condition);
   if(input.hidden!==throwing)input.hidden=throwing;
   input.value=power;
   changed($('#power span'),throwing?'最快':'力道');
@@ -225,10 +227,12 @@ function follow(){
   }
   if(!assisted())return;
   if(g.phase!=='pitch'||!g.swung&&swungAt!==g.sequence)
-    aim=aimer.update(g.phase==='pitch'&&g.pitch&&!g.pitch.withdraw?g.pitch.aim:null,power/100,g.vision);
+    aim=aimer.update(g.phase==='pitch'&&g.pitch&&!g.pitch.withdraw?pitchMark(g):null,power/100,g.vision);
   sight();
 }
 const refresh=()=>ringed()?follow():sight();
+// A breaking pitch takes its mark along, and the ring that has caught it.
+trackPitch(()=>{if(assisted()&&g.phase==='pitch')follow()});
 // A held arrow key moves the ring smoothly, not at the rate keys repeat.
 let gliding=false,glideAt=0;
 function glide(now){
@@ -720,7 +724,7 @@ export function paint(state,id,race=null){
       }
       if(button.disabled!==(!rank||locked))button.disabled=!rank||locked;
     }
-    $('#pitches').classList.toggle('reverse',!!reversed()!==(g.throwHand==='L'));
+    $('#pitches').classList.toggle('reverse',!!reversed()===(g.throwHand==='L'));
     if(prev?.batHand!==g.batHand&&!catching()){
       aim=[horizontalAim(aim[0],1.5),aim[1]];
       sight();
@@ -734,8 +738,7 @@ export function paint(state,id,race=null){
   }
   // The server measures contact against the locked aim, not the render clock.
   if(g.contactReport&&!prev?.contactReport&&g.batter===id){
-    const {offset,quality}=g.contactReport;
-    const wide=g.autoAim&&!g.contactReport.bunt&&g.swingAim&&g.pitch&&!g.pitch.withdraw&&offTarget(g.swingAim,g.pitch.aim)>1e-6;
+    const {offset,quality,wide}=g.contactReport;
     const timing=Math.abs(offset)<=42?'時機準確':offset<0?'早了 '+Math.abs(offset)+' ms':'晚了 '+Math.abs(offset)+' ms';
     const report=$('#feedback');
     const foul=g.message.includes('界外');

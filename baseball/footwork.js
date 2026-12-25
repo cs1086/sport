@@ -7,8 +7,8 @@
 // the thrower's left. Turns are radians from facing the target and negative
 // when closed, with the glove shoulder in front. It describes a right-hander;
 // the skeleton mirrors the others.
-import {spline} from './stride.js?v=sport47'
-import {CARRY,WHIP,glide,hopped} from './throwing.mjs?v=sport47'
+import {spline} from './stride.js?v=sport48'
+import {CARRY,WHIP,glide,hopped} from './throwing.mjs?v=sport48'
 const {PI,sin,cos,max,min,abs,hypot,atan2}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t
 const smooth=(v,a=0,b=1)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}

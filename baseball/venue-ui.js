@@ -1,5 +1,5 @@
-import { VENUES } from './venues.mjs?v=sport47'
-import { ANNOUNCERS } from './announcers.js?v=sport47'
+import { VENUES } from './venues.mjs?v=sport48'
+import { ANNOUNCERS } from './announcers.js?v=sport48'
 
 const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)]
 

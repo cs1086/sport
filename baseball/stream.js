@@ -4,7 +4,7 @@
 export const streamVersion=2
 // Everybody in a room has to play by the same rules. Raise this whenever the
 // controls, or the numbers behind them, change.
-export const roomVersion=47
+export const roomVersion=48
 
 // Snapshot data is detached JSON. Most values are constant for a whole
 // play, including trajectories, signs, stats, and sometimes all 18 gloves.
