@@ -1,13 +1,13 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport46'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport46'
-import {armAt,gaitAt,roof,sampleStride,trunkAt} from './stride.js?v=sport46'
-import {diveAge,diveAt} from './dive.js?v=sport46'
-import {enterThrow,stageAt,stillStep,throwLift,throwPose,throwStep} from './footwork.js?v=sport46'
-import {scoopPose,scoopStance,scoopStep} from './scoop.js?v=sport46'
-import {riseAt} from './outs.js?v=sport46'
-import {REST,strut,thumbOf} from './twirl.js?v=sport46'
-import {FINISH,lastTouch,swagger} from './swagger.js?v=sport46'
+import {rosters} from './rosters.js?v=sport47'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport47'
+import {armAt,gaitAt,roof,sampleStride,trunkAt} from './stride.js?v=sport47'
+import {diveAge,diveAt} from './dive.js?v=sport47'
+import {enterThrow,stageAt,stillStep,throwLift,throwPose,throwStep} from './footwork.js?v=sport47'
+import {scoopPose,scoopStance,scoopStep} from './scoop.js?v=sport47'
+import {riseAt} from './outs.js?v=sport47'
+import {REST,strut,thumbOf} from './twirl.js?v=sport47'
+import {FINISH,lastTouch,swagger} from './swagger.js?v=sport47'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math
@@ -75,7 +75,8 @@ function dress(material, { grain = .14, scale = 46, skin = false } = {}) {
 }
 const uniform = dress(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .8, sheen: .1, sheenColor: 0xc9ced8, sheenRoughness: .72 }), { grain: .16 })
 const gloss = dress(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .42, clearcoat: .55, clearcoatRoughness: .26 }), { grain: .2, scale: 30 })
-const hide = dress(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, clearcoat: .18, clearcoatRoughness: .5, sheen: .2, sheenColor: 0xffe2c4, sheenRoughness: .6 }), { grain: .24, scale: 70 })
+// The glove. The mitt in the catcher's view is cut from it too.
+export const leather = dress(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, clearcoat: .18, clearcoatRoughness: .5, sheen: .2, sheenColor: 0xffe2c4, sheenRoughness: .6 }), { grain: .24, scale: 70 })
 const metal = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .55 }), { grain: .12 })
 const palms = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .56 }), { grain: .1, scale: 140, skin: true })
 const library = new Map(), prints = new Map()
@@ -1034,10 +1035,10 @@ function makeSide(root,side,team,skin,wrapped) {
     upper:attach(root,'sleeve'+armKey,p=>sleeve(p,team,skin,wrapped),cloth),
     lower:attach(root,'wrist'+armKey,p=>wrist(p,team,skin,wrapped),cloth),
     hand:side<0 ? attach(root,'hand'+skin,p=>fingers(p,skin,null,side),palms,false) : null,
-    battingGlove:attach(root,'battingGlove'+key+side,p=>fingers(p,white,team,side),hide,false),
+    battingGlove:attach(root,'battingGlove'+key+side,p=>fingers(p,white,team,side),leather,false),
     thigh:attach(root,'thigh'+key+side,p=>thigh(p,team,side),cloth),
     shin:attach(root,'shin'+key,p=>shin(p,team),cloth),
-    foot:attach(root,'cleat'+key,p=>cleat(p,team),hide),
+    foot:attach(root,'cleat'+key,p=>cleat(p,team),leather),
     palm:new V()
   }
 }
@@ -1075,7 +1076,7 @@ export function makePlayer(team,number) {
   }
   const helmet=attach(face,helmetKey,p=>cap(p,style,true),prints.get(helmetKey))
   const cage=attach(face,'cage',mask,metal,false)
-  const glove=attach(root,'mitt',mitt,hide)
+  const glove=attach(root,'mitt',mitt,leather)
   const club=attach(root,'bat',bat,gloss)
   const shade=contact.clone()
   shade.position.y=.017
@@ -1478,6 +1479,9 @@ export function makePlayer(team,number) {
       l.lerp(origin.set(.06,y+.325,.335),secure)
       r.lerp(origin.set(-.062,y+.33,.3),secure)
     }
+    // Down from a jump, the knees take it.
+    const landed=(planted&&!throwing||jumping)&&motion?.sink||0
+    if(landed){y-=.19*landed;lean+=.24*landed;stance+=.05*landed}
     // Running: one cycle turns the hips against the shoulders and swings the
     // arms. Close to the ball the hands leave it to make the play.
     const near=(acting?act.near:motion?.near)||0
@@ -2091,7 +2095,7 @@ export function makeUmpire(base){
     hand:attach(root,'umpPalm'+skin+side,p=>fingers(p,skin,null,side),palms,false),
     thigh:attach(root,'umpThigh',p=>trousers(p,true),cloth),
     shin:attach(root,'umpShin',p=>trousers(p,false),cloth),
-    foot:attach(root,'umpShoe',p=>cleat(p,umpireKit),hide),
+    foot:attach(root,'umpShoe',p=>cleat(p,umpireKit),leather),
   }))
   const origin=new V(), pole=new V(), target=new V()
   // A called third strike and a swing-through use the same plate mechanic.

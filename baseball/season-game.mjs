@@ -1,8 +1,8 @@
-import { ARM_SLOTS, isHand } from './delivery.mjs?v=sport46'
-import { INSIDE_LIMIT } from './drills.mjs?v=sport46'
-import { GAME_LEVEL } from './economy.mjs?v=sport46'
-import { Game, PITCHES, POS } from './game.mjs?v=sport46'
-import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport46'
+import { ARM_SLOTS, isHand } from './delivery.mjs?v=sport47'
+import { INSIDE_LIMIT } from './drills.mjs?v=sport47'
+import { GAME_LEVEL } from './economy.mjs?v=sport47'
+import { Game, PITCHES, POS } from './game.mjs?v=sport47'
+import { CHECKPOINT, CLUBS, LENGTHS, cleanName, cleanBuild, statLine, validOrder, stanceOf } from './career.mjs?v=sport47'
 
 // A save point always starts at a dead ball. No timer, uncommitted throw,
 // private input, or object reference from a live play is serialized.

@@ -1,5 +1,5 @@
-import { createBooth } from './booth.js?v=sport46'
-import { surfaceOf } from './venues.mjs?v=sport46'
+import { createBooth } from './booth.js?v=sport47'
+import { surfaceOf } from './venues.mjs?v=sport47'
 
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
@@ -87,7 +87,7 @@ function mix() {
   }
   booth?.sync(audible(), previous, commentary, fans, plateVoice)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport46').then(({matchScore})=>{
+    loading=import('./score.js?v=sport47').then(({matchScore})=>{
       score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})
@@ -294,6 +294,9 @@ export function playTransition(before, state, play) {
     if ((state.elapsed ?? 0) >= windup && (before.phase !== state.phase || before.elapsed < windup)) play('throw')
   }
   if (before.phase===state.phase) return
+  // Past the catcher it runs on to the padding, or thuds into the chest pad.
+  const passed = before.phase==='pitch' && (state.loose ? state.ballPath : state.pitch?.loose)
+  if (passed) return play(passed.to.y < -5 ? 'wild' : 'body')
   if (state.ballPath?.kind==='wild') play('wild')
   if (state.phase==='pitch') play('pitch')
   if (state.phase==='over') play('end')

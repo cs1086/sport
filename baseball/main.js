@@ -1,21 +1,21 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,spendable} from './economy.mjs?v=sport46';
-import * as field from './ballpark.js?v=sport46';
-import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport46';
-import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport46';
-import { isVenue, venue, VENUES } from './venues.mjs?v=sport46';
-import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport46';
-import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport46';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport46';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport46';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport46';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport46';
-import {leaderboard} from './rankings.js?v=sport46';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport46';
-import { receiveFrames, streamVersion } from './stream.js?v=sport46';
-import { installReplay } from './replay.js?v=sport46';
-import { createHighlights } from './highlights.js?v=sport46';
-import { gameSlots } from './season-game.mjs?v=sport46';
-import { localGameSocket } from './local-game.js?v=sport46';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,spendable} from './economy.mjs?v=sport47';
+import * as field from './ballpark.js?v=sport47';
+import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport47';
+import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport47';
+import { isVenue, venue, VENUES } from './venues.mjs?v=sport47';
+import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport47';
+import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport47';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport47';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport47';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport47';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport47';
+import {leaderboard} from './rankings.js?v=sport47';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport47';
+import { receiveFrames, streamVersion } from './stream.js?v=sport47';
+import { installReplay } from './replay.js?v=sport47';
+import { createHighlights } from './highlights.js?v=sport47';
+import { gameSlots } from './season-game.mjs?v=sport47';
+import { localGameSocket } from './local-game.js?v=sport47';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -85,7 +85,7 @@ const closet=platform?import('../closet/reward.js?v=6').catch(()=>null):Promise.
 let shop=null;
 const myLook=()=>shop?.look();
 // 商城買的造型穿上場：3D 紙娃娃和上場動畫，載入前先用原本的球員。
-const wardrobe=platform?Promise.all([import('../closet/avatar.js?v=6'),import('../closet/entrance.js?v=6')]).catch(()=>null):Promise.resolve(null);
+const wardrobe=platform?Promise.all([import('../closet/avatar.js?v=6'),import('../closet/entrance.js?v=6'),import('../closet/wardrobe.js?v=6')]).catch(()=>null):Promise.resolve(null);
 let staging=null,stage=null;
 const dressUp=()=>field.dressPlayers({
   me:shop?{look:shop.look(),name:playerName(),number:career.current.number}:null,
@@ -100,10 +100,10 @@ const soon=(work,ms)=>Promise.race([work,new Promise(done=>setTimeout(done,ms))]
 let outfit=null;
 const asked=Promise.all([closet,wardrobe]).then(([m,parts])=>{
   if(!m||!parts)return;
-  const [avatar,entrance]=parts;
+  const [avatar,entrance,goods]=parts;
   staging=entrance;
   stage=entrance.createStage(()=>send({type:'input',act:'skip'}));
-  field.dressPlayers({module:{createAvatar:avatar.createAvatar,prepare:avatar.prepare,isReady:avatar.isReady,kit:avatar.kit,printed:avatar.printed,stage:avatar.stage,shot:entrance.shot}});
+  field.dressPlayers({module:{createAvatar:avatar.createAvatar,prepare:avatar.prepare,isReady:avatar.isReady,kit:avatar.kit,printed:avatar.printed,stage:avatar.stage,shot:entrance.shot,themes:goods.THEMES}});
   dressUp();
   m.subscribe(dressUp);
   outfit=avatar.prepare(m.look()).catch(()=>{});
@@ -403,17 +403,18 @@ $('#how').onclick=()=>show('HOW TO PLAY','比賽指南',`
 <h3>球種商城與連動</h3><p>封測期間六種球路都能用，尚未購買的暫借 1 級。到「球員生涯 → 商城」學習曲球、滑球各需 ${BREAKING_PRICE} 球幣，其他新球種各 ${PITCH_PRICE} 球幣。每種最高練至 10 級，每級增加初始位移的 5%。升級頁也可花 ${POINT_PRICE} 球幣購買 1 點技能點。每場完賽領取球幣與經驗，真人對戰額外依參與人數、對方等級加給。連動活動會核對同一瀏覽器裡的貓哥夢道館、四天王和貓哥群俠傳隊友，自動入帳。</p>
 <h3>局數與續打</h3><p>可選 1、3、6、9 局。九局平手從第十局開始放跑者在二壘，最多打到十二局。點比分牌打開逐局得分和打席圖。單人比賽打開選單會暫停，每一球之後自動暫存。比賽結束才計算經驗。</p>
 <h3>選一個守位，帶隊上場</h3><p>烈日橘隊先攻，港灣藍隊先守。單人可直接開打，或建立房間，按邀請複製連結。朋友開啟後先確認房號，再按進入房間。等候開賽時，先發名單會顯示兩隊球員。金色是你的守位，點任一隊的 AI 即可換位。已由玩家選擇的守位會鎖定。每隊最多 9 人，每半局 3 出局換邊。</p>
-<h3>守備　W 跳接，S 撲球，360° 轉視角</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。拖曳球場畫面或按住 Z / X 可 360 度旋轉守備視角查看身後的球，按 Q 可立即轉向球的位置，按 C 回正面向本壘。按 V 切換全場視角，點球員名牌查看本場數據。</p>
+<h3>守備　W 跳接，S 撲球，360° 轉視角</h3><p>用方向鍵或左側搖桿移向橘圈，按住空白鍵擴大接球範圍。高球按 W 跳接，低球按 S 往移動方向撲球。跳起來就不能再改變方向，落地要蹲一下才站得穩；撲出去之後約 1.4 秒才爬得起來，沒把握時用跑的比較安全。腳下的灰色圈跑完就能再動。拖曳球場畫面或按住 Z / X 可 360 度旋轉守備視角查看身後的球，按 Q 可立即轉向球的位置，按 C 回正面向本壘。按 V 切換全場視角，點球員名牌查看本場數據。</p>
 <h3>傳球　D 一壘、W 二壘、A 三壘、S 本壘，再按兩下</h3><p>持球後按壘包鍵或點場上壘包標籤，球員會先煞車、墊步、轉身，把重心移向目標，傳球讀條同時開始跑。往上跑時再按一次同一個鍵定力道，越接近滿格球越快、準的範圍越窄；不按就是全力。折返進到黃色區時按最後一下出手，是完美傳球，球速多 5%；落在綠區也傳得準。太早出手會傳高，太晚會傳低，差太多會拉開隊友甚至暴傳。讀條跑完還沒按，球員只好勉強傳出。撲球後還沒站穩就能先定力道，起身後才傳得出去。</p><p>逆著跑動方向或距離很遠時，準的範圍會變窄；「守備範圍」和「臂力」越高就越寬。讀條跑動時按別的壘包可改傳，按 E 收手。球快進手套時先按 D、A 或數字 1 到 4，接到球就會開始傳。離壘包很近又沒人補位時，按那個壘包會直接跑去踩壘。短傳不用讀條。壘包按鈕下方的青綠線表示已有隊友補位，距離太遠時按 E 傳給沒在守壘的二壘手或游擊手中繼。不想讀條可到「畫面與聲音設定」改成直接傳球。</p>
 <h3>左右投打　H　　投球姿勢　J</h3><p>投手開始動作前，點選左投、右投或左打、右打，也可以按 H 換邊。投手點姿勢或按 J 可切換上肩、四分之三、低肩側投和下勾。放球高度與位置跟著姿勢改變，左右投的橫向變化相反。這場比賽會分別記住你的投球手與打擊側。</p>
 <h3>打擊　F 切換強振 / Contact，空白鍵揮棒</h3><p>球一出手，藍色菱形就標出落點。用滑鼠或方向鍵移動黃圈，罩住菱形會變綠並自動瞄準，再按空白鍵、點擊畫面或按揮棒出手。沒罩住就照黃圈的位置打，球會比較弱。手機可直接點落點，或用拇指在九宮格旁拖曳黃圈，另一手按揮棒。按一下 F 立即切換為 100% 最強力道，黃圈會變小，再按一次 F 恢復原來的 Contact 力道。練習場全程手動瞄準。打出全壘打會播放繞壘慶祝動畫。</p>
 <h3>短打　按住 C 配合方向鍵</h3><p>按住 C 或短打鈕，對準來球並保持到球碰棒。用方向鍵調整，往左點向三壘，往右點向一壘。手機用另一指瞄準。球到本壘前放開可收棒。兩好球後短打界外會三振。</p>
-<h3>跑壘　W 進壘，S 退壘</h3><p>擊球後自動起跑。按 W 多跑一個壘包，按住連續推進，按 S 退回前一壘。被迫進壘時必須先踩壘。接近壘包時按 R 滑壘或 G 撲壘。深遠飛球可在原壘等待，按 W 預約接殺後起跑，S 取消。</p>
+<h3>跑壘　W 進壘，S 退壘</h3><p>擊球後自動起跑。按 W 多跑一個壘包，按住連續推進，按 S 退回前一壘。被迫進壘時必須先踩壘。接近壘包時按 R 滑壘或 G 撲壘。深遠飛球可在原壘等待，按 W 預約接殺後起跑，S 取消。對方捕手漏接時，也能按 W 搶下一個壘包。</p>
 <h3>盜壘　W 起跑，S 取消或回壘</h3><p>下一壘空著時，投球前按 W 會在投手抬腿時起跑，等投手出手再按也能跑。提早離壘要小心牽制，按 G 可撲回壘包。輪到你再打時，可用 W、S 或盜壘鈕指揮代跑，方向鍵照常瞄準。</p>
 <h3>捕手配球與投球控球讀條</h3><p>封測免費開放全部六種球路。按 1 直球、2 曲球、3 變速球、4 滑球、5 伸卡球或 6 指叉球，用方向鍵或點九宮格瞄準。捕手按空白鍵送暗號，出多少力由投手決定。投手按 Q 採用建議或自行選球，按空白鍵投球，讀條馬上開始跑。往上跑時按第一下定力道，越接近滿格球越快，也越耗體力、綠區越窄；不按就是全力。折返進入綠黃區間時按第二下出手，越接近中心越準。控球能力和球種等級越高，區間越寬；體力越低，讀條跑得越快。按 V 可在投手與本壘視角切換。</p>
+<h3>捕手接球　用手套罩住落點</h3><p>投手出手後，藍色菱形標出這球會進來的位置。用滑鼠或方向鍵移動手套圈，手機用手指拖曳，在球到之前罩住落點，圈變綠就接得牢。手套圈一開始停在你送的暗號位置，投手投偏了就要跟過去。差一點沒接到，球會掉在身前；差太多，球會滾到後面的擋網，壘上跑者會趁機進壘。球漏掉以後用方向鍵或搖桿跑過去撿，撿到就能傳壘。</p><p>第三個好球漏接時，如果一壘沒人或已經兩人出局，打者可以跑上一壘，這叫不死三振。撿起球傳到一壘，才算抓到這個出局。輪到你當跑者時，對方漏接的球滾到擋網才值得跑，掉在捕手身前就先別動。</p>
 <h3>敬遠　I</h3><p>投手抬腿前按 I 或點「敬遠」，確認壘位後直接保送。滿壘會擠回一分。由電腦投球時，玩家捕手也可以申告。連線比賽不會暫停。</p>
 <h3>內角近身球</h3><p>瞄準打者一側的九宮格外可投近身球。打者會試著閃開，躲過是壞球，沒閃過就保送一壘。觸身時死球，盜壘取消，只有被迫進壘的跑者前進。如果已經揮棒或短打，這一球算好球。</p>
-<h3>牽制與阻殺</h3><p>壘上有人時，投手可按 F 切換快投，縮短抬腿，球速降低 5 km/h。抬腿前按 D 牽制一壘、W 二壘、A 三壘。跑者起跑後，捕手接球就能按壘包鍵阻殺。低球和變化球需要較長的換手時間。</p>
+<h3>牽制與阻殺</h3><p>壘上有人時，投手可按 F 切換快投，縮短抬腿，球速降低 5 km/h。抬腿前按 D 牽制一壘、W 二壘、A 三壘。跑者起跑後，捕手把球接牢就能按壘包鍵阻殺，漏接就只能先去撿球。低球和變化球需要較長的換手時間。</p>
 <h3>看懂判決與回顧</h3><p>上一球的白色小球會留在實際進壘點，旁邊列出球速和球種。擊球進場後還能查看擊球初速、仰角與距離。盜壘時可查看離壘距離和捕手傳到壘包的時間。主審和三位壘審會在場上判決，張開雙臂表示安全上壘，握拳表示出局。三振時主審會跨步拉弓。同時有人盜壘時，鏡頭會繼續追蹤跑者。</p>
 <h3>精采重播</h3><p>單人賽判決後按 R 或點比分牌選「精采重播」。左右鍵逐格檢查，也可拖曳、選機位或慢放。選「投手側面」可看清抬腿、跨步、放球和收尾。每場保留上一球與最多三段精采攻防。連線賽在賽後開放回看。</p>
 <h3>留下你的好球</h3><p>回到選位前按 ☆ 珍藏，日後可到「球員生涯」的「紀錄」重看。單人完賽自動珍藏首安、首轟、第一次打點、盜壘成功與奪三振。按「存影片」會依所選機位和速度下載整段，切換頁面或轉動手機會中止錄製。支援格式依瀏覽器而定。</p>
@@ -652,7 +653,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport46');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport47');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;

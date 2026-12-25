@@ -1,28 +1,29 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport46';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport46';
-import {jerseyFor} from './career.mjs?v=sport46';
-import {drawBar,shiftBar} from './meter.js?v=sport46';
-import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport46';
-import {stayInside} from './physics.mjs?v=sport46';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport46';
-import {createBroadcast} from './broadcast.js?v=sport46';
-import {createLights} from './lighting.js?v=sport46';
-import {createGrounds} from './grounds.js?v=sport46';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport46';
-import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport46';
-import {createCast,entrancePose} from './walkup.js?v=sport46';
-import {createClubhouse} from './clubhouse.js?v=sport46';
-import {createMover} from './stride.js?v=sport46';
-import {diveAge,diveAt,diveLead,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport46';
-import {arrival,meeting} from './glovework.js?v=sport46';
-import {AWAY,LOW,lowered} from './scoop.js?v=sport46';
-import {createLane} from './basepath.js?v=sport46';
-import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport46';
-import {strollAt,tumble,walkOff} from './swagger.js?v=sport46';
-import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport46';
-import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport46';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport46';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport47';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport47';
+import {jerseyFor} from './career.mjs?v=sport47';
+import {drawBar,shiftBar} from './meter.js?v=sport47';
+import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport47';
+import {stayInside} from './physics.mjs?v=sport47';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport47';
+import {createBroadcast} from './broadcast.js?v=sport47';
+import {createLights} from './lighting.js?v=sport47';
+import {createGrounds} from './grounds.js?v=sport47';
+import {BATTER_DEPTH,battingLoad,clubKit,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport47';
+import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport47';
+import {createCast,entrancePose} from './walkup.js?v=sport47';
+import {createClubhouse} from './clubhouse.js?v=sport47';
+import {createMover} from './stride.js?v=sport47';
+import {diveAge,diveAt,diveLead,downClock,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport47';
+import {arrival,meeting} from './glovework.js?v=sport47';
+import {createMitt} from './mitt.js?v=sport47';
+import {AWAY,LOW,lowered} from './scoop.js?v=sport47';
+import {createLane} from './basepath.js?v=sport47';
+import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport47';
+import {strollAt,tumble,walkOff} from './swagger.js?v=sport47';
+import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport47';
+import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport47';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, MITT, offTarget, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport47';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -39,7 +40,7 @@ const gaze=vec(0,1,0),plate=vec(0,1,0),eyes=vec();
 let width,height,renderer,cardRenderer,park,defaultPositions,portraitModel;
 const portraits=new Map();
 let game,localId,selected='SS',side=1,lastPaint=0,prevSwing=0,lastMode='',view=0;
-let fieldYaw=0,fieldPitch=0,fieldSpin=0;
+let fieldYaw=0,fieldPitch=0,fieldSpin=0,about=false;
 const models=new Map(),dots=[];
 // The avatar outfit of everyone at the controls. Teammates and opponents run
 // by the computer keep the club models.
@@ -122,6 +123,8 @@ function presentBall(now,game,filmed=!!reel){
   if(!filmed)drawBar(game,elapsed,now);
   if(game.phase==='result'&&game.pitch?.bodyHit)
     return {...game,elapsed,time,ball:deflectedPitch(game.pitch,elapsed)};
+  if(game.phase==='result'&&game.pitch?.loose)
+    return {...game,elapsed,time,ball:liveBallAt(game.pitch.loose,elapsed)};
   if(!path&&!game.carryBase&&game.phase!=='pitch')return {...game,elapsed,time};
   if(path){
     // The ruling starts a fresh HUD clock, not a second flight from home.
@@ -154,6 +157,22 @@ function presentBall(now,game,filmed=!!reel){
   }
   return {...game,time,elapsed,ball,swung:game.swung||!!pending,swingAim:game.swingAim||pending,pitch:{...game.pitch,where,progress}};
 }
+// Where the catcher holds the mitt, in the units of the zone. It closes on a
+// ball that comes within its reach. A computer's is on its way to the ball.
+let ring=null,box=null;
+export function holdMitt(aim){ring=aim}
+function mittOf(g,held=g.mitt){
+  const {aim,progress}=g.pitch;
+  if(!held)return aim;
+  const near=g.phase!=='pitch'?!g.mitt:offTarget(held,aim)<=MITT&&ease((progress-.7)/.28);
+  return held.map((v,i)=>v+(aim[i]-v)*near);
+}
+function showMitt(g,model,club,dt){
+  const live=g.winding||g.phase==='pitch',since=g.phase==='result'&&g.pitch&&g.pitchReview?.atPlate?g.elapsed:null;
+  if(!ring||!box||lastMode!=='plate'||!live&&(since==null||since>.62))return;
+  const held=g.pitch?mittOf(g,ring):ring;
+  mitt.draw({model,club:clubKit(club),themes:wardrobe?.themes},camera,(box.x+held[0]*box.half)/width*2-1,1-(box.y-held[1]*box.half*1.4)/height*2,held,g.mitt||g.pitch?.bodyHit?null:since,dt);
+}
 // Animate a local swing on input. The host still judges contact and timing.
 export function beginSwing(aim){
   if(game?.phase!=='pitch'||game.swung||pendingSwing)return false;
@@ -182,7 +201,7 @@ function fieldPosition(position,b,path,elapsed){
 const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 const directions={right:[1,0],up:[0,1]};
 
-const effects=celebration(scene),particles=fieldParticles(scene);
+const effects=celebration(scene),particles=fieldParticles(scene),mitt=createMitt(scene);
 const storage=(key,fallback)=>{try{return localStorage.getItem(key)||fallback}catch{return fallback}};
 const storedVenue=storage(VENUE_KEY,'harbor');
 // The player's own choice. A friend's room may put up the other park.
@@ -245,7 +264,7 @@ function hoop(color,inner,outer){
   const mesh=new T.Mesh(new T.RingGeometry(inner,outer,56),new T.MeshBasicMaterial({color,side:T.DoubleSide}));
   mesh.rotation.x=-Math.PI/2;scene.add(mesh);return mesh;
 }
-const meRing=hoop(0xffca53,.67,.715),drop=hoop(0xff7629,1.43,1.60),edge=hoop(white,1.60,1.65);
+const RING=0xffca53,meRing=hoop(RING,.67,.715),drop=hoop(0xff7629,1.43,1.60),edge=hoop(white,1.60,1.65);
 const ball=matchBall();
 const orientSeams=seamMotion(ball.quaternion);
 const shadow=new T.Mesh(new T.CircleGeometry(.27,20),new T.MeshBasicMaterial({color:0x102d13,transparent:true,opacity:.5}));
@@ -454,14 +473,20 @@ export function rotateFieldCamera(dYaw,dPitch=0){
   fieldPitch=clamp(fieldPitch+dPitch,-.22,.35);
 }
 export function setFieldSpin(dir){fieldSpin=dir;}
+// Which side of a fielder the lens is on. Everybody looks in at the plate from
+// their position, the catcher out at the field. With the ball at the backstop
+// behind them they turn round until somebody has it.
+const turned=g=>g.phase==='play'&&g.ballPath?.kind==='wild'&&g.ballPath.to.y<-4;
+function lensOf(g,me){
+  const [x,y]=defaultPositions[me.pos];
+  return me.pos!=='C'?Math.atan2(x,y):turned(g)?0:Math.PI;
+}
 export function resetFieldCamera(towardBall=false){
   if(towardBall&&game&&inPlay(game)){
     const me=game.players.find(p=>p.id===localId);
     if(me&&defaultPositions){
-      const base=defaultPositions[me.pos];
-      const baseToward=me.pos==='C'?Math.PI:Math.atan2(base[0],base[1]);
-      const targetToward=Math.atan2(me.x-game.ball.x,me.y-game.ball.y);
-      const diff=Math.atan2(Math.sin(targetToward-(baseToward+fieldYaw)),Math.cos(targetToward-(baseToward+fieldYaw)));
+      const targetToward=Math.atan2(me.x-game.ball.x,me.y-game.ball.y),now=lensOf(game,me)+fieldYaw;
+      const diff=Math.atan2(Math.sin(targetToward-now),Math.cos(targetToward-now));
       fieldYaw+=diff;
       fieldPitch=0;
       return;
@@ -487,6 +512,13 @@ function followThrough(g){
 // The umpire's report arrives with the ruling; the batted ball is earlier.
 function touchedBall(g){
   return !!g.batContact||g.phase==='play'&&g.ballPath?.kind!=='wild'||g.contactReport?.quality>-14;
+}
+// How long ago the pitch got away from the catcher with somebody to run on it.
+// The picture of the plate goes on where it was.
+const passed={};
+function passedAge(g){
+  if(g.loose&&(passed.pitch!==g.sequence||g.time<passed.at))Object.assign(passed,{pitch:g.sequence,at:g.time-g.elapsed,left:false});
+  return passed.pitch===g.sequence&&g.time>=passed.at&&g.phase!=='pitch'&&g.phase!=='ready'?g.time-passed.at:null;
 }
 function inPlay(g){
   return ['play','throw','pickoff','held'].includes(g.phase);
@@ -574,18 +606,22 @@ function track(g,me,dt,pull=0){
   }else if(mode==='field'){
     if(fieldSpin&&!reel)fieldYaw+=fieldSpin*2.4*dt;
     const deltaX=me.x,deltaY=me.y;
-    const base=defaultPositions[me.pos];
-    const baseToward=me.pos==='C'?Math.PI:Math.atan2(base[0],base[1]);
-    const toward=baseToward+fieldYaw;
+    const toward=lensOf(g,me)+fieldYaw;
     const dx=Math.sin(toward),dy=Math.cos(toward);
     const custom=Math.abs(fieldYaw)>.01||Math.abs(fieldPitch)>.01;
     const amount=live&&!custom?Math.min(1,20/Math.max(1,Math.hypot(g.ball.x-deltaX,g.ball.y-deltaY))):0;
     const tx=deltaX+(g.ball.x-deltaX)*amount*.34;
     const ty=deltaY+(g.ball.y-deltaY)*amount*.34;
     const dist=live?14:5.55;
-    const elev=clamp((live?13:3.28)+fieldPitch*(live?10:4.5),2.1,22);
-    center.set(tx-dx*(live?(custom?2.4:1):2.6),live?(custom?1.05:.8):1.0,-ty+dy*(live?(custom?2.4:1):2.6));
+    // At the backstop the lens looks over the front rows, and as far as second
+    // base.
+    const deep=me.pos==='C'&&live&&!turned(g)?-me.y:0;
+    const elev=clamp((live?13:3.28)+clamp((deep-8.5)*1.1,0,4.5)+fieldPitch*(live?10:4.5),2.1,22);
+    const lead=live?custom?2.4:1+clamp((deep-4)*1.7,0,11):2.6;
+    center.set(tx-dx*lead,live?(custom?1.05:.8):1.0,-ty+dy*lead);
     goal.set(tx+dx*dist,elev,-ty-dy*dist);
+    // The upper deck starts right there. Stay in front of it.
+    if(live)goal.z=Math.min(goal.z,23.6-Math.max(0,Math.abs(goal.x)-10));
   }else if(mode==='running'){
     const r=runner;
     if(r){
@@ -622,7 +658,7 @@ function track(g,me,dt,pull=0){
     goal.set(x,52,43-y);center.set(x,0,-y);
     fov=mobile?78:59;
   }
-  const switchBox=mode==='mound'&&camera.position.x*goal.x<0;
+  const switchBox=mode==='mound'&&camera.position.x*goal.x<0||mode==='field'&&me.pos==='C'&&about!==(about=turned(g));
   const customField=mode==='field'&&(Math.abs(fieldYaw)>.01||Math.abs(fieldPitch)>.01||fieldSpin!==0);
   const alpha=!switchBox&&lastMode===mode&&mode!=='delivery'&&!reduced.matches?1-Math.exp(-dt*(customField?20:mode==='field'?12:9)):1;
   lastMode=mode;
@@ -636,6 +672,7 @@ function track(g,me,dt,pull=0){
     const [cx,cy]=project(0,.95,0);
     const size=Math.max(Math.abs(project(.30,.95,0)[0]-cx), mode==='mound'?0:Math.min(62,width*.135,height*.108));
     const zone=$('#zone');
+    box={x:cx,y:cy,half:size};
     zone.style.cssText='left:'+cx+'px;top:'+cy+'px;width:'+size*2+'px;height:'+size*2.8+'px;transform:translate(-50%,-50%) scaleX('+(reversed()?-1:1)+')';
   }
 }
@@ -1133,6 +1170,8 @@ function scoopOf(g,model,p,taken,dt){
   }else if(!s||p.id!==g.holder||g.time-s.when>AWAY+.16)return model.scoop=null;
   return {x:at.x+s.x,y:s.y,z:at.z+s.z,t:g.time-s.when,speed:s.speed};
 }
+// What keeps a fielder from going anywhere right now, if anything.
+export const stuck=p=>p.lunge?p.lunge.age>.5?'起身中…':'撲球！':p.jump>0?'起跳！':p.sink?'落地站穩中…':'';
 // Seconds since a fielder left their feet, or null. The rules hand the player
 // back while they are still on one knee; let them stand up unless they move.
 function diving(model,p,time,late){
@@ -1142,12 +1181,12 @@ function diving(model,p,time,late){
     // Films saved before the clock was kept only know how far they stretch.
     if(age==null)age=now.progress>=1?clamp((last?.age??.27)+(time-(last?.at??time)),.27,.52):diveAge(now.progress,now.progress<(last?.progress??0));
     else age+=late;
-    model.lunge={dx:now.dx,dy:now.dy,progress:now.progress,age,at:time,x:p.x,y:p.y};
+    model.lunge={dx:now.dx,dy:now.dy,progress:now.progress,down:now.down,age,at:time,x:p.x,y:p.y};
     return true;
   }
   if(!last)return false;
   const age=last.age+time-last.at;
-  if(age>=last.age&&age<UPRIGHT&&Math.hypot(p.x-last.x,p.y-last.y)<.02){last.age=age;last.at=time;return true}
+  if(age>=last.age&&downClock(age,last.down)<UPRIGHT&&Math.hypot(p.x-last.x,p.y-last.y)<.02){last.age=age;last.at=time;return true}
   model.lunge=null;
   return false;
 }
@@ -1298,7 +1337,7 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
   const flat=pose==='fieldDive'||pose==='dive'||pose==='rise'||pose==='slide';
   if(pose==='fieldDive'){
     // The leap carries them ahead of the rules, the slide lets those catch up.
-    const {dx,dy}=player.lunge,far=diveLead(motion.age)*(1-(mark?.w??0));
+    const {dx,dy,age}=player.lunge,far=diveLead(age)*(1-(mark?.w??0));
     loft.x=x+dx*far;loft.y=y+dy*far;
     if(far)stayInside(loft,.95);
     ({x,y}=loft);
@@ -1390,7 +1429,7 @@ function kickUp(g,model,pose,motion,r){
     particles.emit(x,y,.065,brace?4:5,clay,brace?.68:.81);
     if(!brace)particles.puff(x,y,.03,3,clay,{dx:.2*speed*Math.sin(course),dy:-.2*speed*Math.cos(course),spread:1.2,size:.95,life:.95});
   }
-  const age=pose==='fieldDive'?motion.age:null;
+  const age=pose==='fieldDive'?model.lunge.age:null;
   if(age!=null&&age>=LAND-.05&&age<GETUP+.04&&since>.03){
     // A burst where the chest lands, then a thinning trail behind the slide.
     const first=age<LAND+.02,{dx,dy}=model.lunge,left=1-(age-LAND)/(GETUP-LAND);
@@ -1425,7 +1464,7 @@ function resetMotion(){
   umpires?.draw(null);particles.draw(null,0);
   loose.path=tossed=null;
   for(const m of models.values()){
-    m.phase=m.cue=null;m.load=0;m.dive=0;m.jump=0;m.plateTime=null;m.grainAt=-1;
+    m.phase=m.cue=null;m.load=0;m.dive=0;m.jump=m.sink=0;m.plateTime=null;m.grainAt=-1;
     m.diveYaw=0;m.lunge=m.took=m.dived=m.astray=m.toss=m.step=m.scoop=null;m.planted=false;m.rise=0;m.lane?.reset();
   }
   corners.fill(-9);elbow.fill(-9);
@@ -1513,7 +1552,7 @@ function renderScene(now,force,game,shot=null){
   const t=now/1000;
   for(const p of models.values())p.root.visible=false;
   fittings=2;
-  cast.hide();
+  cast.hide();mitt.next();
   if(droppedBat)droppedBat.visible=false;
   drop.visible=edge.visible=ball.visible=shadow.visible=meRing.visible=false;
   for(const m of dots)m.visible=false;
@@ -1526,7 +1565,7 @@ function renderScene(now,force,game,shot=null){
       person(p,x,y,t,'idle',0,pos==='C'?Math.PI:0,false,dt,'lobby',pos===selected?waiting(t):{});
       if(pos===selected){
         meRing.visible=true;meRing.position.set(x,pos==='P'?.23:.135,-y);
-        meRing.scale.setScalar(1.9+Math.sin(t*3)*.07);
+        meRing.scale.setScalar(1.9+Math.sin(t*3)*.07);meRing.material.color.set(RING);
       }
     }
   }else{
@@ -1542,11 +1581,12 @@ function renderScene(now,force,game,shot=null){
     // Cut on the same authoritative tick as the HUD's pitch marker.
     const punch=strikeoutCloseup(game);
     const walk=g.walkFrom?{...g,elapsed:walkSceneAge(g)}:null;
-    const brushback=g.pitch?.withdraw&&(g.phase==='pitch'||g.phase==='result')&&(!walk||walk.elapsed<0);
+    const gone=passedAge(g);
+    const brushback=g.pitch?.withdraw&&(g.phase==='pitch'||gone!=null||g.phase==='result')&&(!walk||walk.elapsed<0);
     const command=g.swingStart??(reel?reel.swingAt:null);
     const swingAge=!g.swung?null:Math.max(0,command!=null?g.time-command:(now-prevSwing)/1000);
     const dodge=brushback&&!g.bunted&&!g.bunting?
-      evasivePose(g.pitch,result?g.elapsed:g.elapsed-g.pitch.duration,swingAge):null;
+      evasivePose(g.pitch,gone??(result?g.elapsed:g.elapsed-g.pitch.duration),swingAge):null;
     const foul=g.ballPath?.kind==='foul';
     const idle=g.phase==='ready';
     const windup=g.ballPath?.windup||0;
@@ -1594,7 +1634,10 @@ function renderScene(now,force,game,shot=null){
       const settling=decision&&g.time-decision.at<(ruling?.75:.24);
       const retired=decision&&{x:decision.rx,y:decision.ry,progress:decision.progress,target:decision.base};
       const onBase=attack&&g.runners.find(rr=>rr.id===p.id);
-      let r=attack&&!(batter&&(followThrough(g)||brushback))&&
+      // With the ball rolling loose they stay in the box, unless they may run.
+      if(batter&&gone!=null&&onBase?.progress>0)passed.left=true;
+      const waits=batter&&gone!=null&&!passed.left;
+      let r=attack&&!(batter&&(followThrough(g)||brushback&&gone==null)||waits)&&
         (walk?awardRunner(walk,p.id):g.homerTrot?null:onBase||retired);
       const club=g.clubs?.[p.team]??p.team;
       const model=starFor(p,club,p.id===me.id?g.jersey:0)||teamPerson(club,p.pos);
@@ -1613,12 +1656,15 @@ function renderScene(now,force,game,shot=null){
       const taken=batter&&g.pitchReview?.atPlate;
       const role=staged&&roleIn(staged,p.id,stageAge);
       if(staged&&!role&&(attack?staged.kind!=='run':staged.kind==='finale'))continue;
-      if(attack&&!r&&!role&&!proud&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul&&!walk&&!punch&&!taken))continue;
+      if(attack&&!r&&!role&&!proud&&!waits&&(!batter||hit&&!followThrough(g)||result&&!batMode&&!foul&&!walk&&!punch&&!taken))continue;
       if(g.practice&&g.practice.kind!=='pitch'&&!attack&&!['P','C'].includes(p.pos))continue;
       // The first hitter waits off camera while the defence runs out. On a
       // portrait phone the lens backs through the catcher's spot.
       if(stageCue?.act.kind==='field'?batter:stageCue&&!attack&&p.pos==='C'&&camera.aspect<1)continue;
-      if(!attack&&!role&&p.pos==='C'&&((batMode&&!reversed()&&lastMode!=='dugout')||homer&&!(staged?.stroll&&g.elapsed<staged.cut)))continue;
+      if(!attack&&!role&&p.pos==='C'&&((batMode&&!reversed()&&lastMode!=='dugout')||homer&&!(staged?.stroll&&g.elapsed<staged.cut))){
+        if(p.id===localId&&!filmed)showMitt(g,model,club,dt);
+        continue;
+      }
       // Whoever covered or backed up the plate leaves it to them.
       if(!attack&&!role&&staged&&p.y<8&&Math.abs(p.x)<10&&(staged.kind==='run'||g.elapsed>staged.cut))continue;
       const number=g.jersey&&me.team===p.team?jerseyFor(p.pos,me.pos,g.jersey):0;
@@ -1683,6 +1729,12 @@ function renderScene(now,force,game,shot=null){
         const height=p.jump||0;
         model.jump=height+((model.jump||0)-height)*Math.exp(-dt*45);
         if(model.jump<.005)model.jump=0;
+        // The knees take the landing: down at once, and up again as slowly as
+        // the legs come back to them.
+        const left=p.sink||0,dip=left>.74?ease((1-left)/.26):ease(left/.74);
+        model.sink=dip+((model.sink||0)-dip)*Math.exp(-dt*38);
+        if(model.sink<.005)model.sink=0;
+        motion.sink=model.sink;
       }
       if(r){
         pose=r.sliding?'slide':'idle';
@@ -1718,6 +1770,7 @@ function renderScene(now,force,game,shot=null){
           motion.retired=true;
         }
         if(walk)motion.lowerBat=ease((walk.elapsed-.1)/.445);
+        if(gone!=null&&g.strikes===3)motion.lowerBat=ease((gone-.42)/.7);
         yaw=0;
         pose='batter';
         model.trail=0;
@@ -1761,7 +1814,7 @@ function renderScene(now,force,game,shot=null){
             const u=g.pitch.progress;
             model.load=.045*(1-ease(u/.56))+battingLoad(u);
             motion.trackY=clamp(g.pitch.where[1],-1,1)*ease(u/.44);
-          }else if(result)model.load=Math.max(0,(model.load||0)-dt);
+          }else if(result||gone!=null)model.load=Math.max(0,(model.load||0)-dt);
           else {model.load=.045*readyLoad;model.plateTime=null}
           if(model.load){pose='swing';progress=model.load;}
         }
@@ -1775,7 +1828,8 @@ function renderScene(now,force,game,shot=null){
           pose='ready';
           if(idle)motion.hurry=Math.max(1.25,Math.hypot(model.astray.x,model.astray.y)/before);
         }
-      }else if(p.pos==='C'&&(!hit||followThrough(g))&&(!result||g.pitchReview?.atPlate||walk||punch)){
+      // Even one who was out of the picture gets up from the squat.
+      }else if(p.pos==='C'&&(!hit||followThrough(g)||g.phase==='play'&&gone<.06)&&(!result||g.pitchReview?.atPlate||walk||punch)){
         pose='catcher';yaw=Math.PI;
         // In a fresh seek the catcher is still braced at contact. Track
         // the departing ball with the eyes before rising from the squat.
@@ -1785,8 +1839,9 @@ function renderScene(now,force,game,shot=null){
         motion.rise=model.rise=model.phase&&rise<model.rise?Math.max(rise,model.rise-2.2*dt):rise;
         if(g.pitch){
           const reach=ease((g.pitch.progress-.47)/.51)*(result?1-ease(g.elapsed/.52):1);
-          motion.gloveX=-.30*g.pitch.aim[0]*reach;
-          motion.gloveY=.86+(.42*g.pitch.aim[1]-.042)*reach;
+          const [mx,my]=p.bot?g.pitch.aim:mittOf(g);
+          motion.gloveX=-.30*mx*reach;
+          motion.gloveY=.86+(.42*my-.042)*reach;
         }
       }
       else if(p.id===shot?.call.fielder&&(hit||result)&&!followThrough(g)&&(laid==null||laid>=SHOWN)){
@@ -1836,7 +1891,7 @@ function renderScene(now,force,game,shot=null){
       }else if(laid==null?diving(model,p,g.time,late):laid>0){
         // The close-up has its own clock for it.
         if(laid)model.lunge={...shot.dive,age:laid,progress:1,at:g.time,x:p.x,y:p.y};
-        const {dx,dy,age}=model.lunge;
+        const {dx,dy}=model.lunge,age=laid||downClock(model.lunge.age,model.lunge.down);
         pose='fieldDive';
         motion.age=age;motion.proud=!!laid;
         model.dived={at:g.time,turn:g.turn};
@@ -2033,6 +2088,8 @@ function renderScene(now,force,game,shot=null){
       if(!filmed&&!stageCue&&p.id===(attack&&g.runControl?.id||localId)&&!batMode&&!homer&&!foul&&!punch&&lastMode!=='call'){
         meRing.visible=true;meRing.scale.setScalar(1.14);
         meRing.position.copy(model.root.position);meRing.position.y+=.135;
+        // Grey while they have no say over their legs.
+        meRing.material.color.set(!attack&&stuck(p)?0xa7afb8:RING);
       }
     }
     // By the time they come home whoever bats next has picked it up.
@@ -2048,7 +2105,7 @@ function renderScene(now,force,game,shot=null){
       ball.position.copy(release);ball.visible=true;
       ball.scale.setScalar(.68);
     }
-    const rebounding=g.phase==='result'&&g.pitch?.bodyHit;
+    const rebounding=g.phase==='result'&&(g.pitch?.bodyHit||g.pitch?.loose);
     // In a close-up it flies until the leather has it, whatever the rules say.
     const aloft=shot?.path&&(hit||result)?shot.hit-g.time:null;
     if(aloft!=null?aloft>0:!punch&&(!result&&!idle||foul||g.ballPath?.homeRun||rebounding)){
@@ -2091,8 +2148,8 @@ function renderScene(now,force,game,shot=null){
         if(path&&path.kind==='throw'){
           const dx=b.x-path.from.x,dy=b.y-path.from.y;
           ball.rotation.set(Math.hypot(dx,dy)/.13,-Math.atan2(path.to.x-path.from.x,path.to.y-path.from.y),0,'YXZ');
-        }else if(path&&path.kind!=='throw'){
-          const dx=b.x-path.from.x,dy=b.y-path.from.y;
+        }else if(path||rebounding?.from){
+          const {from}=path||rebounding,dx=b.x-from.x,dy=b.y-from.y;
           ball.rotation.set(-Math.hypot(dx,dy)/.09,-Math.atan2(dx,dy),0,'YXZ');
         }else if(g.phase==='pitch'){
           const spin=g.elapsed*(g.pitch.type==='split'?19:44);
@@ -2132,7 +2189,8 @@ function renderScene(now,force,game,shot=null){
     if(!filmed&&faceHome&&g.phase==='play'&&g.landing){
       const distance=Math.hypot(g.landing.x-me.x,g.landing.y-me.y);
       const hint=$('#hint');
-      const message=me.lunge?'撲球！':distance<3.5?'按住接球鍵！':'移向橘圈  ·  距離 '+Math.round(distance)+' 公尺';
+      const message=g.loose&&me.pos!=='C'?'捕手漏接！'+(me.pos==='P'?'快去補本壘':'守好壘包'):g.loose&&me.sink&&g.elapsed<.9?'漏接！轉身找球…':
+        stuck(me)||(g.loose?'漏接！快去撿球  ·  距離 '+Math.round(distance)+' 公尺':distance<3.5?'按住接球鍵！':'移向橘圈  ·  距離 '+Math.round(distance)+' 公尺');
       if(hint.textContent!==message)hint.textContent=message;
     }
   }

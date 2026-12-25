@@ -1,13 +1,15 @@
 // Laying out for the ball, in seconds since the fielder left their feet. Two
 // driving steps, a flat stretch through the air, chest and belly down, a slide
 // on the dirt with the legs kicking up behind, then a push off the bare hand
-// and a knee to get back up. The simulation lets go of the player at .86.
+// and a knee to get back up. By UP they can go again. How long that really
+// takes is up to the rules: see downClock().
 //
 // Metres in the skeleton's frame, for a glove on the left hand: y up, z the
 // way the player dives. The root stays on the ground and does the travelling.
-import {spline} from './stride.js?v=sport46'
+import {spline} from './stride.js?v=sport47'
 
 export const LAND=.31,GETUP=.55,UPRIGHT=1.02
+const UP=.86
 const AT=[0,.08,.16,.24,LAND,.4,.52,.63,.74,.86,UPRIGHT]
 const TRACKS={
   // hips, how far they and the chest tip forward, and the turn about the spine
@@ -86,5 +88,18 @@ export const travelled=age=>age<DOWN?ruled(age)+EXTRA*smooth(age,0,DOWN):
   FAR-SLIDE*(1-Math.min(1,(age-DOWN)/STOP))**3
 // How far the picture runs ahead of the rules.
 export const diveLead=age=>travelled(age)-ruled(age)
+// Somebody who is down for longer lies flat for the better part of it, and
+// takes the rest to get to a knee. Off the knee they are as quick as ever.
+// Films from before that was so do not say how long; everybody was up at UP.
+const FLAT=.51,STIR=.53
+export function downClock(age,down=UP) {
+  const extra=down-UP
+  if(age<=FLAT||!(extra>0))return age
+  if(age>=down)return UP+age-down
+  const rest=STIR+.6*extra,slow=(STIR-FLAT)/(rest-FLAT)
+  if(age<rest)return FLAT+slow*(age-FLAT)
+  const h=down-rest,u=(age-rest)/h,v=u*u*(3-2*u)
+  return STIR+(UP-STIR)*v+h*(slow*u*(1-u)**2-u*u*(1-u))
+}
 // Older recordings only know how far the player is stretched out.
-export const diveAge=(progress,rising)=>rising?.86-.34*progress:.27*progress
+export const diveAge=(progress,rising)=>rising?UP-.34*progress:.27*progress

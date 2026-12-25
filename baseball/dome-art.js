@@ -1,5 +1,5 @@
-import { oval, stroke, texture, wash } from './venue.js?v=sport46'
-import { HOME_CIRCLE, MOUND_CIRCLE, PITS } from './venues.mjs?v=sport46'
+import { oval, stroke, texture, wash } from './venue.js?v=sport47'
+import { HOME_CIRCLE, MOUND_CIRCLE, PITS } from './venues.mjs?v=sport47'
 
 const { PI, sin, cos } = Math
 const HAN = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'

@@ -1,8 +1,9 @@
-import {makeUmpire} from './players.js?v=sport46'
-import {createMover} from './stride.js?v=sport46'
+import {makeUmpire} from './players.js?v=sport47'
+import {createMover} from './stride.js?v=sport47'
 
-// Strike three can also start a live steal. Only leave the wide shot
-// when the pitch ended the play here, including a two-strike foul bunt.
+// Strike three can also start a live steal, or get away from the catcher. Only
+// leave the wide shot when the pitch ended the play here, including a
+// two-strike foul bunt.
 export function strikeoutAtPlate(g) {
   return g.phase==='result' && g.strikes===3 && !g.stealPlay &&
     !!(g.pitchReview?.atPlate || g.bunted && g.ballPath?.kind==='foul')
@@ -12,7 +13,7 @@ export function strikeoutCloseup(g) {
 }
 
 function liveStrikeout(g){
-  return g.strikes===3&&g.stealPlay&&g.umpireCalls?.find(c=>c.base===4&&c.kind==='out'&&!c.runner)
+  return g.strikes===3&&(g.stealPlay||g.loose)&&g.umpireCalls?.find(c=>c.base===4&&c.kind==='out'&&!c.runner)
 }
 
 // +y is centre field. Corner umpires set up outside the foul lines. With

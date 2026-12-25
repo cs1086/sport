@@ -4,7 +4,7 @@
 export const streamVersion=2
 // Everybody in a room has to play by the same rules. Raise this whenever the
 // controls, or the numbers behind them, change.
-export const roomVersion=45
+export const roomVersion=47
 
 // Snapshot data is detached JSON. Most values are constant for a whole
 // play, including trajectories, signs, stats, and sometimes all 18 gloves.
@@ -45,8 +45,8 @@ export function sendFrames(){
     for(const key in base)if(base[key]!==undefined&&s[key]===undefined)clear.push(key)
     for(let i=0;i<s.players.length;i++){
       const p=s.players[i],q=base.players[i]
-      if(p.x!==q.x||p.y!==q.y||p.glove!==q.glove||p.jump!==q.jump||p.lunge||q.lunge){
-        moving.push([i,p.x,p.y,p.glove,p.jump,p.lunge])
+      if(p.x!==q.x||p.y!==q.y||p.glove!==q.glove||p.jump!==q.jump||p.sink!==q.sink||p.lunge||q.lunge){
+        moving.push([i,p.x,p.y,p.glove,p.jump,p.lunge,p.sink])
       }
     }
     const packet={type:'motion',stamp,v,moving}
@@ -69,9 +69,11 @@ export function receiveFrames(){
     const players=base.players.slice()
     for(const move of packet.moving){
       if(!Array.isArray(move))return null
-      const [i,x,y,glove,jump,lunge]=move
+      const [i,x,y,glove,jump,lunge,sink]=move
       if(!Number.isInteger(i)||!players[i]||!Number.isFinite(x)||!Number.isFinite(y))return null
-      players[i]={...players[i],x,y,glove,jump,lunge}
+      const player=players[i]={...players[i],x,y,glove,jump,lunge}
+      if(sink)player.sink=sink
+      else delete player.sink
     }
     const s={...base,...packet.v,players}
     if(packet.clear){

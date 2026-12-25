@@ -1,11 +1,11 @@
-import {canRecord,movie,still} from './movie.js?v=sport46'
-import {clipId,clipDuration as duration} from './highlights.js?v=sport46'
+import {canRecord,movie,still} from './movie.js?v=sport47'
+import {clipId,clipDuration as duration} from './highlights.js?v=sport47'
 
 // Preserve a short lead-in plus the actual play. The game owns all rulings.
 // Neither playback nor scrubbing can submit input, fire audio or award XP.
 const clipLimit=720, archiveLimit=1350
 const quality=msg=>/全壘打/.test(msg)?8:/得 \d|安打|盜壘|雙殺/.test(msg)?6:
-  /接殺|犧牲|刺殺|暴傳|撲|牽制/.test(msg)?4:/三振|界外/.test(msg)?2:1
+  /接殺|犧牲|刺殺|暴傳|撲|牽制|不死三振|跑者進壘/.test(msg)?4:/三振|界外/.test(msg)?2:1
 
 export function replayArchive(){
   let clips=[],lead=[],live=null,match=null
@@ -132,6 +132,7 @@ function sampleFrame(clip,seconds){
       if(p.lunge.age!=null&&next.lunge.age!=null)player.lunge.age=mix(p.lunge.age,next.lunge.age,u)
     }
     if(p.jump&&next.jump)player.jump=mix(p.jump,next.jump,u)
+    if(p.sink&&next.sink)player.sink=mix(p.sink,next.sink,u)
     return player
   })
   g.runners=a.runners.map(r=>{

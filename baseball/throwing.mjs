@@ -97,8 +97,10 @@ export function footwork({pos,range,dx=0,dy=1,vx=0,vy=0,held=0,transfer=0,plant=
   // to come round first.
   const turn=facing?abs(Math.atan2(facing.x*dx+facing.y*dy,(facing.x*dy-facing.y*dx)*(left?-1:1)))/PI:0
   const label=brace&&hop?'both':brace?'brace':hop?'hop':null
+  // The catcher at the backstop bends down to the foot of the padding first.
+  const dig=outfield?0:max(0,plant-held)
   if(!outfield&&range<TOSS)
-    return {brace,hop:0,turn,setup:.2*brace,footwork:brace?'brace':null,style:'toss',set:.12+.24*brace,arm:.1}
+    return {brace,hop:0,turn,setup:.2*brace+dig,footwork:brace?'brace':null,style:'toss',set:.12+.24*brace+dig,arm:.1}
   if(outfield) {
     const extra=max(plant,brace?.14+.32*brace:0)
     const set=max(STEPS,.72+extra-held-WHIP)
@@ -109,7 +111,7 @@ export function footwork({pos,range,dx=0,dy=1,vx=0,vy=0,held=0,transfer=0,plant=
   // Time spent holding the ball has already gone into getting set, and a
   // short throw can do with less.
   const far=clamp((range-10)/20)
-  const setup=(.18+.18*far)*brace+.17*hop+.09*turn+.08*far
+  const setup=(.18+.18*far)*brace+.17*hop+.09*turn+.08*far+dig
   const set=STEPS+max(0,setup-(brace?0:min(.12,held*.6)))
   return {brace,hop,turn,setup:set-STEPS,footwork:label,style:'full',set,arm:WHIP}
 }

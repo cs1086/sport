@@ -1,6 +1,6 @@
-import { plateCalls } from './calls.js?v=sport46'
-import { ANNOUNCERS } from './announcers.js?v=sport46'
-import { venue, VENUES } from './venues.mjs?v=sport46'
+import { plateCalls } from './calls.js?v=sport47'
+import { ANNOUNCERS } from './announcers.js?v=sport47'
+import { venue, VENUES } from './venues.mjs?v=sport47'
 
 // One short field call per ruling. A steal may continue after that ruling.
 // Do not call a foul at contact, or repeat a call when the steal ends.
@@ -8,7 +8,7 @@ export function plateCall(before, state) {
   if (!before || before.phase === state.phase) return null
   if (state.phase === 'result' && state.walkFrom && !state.pitch) return 'takeBase'
   const foul = before.phase === 'foul' && state.phase === 'result'
-  const taken = before.phase === 'pitch' && (state.phase === 'result' || state.phase === 'held' && state.stealPlay)
+  const taken = before.phase === 'pitch' && (state.phase === 'result' || state.phase === 'held' && state.stealPlay || state.phase === 'play' && state.loose)
   if (!foul && !taken) return null
   const call = state.umpireCalls?.find(c => c.base === 4)?.kind
   const text = state.message || ''
@@ -57,6 +57,8 @@ export function commentary(before, state, variant = false) {
   }
   if (phase === 'pickoff') return 'pick'
   if (phase === 'play') {
+    // One that got by the catcher is not a throw that went astray.
+    if (state.loose && before.phase === 'pitch') return message.includes('不死三振') ? 'alive' : message.includes('身前') ? 'blocked' : 'passed'
     if (state.ballPath?.kind === 'wild') return 'wild'
     if (before.phase !== 'pitch') return null
     if (state.bunted) return 'bunt'
@@ -90,6 +92,9 @@ export function commentary(before, state, variant = false) {
   }
   if (message.includes('牽制出局')) return 'picked'
   if (message.includes('安全回壘') || message.includes('失誤上壘')) return 'safe'
+  // The hitter ran for it on a third strike that got away.
+  if (message.includes('不死三振')) return 'safe'
+  if (message.includes('刺殺')) return state.outs === 3 ? 'changeover' : 'out'
   if (message.includes('三振')) return !state.swung && !state.bunted ? 'looking' : 'strikeout'
   if (message.includes('保送')) return 'walk'
   if (message.includes('犧牲')) return 'sac'
@@ -103,13 +108,16 @@ export function commentary(before, state, variant = false) {
     if (state.fieldOut === '觸殺出局') return 'tag'
     return state.fieldOut === '封殺出局' && variant ? 'force' : 'out'
   }
-  if (message === '好球') {
+  // The count was called when the ball got away. A moment later it is old.
+  if (before.loose) return null
+  const called = message.replace('・漏接', '')
+  if (called === '好球') {
     if (state.strikes === 2 && state.balls === 3) return 'full'
     if (pitch?.aim.every(n => Math.abs(n) > .67)) return 'corner'
     return 'strike'
   }
-  if (message === '揮棒落空') return 'miss'
-  if (message === '壞球') {
+  if (called === '揮棒落空') return 'miss'
+  if (called === '壞球') {
     if (state.balls === 3 && state.strikes === 2) return 'full'
     return pitch?.aim[1] > 1 ? 'high' : pitch?.aim[1] < -1 ? 'low' : 'ball'
   }
@@ -119,10 +127,10 @@ export function commentary(before, state, variant = false) {
 // The bat and the gloves go on when the talking is switched off.
 const struck = key => key === 'bat' || key === 'crush'
 const tracks = {
-  plate: './sound/plate.mp3?v=sport46',
-  stands: './sound/stands.mp3?v=sport46',
-  bat: './sound/crack.wav?v=sport46',
-  crush: './sound/crush.wav?v=sport46',
+  plate: './sound/plate.mp3?v=sport47',
+  stands: './sound/stands.mp3?v=sport47',
+  bat: './sound/crack.wav?v=sport47',
+  crush: './sound/crush.wav?v=sport47',
 }
 
 export function createBooth(context, output, musicBus) {
