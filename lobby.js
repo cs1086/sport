@@ -103,3 +103,53 @@ Promise.all([import('./closet/closet.js?v=6'), import('./closet/doll.js?v=6'), i
 }).catch(() => {
   document.querySelector('#me').hidden = true
 })
+
+// 最下面顯示登入的 Google 帳戶，還有進度是不是都存好了。本機版不必登入，不會出現。
+import('./login/sync.js?v=1').then(({ me, watch, logout, others, change }) => {
+  if (!me) return
+  const box = document.querySelector('#account'), kept = document.querySelector('#kept'), leave = document.querySelector('#logout')
+  box.querySelector('b').textContent = me.name || 'Google 帳戶'
+  if (me.picture) {
+    const photo = new Image(28, 28)
+    photo.alt = ''
+    photo.referrerPolicy = 'no-referrer'
+    photo.addEventListener('load', () => box.prepend(photo))
+    photo.src = me.picture
+  }
+  const texts = {
+    saved: '貓幣、衣服和紀錄都存在這個帳戶', waiting: '還有進度沒存到帳戶，連上網路會自動補存',
+    expired: '登入過期了，<a href="./login/">重新登入</a>後會接著存', old: '貓哥體育有新版，<a href="./">重新整理</a>後會接著存',
+  }
+  watch(status => {
+    kept.dataset.status = status
+    kept.innerHTML = texts[status]
+  })
+  leave.addEventListener('click', async () => {
+    leave.disabled = true
+    leave.textContent = '存檔中'
+    try {
+      await logout()
+      location.replace('./login/')
+    } catch {
+      leave.disabled = false
+      leave.textContent = '登出'
+      toast('登出沒有成功，請再按一次')
+    }
+  })
+  const places = { account: '帳戶原本的進度', here: '這個瀏覽器原本的進度', line: ' LINE 裡的進度' }
+  const element = (tag, textContent) => Object.assign(document.createElement(tag), { textContent })
+  for (const { index, from, coins, clothes, games } of others()) {
+    const button = element('button', '')
+    button.type = 'button'
+    // 一項一項放，換行時才不會把數字和單位拆開。
+    button.append(element('b', '換成' + places[from]), ...[`${short(coins)} 貓幣，`, `${clothes} 件衣服，`, `打過 ${games} 場`].map(text => element('span', text)))
+    button.addEventListener('click', async () => {
+      button.disabled = true
+      await change(index)
+      location.reload()
+    })
+    document.querySelector('#spares').append(button)
+    document.querySelector('#spares').hidden = false
+  }
+  box.hidden = document.querySelector('#login-help').hidden = false
+}).catch(() => {})

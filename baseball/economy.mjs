@@ -1,7 +1,7 @@
-import {ALL_POINTS,PITCH_KEYS,TOP,pointsIn} from './abilities.mjs?v=sport48'
-import {BETA,BETA_SEASON,RANK_SEASON} from './season.mjs?v=sport48'
-export {PITCH_KEYS} from './abilities.mjs?v=sport48'
-export {BETA,BETA_SEASON,RANK_SEASON} from './season.mjs?v=sport48'
+import {ALL_POINTS,PITCH_KEYS,TOP,pointsIn} from './abilities.mjs?v=sport49'
+import {BETA,BETA_SEASON,RANK_SEASON} from './season.mjs?v=sport49'
+export {PITCH_KEYS} from './abilities.mjs?v=sport49'
+export {BETA,BETA_SEASON,RANK_SEASON} from './season.mjs?v=sport49'
 // Currency is earned in the game, apart from the one gift below. Team
 // facilities have a separate budget.
 export const LEVEL_CAP=99

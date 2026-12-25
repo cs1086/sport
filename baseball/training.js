@@ -1,7 +1,7 @@
-import {PITCHES, RELEASE_DISTANCE, figuresFor, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport48'
-import {ABILITIES, PITCH_KEYS, TOP, capAt, opensAt, ratingsFor, spinFor} from './abilities.mjs?v=sport48'
-import {MAX_BOUGHT, POINT_PRICE, POINTS_FOR_SALE, priceForPitch, completionCoins, progress, spendable} from './economy.mjs?v=sport48'
-import {BUILDS, FACILITY_LEVEL, SKILLS, levelOf, playerBuild, skillName} from './career.mjs?v=sport48'
+import {PITCHES, RELEASE_DISTANCE, figuresFor, pitchSpeed, pitchFlight, pitchCondition, pitchSpin} from './game.mjs?v=sport49'
+import {ABILITIES, PITCH_KEYS, TOP, capAt, opensAt, ratingsFor, spinFor} from './abilities.mjs?v=sport49'
+import {MAX_BOUGHT, POINT_PRICE, POINTS_FOR_SALE, priceForPitch, completionCoins, progress, spendable} from './economy.mjs?v=sport49'
+import {BUILDS, FACILITY_LEVEL, SKILLS, levelOf, playerBuild, skillName} from './career.mjs?v=sport49'
 
 export const money=n=>n.toLocaleString('en-US')
 const guide={
@@ -153,7 +153,7 @@ export function training(c,ctx,meter){
     <p>強振會用上全部力量，一般揮棒只用上四成。電腦球員的總點數跟著你的等級走，兩隊相同。球團賽另有加成：球員 Lv. 5 起球團專長加 1 級，每級設施再加 ${FACILITY_LEVEL} 級，單項最高 ${TOP} 級。</p>`
 }
 
-import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport48'
+import {partnerURLs,gyms,recruits,earnedFromPartners,awards} from './campaigns.mjs?v=sport49'
 
 export const shopTabs=active=>`<div role="group" class="shop-tabs" aria-label="商城">
   <button data-tab="shop" aria-pressed="${active==='shop'}">球種商店</button>

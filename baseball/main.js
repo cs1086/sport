@@ -1,21 +1,21 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,POINTS_FOR_SALE,spendable} from './economy.mjs?v=sport48';
-import * as field from './ballpark.js?v=sport48';
-import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport48';
-import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport48';
-import { isVenue, venue, VENUES } from './venues.mjs?v=sport48';
-import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport48';
-import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport48';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport48';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport48';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport48';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport48';
-import {leaderboard} from './rankings.js?v=sport48';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport48';
-import { receiveFrames, streamVersion } from './stream.js?v=sport48';
-import { installReplay } from './replay.js?v=sport48';
-import { createHighlights } from './highlights.js?v=sport48';
-import { gameSlots } from './season-game.mjs?v=sport48';
-import { localGameSocket } from './local-game.js?v=sport48';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,POINTS_FOR_SALE,spendable} from './economy.mjs?v=sport49';
+import * as field from './ballpark.js?v=sport49';
+import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport49';
+import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport49';
+import { isVenue, venue, VENUES } from './venues.mjs?v=sport49';
+import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport49';
+import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport49';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport49';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport49';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport49';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport49';
+import {leaderboard} from './rankings.js?v=sport49';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport49';
+import { receiveFrames, streamVersion } from './stream.js?v=sport49';
+import { installReplay } from './replay.js?v=sport49';
+import { createHighlights } from './highlights.js?v=sport49';
+import { gameSlots } from './season-game.mjs?v=sport49';
+import { localGameSocket } from './local-game.js?v=sport49';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -654,7 +654,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport48');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport49');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;

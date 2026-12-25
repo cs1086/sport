@@ -2,20 +2,22 @@ import {
   completionCoins, playerBuild, achievements, STANCES, battingOrder, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES, FACILITY_LEVEL,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
   signClub, skillName, standings, takeBack, train, upgradeCost, battingAverage, onBasePercentage
-} from './career.mjs?v=sport48'
-import {renewSave} from './season-game.mjs?v=sport48'
-import {fulfill,orderFor} from './capsule.mjs?v=sport48'
-import {capsuleShop} from './capsule-shop.js?v=sport48'
-import {playSound} from './audio.js?v=sport48'
-import {buyPitch,buyPoint,spendable} from './economy.mjs?v=sport48'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport48'
-import {arsenal,events,money,wallet,quote,training} from './training.js?v=sport48'
-import {dailyTrack} from './drills.mjs?v=sport48'
-import {highlightLimit} from './highlights.js?v=sport48'
+} from './career.mjs?v=sport49'
+import {renewSave} from './season-game.mjs?v=sport49'
+import {fulfill,orderFor} from './capsule.mjs?v=sport49'
+import {capsuleShop} from './capsule-shop.js?v=sport49'
+import {playSound} from './audio.js?v=sport49'
+import {buyPitch,buyPoint,spendable} from './economy.mjs?v=sport49'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport49'
+import {arsenal,events,money,wallet,quote,training} from './training.js?v=sport49'
+import {dailyTrack} from './drills.mjs?v=sport49'
+import {highlightLimit} from './highlights.js?v=sport49'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
 const disabled=when=>when?' disabled':''
+// 正式站用 Google 登入，進度存在帳戶裡。本機版不必登入，只存在這個瀏覽器。
+const withAccount=()=>{try{return !!localStorage.getItem('sport.login')}catch{return false}}
 const titles={home:'生涯',training:'升級',shop:'商城',league:'球團',ranks:'排行',badges:'成就',records:'紀錄'}
 const paths={
   star:'M12 2l3 6.5 7 1-5 5 1.2 7L12 18l-6.2 3.5 1.2-7-5-5 7-1z',
@@ -179,8 +181,8 @@ function records(c){
         ['上壘率',onBasePercentage(t)],['觸身球',t.hbp],['四壞 / 被三振',t.bb+' / '+t.k],['獲敬遠',t.ibb],['投出保送 / 敬遠',t.bbAllowed+' / '+t.ibbAllowed],['投球局數',Math.floor(t.outs/3)+'.'+t.outs%3],['助殺 / 刺殺',t.assists+' / '+t.putouts],
         ['九局完賽',t.full],['球季冠軍',t.titles]].map(([n,v])=>`<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>
       ${c.honours.length?section('歷年戰績')+c.honours.map(h=>`<p>第 ${h.year} 季　${CLUBS[h.club].short} 第 ${h.rank} 名　冠軍 ${CLUBS[h.champion].short}</p>`).join(''):''}
-      ${section('本機存檔')}
-      <p>換裝置前請先匯出備份。排行以瀏覽器識別，換裝置可能產生新名次。備份包含球員、球季、球幣、球種、轉蛋、經驗水和連動紀錄，不含未完賽事、上榜憑證與珍藏。</p>
+      ${section(withAccount()?'存檔與備份':'本機存檔')}
+      <p>${withAccount()?'球員、球季、球幣和排行名次都存在你的 Google 帳戶，換裝置登入就能接著玩。未完賽事與珍藏只留在這個瀏覽器。':'換裝置前請先匯出備份。排行以瀏覽器識別，換裝置可能產生新名次。'}備份包含球員、球季、球幣、球種、轉蛋、經驗水和連動紀錄，不含未完賽事、上榜憑證與珍藏。</p>
       <div class="backup"><button id="exportCareer">匯出備份</button><button id="importCareer">匯入備份</button></div>
       <input type="file" id="readFile" accept=".json,application/json" hidden>
       <div id="restorePrompt"></div>
@@ -380,7 +382,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport48')
+      const {openCard}=await import('./challenge-card.js?v=sport49')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{

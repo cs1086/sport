@@ -116,6 +116,7 @@ nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(93vw,18
 .sport:focus-visible{outline:4px solid var(--gold);outline-offset:4px}
 @media(hover:hover){
   button:hover{background:var(--gold);color:#141410;border-color:var(--gold)}
+  #spares button:hover b{color:inherit}
   .me:hover{transform:translateY(-2px);box-shadow:0 0 30px -6px #ffce23}
   .sport:hover{transform:translateY(-6px);border-color:var(--glow);box-shadow:0 10px 0 #000,0 0 36px -6px var(--glow)}
   .sport:hover:before{box-shadow:inset 0 0 0 2px var(--glow)}
@@ -130,6 +131,20 @@ kbd{justify-content:center;min-width:31px;height:26px;padding:0 7px;font:700 14p
 kbd+kbd{margin-left:5px}
 kbd:last-child{margin-right:10px}
 .touch{display:none}
+/* 登入的 Google 帳戶。本機版不必登入，不會出現。 */
+.account{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px;margin-top:22px;padding:0 5vw;font-size:14px;font-weight:600;color:var(--muted)}
+.account span{display:flex;align-items:center;min-width:0}
+.account img{width:28px;height:28px;border-radius:50%;margin-right:-4px}
+.account b{color:var(--ink);max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account button{width:auto;height:36px;padding:0 16px;border-radius:99px;font:inherit;color:var(--ink)}
+.account a{color:inherit;text-underline-offset:3px}
+.account small{flex-basis:100%;text-align:center;font-size:13px}
+.account small:not([data-status=saved]){color:var(--gold)}
+.account[hidden],#login-help[hidden],#spares[hidden]{display:none}
+#spares p{margin-top:16px}
+#spares button{display:block;width:100%;height:auto;margin-top:10px;padding:10px 16px 11px;border-radius:14px;font:inherit;font-size:14px;text-align:left}
+#spares b{display:block;font-size:15px;color:var(--gold)}
+#spares span{display:inline-block}
 dialog{
   color:var(--ink);background:linear-gradient(180deg,#1b2131,#121621);width:min(450px,90vw);padding:30px;
   max-height:86svh;border:1.5px solid #ffffff2e;border-radius:22px;box-shadow:0 30px 60px -20px #000

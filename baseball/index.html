@@ -2,6 +2,21 @@
 <html lang="zh-Hant" data-pages>
 <head>
 <meta charset="utf-8">
+<script data-login>(function guard(key, ticket, keep, login) {
+  const signedIn = () => {
+    try {
+      const me = JSON.parse(localStorage.getItem(key)), now = Date.now()
+      if (!(me.until > now) || !localStorage.getItem(ticket)) return false
+      if (me.until - now < keep / 2) localStorage.setItem(key, JSON.stringify({ ...me, until: now + keep }))
+      return true
+    } catch { return false }
+  }
+  const leave = () => location.replace(login + '?to=' + encodeURIComponent(location.pathname + location.search + location.hash))
+  if (signedIn()) return addEventListener('pageshow', event => { if (event.persisted && !signedIn()) leave() })
+  document.documentElement.style.background = '#0b0e16'
+  stop()
+  leave()
+})("sport.login","sport.login.ticket",2592000000,"../login/")</script>
 <meta name="theme-color" content="#091523">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>貓哥野球｜貓哥體育</title>
@@ -16,78 +31,78 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./icon.svg">
-<link rel="stylesheet" href="./main.css?v=sport48">
-<link rel="stylesheet" href="./league.css?v=sport48">
+<link rel="stylesheet" href="./main.css?v=sport49">
+<link rel="stylesheet" href="./league.css?v=sport49">
 <script type="importmap">{"imports":{"three":"./three/three.module.min.js","three/addons/":"./addons/"}}</script>
 <meta property="og:site_name" content="貓哥體育">
 <link rel="stylesheet" href="../home-link.css">
-<link rel="modulepreload" href="./main.js?v=sport48">
-<link rel="modulepreload" href="./economy.mjs?v=sport48">
-<link rel="modulepreload" href="./ballpark.js?v=sport48">
-<link rel="modulepreload" href="./match.js?v=sport48">
-<link rel="modulepreload" href="./audio.js?v=sport48">
-<link rel="modulepreload" href="./venues.mjs?v=sport48">
-<link rel="modulepreload" href="./announcers.js?v=sport48">
-<link rel="modulepreload" href="./venue-ui.js?v=sport48">
-<link rel="modulepreload" href="./drills.mjs?v=sport48">
-<link rel="modulepreload" href="./practice-ui.js?v=sport48">
-<link rel="modulepreload" href="./career.mjs?v=sport48">
-<link rel="modulepreload" href="./career-ui.js?v=sport48">
-<link rel="modulepreload" href="./rankings.js?v=sport48">
-<link rel="modulepreload" href="./recap.js?v=sport48">
-<link rel="modulepreload" href="./stream.js?v=sport48">
-<link rel="modulepreload" href="./replay.js?v=sport48">
-<link rel="modulepreload" href="./highlights.js?v=sport48">
-<link rel="modulepreload" href="./season-game.mjs?v=sport48">
-<link rel="modulepreload" href="./local-game.js?v=sport48">
-<link rel="modulepreload" href="./abilities.mjs?v=sport48">
-<link rel="modulepreload" href="./season.mjs?v=sport48">
+<link rel="modulepreload" href="./main.js?v=sport49">
+<link rel="modulepreload" href="./economy.mjs?v=sport49">
+<link rel="modulepreload" href="./ballpark.js?v=sport49">
+<link rel="modulepreload" href="./match.js?v=sport49">
+<link rel="modulepreload" href="./audio.js?v=sport49">
+<link rel="modulepreload" href="./venues.mjs?v=sport49">
+<link rel="modulepreload" href="./announcers.js?v=sport49">
+<link rel="modulepreload" href="./venue-ui.js?v=sport49">
+<link rel="modulepreload" href="./drills.mjs?v=sport49">
+<link rel="modulepreload" href="./practice-ui.js?v=sport49">
+<link rel="modulepreload" href="./career.mjs?v=sport49">
+<link rel="modulepreload" href="./career-ui.js?v=sport49">
+<link rel="modulepreload" href="./rankings.js?v=sport49">
+<link rel="modulepreload" href="./recap.js?v=sport49">
+<link rel="modulepreload" href="./stream.js?v=sport49">
+<link rel="modulepreload" href="./replay.js?v=sport49">
+<link rel="modulepreload" href="./highlights.js?v=sport49">
+<link rel="modulepreload" href="./season-game.mjs?v=sport49">
+<link rel="modulepreload" href="./local-game.js?v=sport49">
+<link rel="modulepreload" href="./abilities.mjs?v=sport49">
+<link rel="modulepreload" href="./season.mjs?v=sport49">
 <link rel="modulepreload" href="./three/three.module.min.js">
-<link rel="modulepreload" href="./delivery.mjs?v=sport48">
-<link rel="modulepreload" href="./officials.js?v=sport48">
-<link rel="modulepreload" href="./meter.js?v=sport48">
-<link rel="modulepreload" href="./physics.mjs?v=sport48">
-<link rel="modulepreload" href="./baseball.js?v=sport48">
-<link rel="modulepreload" href="./broadcast.js?v=sport48">
-<link rel="modulepreload" href="./lighting.js?v=sport48">
-<link rel="modulepreload" href="./grounds.js?v=sport48">
-<link rel="modulepreload" href="./players.js?v=sport48">
-<link rel="modulepreload" href="./footwork.js?v=sport48">
-<link rel="modulepreload" href="./walkup.js?v=sport48">
-<link rel="modulepreload" href="./clubhouse.js?v=sport48">
-<link rel="modulepreload" href="./stride.js?v=sport48">
-<link rel="modulepreload" href="./dive.js?v=sport48">
-<link rel="modulepreload" href="./glovework.js?v=sport48">
-<link rel="modulepreload" href="./mitt.js?v=sport48">
-<link rel="modulepreload" href="./scoop.js?v=sport48">
-<link rel="modulepreload" href="./basepath.js?v=sport48">
-<link rel="modulepreload" href="./celebrate.js?v=sport48">
-<link rel="modulepreload" href="./swagger.js?v=sport48">
-<link rel="modulepreload" href="./cutin.js?v=sport48">
-<link rel="modulepreload" href="./outs.js?v=sport48">
-<link rel="modulepreload" href="./game.mjs?v=sport48">
-<link rel="modulepreload" href="./aim.js?v=sport48">
-<link rel="modulepreload" href="./booth.js?v=sport48">
-<link rel="modulepreload" href="./voices.js?v=sport48">
-<link rel="modulepreload" href="./throwing.mjs?v=sport48">
-<link rel="modulepreload" href="./capsule.mjs?v=sport48">
-<link rel="modulepreload" href="./campaigns.mjs?v=sport48">
-<link rel="modulepreload" href="./capsule-shop.js?v=sport48">
-<link rel="modulepreload" href="./training.js?v=sport48">
-<link rel="modulepreload" href="./leaderboard.mjs?v=sport48">
-<link rel="modulepreload" href="./movie.js?v=sport48">
+<link rel="modulepreload" href="./delivery.mjs?v=sport49">
+<link rel="modulepreload" href="./officials.js?v=sport49">
+<link rel="modulepreload" href="./meter.js?v=sport49">
+<link rel="modulepreload" href="./physics.mjs?v=sport49">
+<link rel="modulepreload" href="./baseball.js?v=sport49">
+<link rel="modulepreload" href="./broadcast.js?v=sport49">
+<link rel="modulepreload" href="./lighting.js?v=sport49">
+<link rel="modulepreload" href="./grounds.js?v=sport49">
+<link rel="modulepreload" href="./players.js?v=sport49">
+<link rel="modulepreload" href="./footwork.js?v=sport49">
+<link rel="modulepreload" href="./walkup.js?v=sport49">
+<link rel="modulepreload" href="./clubhouse.js?v=sport49">
+<link rel="modulepreload" href="./stride.js?v=sport49">
+<link rel="modulepreload" href="./dive.js?v=sport49">
+<link rel="modulepreload" href="./glovework.js?v=sport49">
+<link rel="modulepreload" href="./mitt.js?v=sport49">
+<link rel="modulepreload" href="./scoop.js?v=sport49">
+<link rel="modulepreload" href="./basepath.js?v=sport49">
+<link rel="modulepreload" href="./celebrate.js?v=sport49">
+<link rel="modulepreload" href="./swagger.js?v=sport49">
+<link rel="modulepreload" href="./cutin.js?v=sport49">
+<link rel="modulepreload" href="./outs.js?v=sport49">
+<link rel="modulepreload" href="./game.mjs?v=sport49">
+<link rel="modulepreload" href="./aim.js?v=sport49">
+<link rel="modulepreload" href="./booth.js?v=sport49">
+<link rel="modulepreload" href="./voices.js?v=sport49">
+<link rel="modulepreload" href="./throwing.mjs?v=sport49">
+<link rel="modulepreload" href="./capsule.mjs?v=sport49">
+<link rel="modulepreload" href="./campaigns.mjs?v=sport49">
+<link rel="modulepreload" href="./capsule-shop.js?v=sport49">
+<link rel="modulepreload" href="./training.js?v=sport49">
+<link rel="modulepreload" href="./leaderboard.mjs?v=sport49">
+<link rel="modulepreload" href="./movie.js?v=sport49">
 <link rel="modulepreload" href="./three/three.core.min.js">
 <link rel="modulepreload" href="./addons/environments/RoomEnvironment.js">
-<link rel="modulepreload" href="./stadium.js?v=sport48">
-<link rel="modulepreload" href="./dome.js?v=sport48">
-<link rel="modulepreload" href="./rosters.js?v=sport48">
-<link rel="modulepreload" href="./twirl.js?v=sport48">
+<link rel="modulepreload" href="./stadium.js?v=sport49">
+<link rel="modulepreload" href="./dome.js?v=sport49">
+<link rel="modulepreload" href="./rosters.js?v=sport49">
+<link rel="modulepreload" href="./twirl.js?v=sport49">
 <link rel="modulepreload" href="./addons/utils/BufferGeometryUtils.js">
-<link rel="modulepreload" href="./kit.js?v=sport48">
-<link rel="modulepreload" href="./leather.js?v=sport48">
-<link rel="modulepreload" href="./calls.js?v=sport48">
-<link rel="modulepreload" href="./venue.js?v=sport48">
-<link rel="modulepreload" href="./dome-art.js?v=sport48">
+<link rel="modulepreload" href="./kit.js?v=sport49">
+<link rel="modulepreload" href="./leather.js?v=sport49">
+<link rel="modulepreload" href="./calls.js?v=sport49">
+<link rel="modulepreload" href="./venue.js?v=sport49">
+<link rel="modulepreload" href="./dome-art.js?v=sport49">
 <link rel="modulepreload" href="../closet/reward.js?v=6">
 <link rel="modulepreload" href="../closet/avatar.js?v=6">
 <link rel="modulepreload" href="../closet/entrance.js?v=6">
@@ -304,5 +319,10 @@
   </div>
 </dialog>
 <div id="load" role="status"><img src="./icon.svg" alt=""><strong>貓哥野球<small>MAO GE BASEBALL</small></strong><div></div><b>球場準備中</b><button id="retry" class="primary" hidden>重新載入</button></div>
-<script type="module" src="./main.js?v=sport48"></script>
+<link rel="modulepreload" href="../login/sync.js?v=1">
+<link rel="modulepreload" href="../login/session.js?v=1">
+<link rel="modulepreload" href="../login/cloud.js?v=1">
+<link rel="modulepreload" href="../login/saves.js?v=1">
+<link rel="modulepreload" href="./main.js?v=sport49">
+<script type="module" data-login>import("../login/sync.js?v=1").then(sync=>sync.ready).catch(()=>{}).then(()=>import("./main.js?v=sport49"))</script>
 </body></html>

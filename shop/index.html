@@ -2,6 +2,21 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
+<script data-login>(function guard(key, ticket, keep, login) {
+  const signedIn = () => {
+    try {
+      const me = JSON.parse(localStorage.getItem(key)), now = Date.now()
+      if (!(me.until > now) || !localStorage.getItem(ticket)) return false
+      if (me.until - now < keep / 2) localStorage.setItem(key, JSON.stringify({ ...me, until: now + keep }))
+      return true
+    } catch { return false }
+  }
+  const leave = () => location.replace(login + '?to=' + encodeURIComponent(location.pathname + location.search + location.hash))
+  if (signedIn()) return addEventListener('pageshow', event => { if (event.persisted && !signedIn()) leave() })
+  document.documentElement.style.background = '#0b0e16'
+  stop()
+  leave()
+})("sport.login","sport.login.ticket",2592000000,"../login/")</script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#120e19">
   <title>貓哥商城｜貓哥體育</title>
@@ -12,7 +27,12 @@
   <link rel="stylesheet" href="../fonts/tc.css">
   <link rel="stylesheet" href="./shop.css?v=6">
   <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
-  <script type="module" src="./shop.js?v=6"></script>
+  <link rel="modulepreload" href="../login/sync.js?v=1">
+<link rel="modulepreload" href="../login/session.js?v=1">
+<link rel="modulepreload" href="../login/cloud.js?v=1">
+<link rel="modulepreload" href="../login/saves.js?v=1">
+<link rel="modulepreload" href="./shop.js?v=6">
+<script type="module" data-login>import("../login/sync.js?v=1").then(sync=>sync.ready).catch(()=>{}).then(()=>import("./shop.js?v=6"))</script>
 </head>
 <body>
   <header>

@@ -58,7 +58,8 @@ function clean(raw) {
   if (!raw || typeof raw !== 'object') return s
   s.coins = count(raw.coins)
   if (Number.isInteger(raw.gift) && raw.gift >= 0 && raw.gift <= KING_COINS) s.gift = raw.gift
-  s.owned = [...new Set(Array.isArray(raw.owned) ? raw.owned.filter(id => byId.has(id) && !byId.get(id).starter) : [])]
+  // 認不得的衣服可能是在別台裝置用新版買的。留著才不會存檔時弄丟，只是還不能穿。
+  s.owned = [...new Set(Array.isArray(raw.owned) ? raw.owned.filter(id => /^[mf]-[\w-]{1,60}$/.test(id) && !byId.get(id)?.starter) : [])]
   for (const g of ['m', 'f']) {
     const list = Array.isArray(raw.outfits?.[g]) ? raw.outfits[g] : STARTERS[g]
     const slots = new Map()

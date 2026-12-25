@@ -2,6 +2,21 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
+<script data-login>(function guard(key, ticket, keep, login) {
+  const signedIn = () => {
+    try {
+      const me = JSON.parse(localStorage.getItem(key)), now = Date.now()
+      if (!(me.until > now) || !localStorage.getItem(ticket)) return false
+      if (me.until - now < keep / 2) localStorage.setItem(key, JSON.stringify({ ...me, until: now + keep }))
+      return true
+    } catch { return false }
+  }
+  const leave = () => location.replace(login + '?to=' + encodeURIComponent(location.pathname + location.search + location.hash))
+  if (signedIn()) return addEventListener('pageshow', event => { if (event.persisted && !signedIn()) leave() })
+  document.documentElement.style.background = '#0b0e16'
+  stop()
+  leave()
+})("sport.login","sport.login.ticket",2592000000,"./login/")</script>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b0e16">
   <title>貓哥體育｜Mao Ge Sports</title>
@@ -11,8 +26,13 @@
   <meta name="description" content="選擇棒球、籃球、足球、排球或格鬥，單人開打或和朋友一起玩，並串聯貓可夢、貓哥群俠傳、貓哥傳奇、棋聚、貓哥部隊等全部貓哥作品。">
   <link rel="icon" href="./art/cat.svg">
   <link rel="stylesheet" href="./fonts/tc.css">
-  <link rel="stylesheet" href="./lobby.css?v=8">
-  <script type="module" src="./lobby.js?v=10"></script>
+  <link rel="stylesheet" href="./lobby.css?v=10">
+  <link rel="modulepreload" href="./login/sync.js?v=1">
+<link rel="modulepreload" href="./login/session.js?v=1">
+<link rel="modulepreload" href="./login/cloud.js?v=1">
+<link rel="modulepreload" href="./login/saves.js?v=1">
+<link rel="modulepreload" href="./lobby.js?v=12">
+<script type="module" data-login>import("./login/sync.js?v=1").then(sync=>sync.ready).catch(()=>{}).then(()=>import("./lobby.js?v=12"))</script>
 </head>
 <body>
   <header>
@@ -135,6 +155,12 @@
       <span class="keyboard"><kbd>Enter</kbd>進入遊戲</span>
       <span class="touch">輕觸項目開始遊戲</span>
     </footer>
+    <div class="account" id="account" hidden>
+      <span>已用 Google 登入：<b></b></span>
+      <button id="logout" type="button">登出</button>
+      <a href="./privacy/">隱私說明</a>
+      <small id="kept" role="status"></small>
+    </div>
   </main>
   <dialog aria-labelledby="help-title">
     <form method="dialog"><button type="submit" aria-label="關閉"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg></button></form>
@@ -150,6 +176,13 @@
     <p>手機可以直接觸控操作。想換項目時，先退出比賽，再按大廳左上角的返回箭頭。</p>
     <h3>貓幣與商城</h3>
     <p>每場比賽都能賺貓幣：贏球、表現好、連勝和每天第一場勝利都有加成，每天登入也有簽到獎勵。按右上角的頭像進入貓哥商城，買帽子、飾品、上衣、下衣、襪子、鞋子、手套、球棒和整套服裝。男生和女生的衣服分開，角色只能穿自己性別的衣服。穿得越貴，稱號越威風，連線對戰時房間裡的玩家都看得到。</p>
+    <div id="login-help" hidden>
+      <h3>Google 登入</h3>
+      <p>所有項目都要先用 Google 帳戶登入。貓幣、衣服、球員生涯、練習紀錄和排行榜名次都存在這個帳戶，換手機或電腦登入同一個帳戶就能接著玩。打到一半的比賽和精彩回放只留在原本的裝置。想換帳戶時，按大廳最下面的「登出」。</p>
+      <div id="spares" hidden>
+        <p>第一次登入時沒選的進度還留在這個瀏覽器，可以換過來用。現在的進度會放到旁邊，之後還能再換。</p>
+      </div>
+    </div>
     <h3>更多貓哥作品</h3>
     <p>首頁下方也綁定了其他貓哥系列專案：貓可夢、貓哥群俠傳、貓哥傳奇、棋聚、拖車、貓哥部隊、小鼠歷險記、貓哥宇航、貓哥水球與開車模擬器，點擊卡片即可開啟新分頁直接遊玩。</p>
   </dialog>

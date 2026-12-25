@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0e16">
+  <title>登入｜貓哥體育</title>
+  <meta property="og:site_name" content="貓哥體育">
+  <meta property="og:title" content="貓哥體育｜Mao Ge Sports">
+  <meta name="description" content="棒球、籃球、足球、排球和格鬥，五款免安裝的 3D 運動遊戲，可以單人開打或和朋友連線。使用 Google 帳戶登入就能玩。">
+  <link rel="icon" href="../art/cat.svg">
+  <link rel="stylesheet" href="../fonts/tc.css">
+  <link rel="stylesheet" href="./login.css?v=1">
+  <script type="module" src="./login.js?v=1"></script>
+</head>
+<body>
+  <div class="wall" aria-hidden="true">
+    <div><picture><source media="(min-width:900px) and (min-height:521px)" srcset="../art/baseball.webp"><img src="./baseball.webp" alt=""></picture></div>
+    <div><picture><source media="(min-width:900px) and (min-height:521px)" srcset="../art/basketball.webp"><img src="./basketball.webp" alt=""></picture></div>
+    <div><picture><source media="(min-width:900px) and (min-height:521px)" srcset="../art/soccer.webp"><img src="./soccer.webp" alt=""></picture></div>
+    <div><picture><source media="(min-width:900px) and (min-height:521px)" srcset="../art/volleyball.webp"><img src="./volleyball.webp" alt=""></picture></div>
+    <div><picture><source media="(min-width:900px) and (min-height:521px)" srcset="../fight/0.webp"><img src="./fight.webp" alt=""></picture></div>
+  </div>
+  <main>
+    <div class="logo"><img src="../art/cat.svg" alt=""><div>貓哥體育<span lang="en">MAO GE SPORTS</span></div></div>
+    <h1 id="title">登入就開打</h1>
+    <p id="lead"><span>棒球、籃球、足球、</span><span>排球、格鬥，</span><span>全部免安裝。</span></p>
+    <p id="problem" role="alert" hidden></p>
+    <div id="saves"></div>
+    <button id="google" type="button"><img src="./google.png" alt="" width="24" height="24">使用 Google 帳戶登入</button>
+    <div class="away" hidden>
+      <a id="outside" href="#">用瀏覽器開啟</a>
+      <button id="copy" type="button">複製網址</button>
+      <input id="address" aria-label="遊戲網址" readonly hidden>
+    </div>
+    <p class="note"><span id="note"><span>只會取得你的名字和大頭貼。</span><span>貓幣、衣服和紀錄都存在你的帳戶，</span><span>換手機也不會不見。</span></span> <a href="../privacy/">隱私說明</a></p>
+    <noscript>請開啟瀏覽器的 JavaScript，才能登入和玩遊戲。</noscript>
+  </main>
+</body>
+</html>
