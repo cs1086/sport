@@ -1,7 +1,7 @@
 // 捕手護具：面罩、頭盔、護胸和護腿。蹲捕時套在球衣外面，不用另外購買。
-import { TAU, lerp, ease, shade, PI, sin, cos, abs, max, min } from './cloth3d.js?v=5'
-import { scalp, legAt, legDepth, BONE } from './body3d.js?v=5'
-import { surface, both, steps, INK } from './wear3d.js?v=5'
+import { TAU, lerp, ease, shade, PI, sin, cos, abs, max, min } from './cloth3d.js?v=6'
+import { scalp, legAt, legDepth, BONE } from './body3d.js?v=6'
+import { surface, both, steps, INK } from './wear3d.js?v=6'
 
 const DARK = '#22252e', STEEL = '#59606e'
 // 一塊有厚度的軟墊：中間鼓、四邊收到布面上，墊子之間留一道縫。

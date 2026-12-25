@@ -1,8 +1,8 @@
 // 3D 衣服：上衣、下衣、襪子、鞋子和套裝。版型對照商城的 2D 紙娃娃。
 // 每件衣服把零件加到對應的骨頭上，裙子和披風另外描述成會飄動的布片。
-import { torsoLayer, limbLayer } from './tailor.js?v=5'
-import { Shape, TAU, clamp, lerp, ease, shade, starPath, heartPath, circlePath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=5'
-import { REST, BONE, torsoAt, chest, limbRows, armAt, legAt, legDepth, toeSpring } from './body3d.js?v=5'
+import { torsoLayer, limbLayer } from './tailor.js?v=6'
+import { Shape, TAU, clamp, lerp, ease, shade, starPath, heartPath, circlePath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=6'
+import { REST, BONE, torsoAt, chest, limbRows, armAt, legAt, legDepth, toeSpring } from './body3d.js?v=6'
 
 const W = '#fbfaf6', INK = '#2b2430', GOLD = '#f2c14a'
 
@@ -20,7 +20,6 @@ export class Piece {
     this.decals = []
     this.spin = []
     this.flames = []
-    this.bulk = 0
     this.drapes = []
     this.tubes = []
     // 從真人體表裁下來的布片，以及每個部位目前最外面那層布的位置。
@@ -207,7 +206,6 @@ export function trousers(P, len, { loose = .014, taper = 0, flare = 0, bucket = 
   if (P.boots && len > P.boots) { len = P.boots + .04; cuff = undefined; flare = 0; taper = max(taper, .008) }
   const { g } = P
   const wide = t => loose + seat * max(0, 1 - t * 2.5) + flare * max(0, (t - .3) / max(.2, len - .3)) ** 1.4 - taper * clamp((t - .6) / 1.2) + (gather && t > len - .1 ? .006 : 0)
-  P.bulk = max(P.bulk, loose + seat + flare * .3)
   P.flush()
   // 上衣放在外面時，褲頭貼身，才不會從下襬頂出來。
   if (P.covered) waist = min(waist, .06)
@@ -230,7 +228,7 @@ function pocketsOn(P, t, tint, k) {
     S.box('cloth', [s * (r * .92 + .006), -t * BONE.thigh + .042, 0], [.018, .026, .106], { tint, bevel: .005 })
   })
 }
-// 會隨腿擺動的裙子。len 是從腰到下襬的長度。
+// 會隨腿擺動的裙子。len 是從腰到下襬的長度。form 是不畫出來的底裙，tier 是縫在底裙上的一層，hem 是接在裙襬上的荷葉邊。
 export const skirt = (P, spec) => P.skirts.push({ top: .075, len: .26, r: .05, pleats: 0, depth: 0, wave: 0, open: 0, tint: '#fff', bucket: 'main', ...spec })
 
 // ---------- 上衣 ----------
@@ -701,7 +699,7 @@ const SETS = {
   tennis(P) { const { c } = P, lift = vest(P, c[3] === '#ffffff' ? c[4] : c[3], .009, .54); flaps(P, { tint: W, lift: lift(.5), drop: .045 }); safety(P); skirt(P, { len: .25, r: .095, pleats: 20, depth: .018 }); beltAt(P, .078, .013, c[4], null, .022, 'torso', 'cloth') },
   sailor(P) { TOPS.sailor(P); safety(P); const t = P.c[4] === P.c[0] ? '#2b4a8b' : P.c[4]; skirt(P, { len: .29, r: .085, pleats: 20, depth: .02, bucket: 'cloth', tint: t }) },
   maid(P) {
-    const { c } = P, lift = bodice(P, { loose: .011, waist: .006, collar: W }); sleeves(P, .5, { loose: .012, puff: .04, cuff: W, cuffLen: .09 }); flaps(P, { tint: W, lift: lift(.55), drop: .05 }); bow(P.on('torso'), surface('f', 0, .535, .034), .036, c[4] === '#ffffff' ? '#d9536a' : c[4]); safety(P); skirt(P, { len: .33, r: .13, wave: 14, depth: .014 }); skirt(P, { top: -.235, len: .04, r: .02, base: .128, wave: 26, depth: .01, tint: W, bucket: 'cloth' })
+    const { c } = P, lift = bodice(P, { loose: .011, waist: .006, collar: W }); sleeves(P, .5, { loose: .012, puff: .04, cuff: W, cuffLen: .09 }); flaps(P, { tint: W, lift: lift(.55), drop: .05 }); bow(P.on('torso'), surface('f', 0, .535, .034), .036, c[4] === '#ffffff' ? '#d9536a' : c[4]); safety(P); skirt(P, { len: .33, r: .13, wave: 14, depth: .014 }); skirt(P, { top: -.235, len: .04, r: .02, base: .128, wave: 26, depth: .01, tint: W, bucket: 'cloth', hem: true })
     panel(P.on('torso'), 'cloth', 'f', { a: [-.62, .62], y: [.4, .1], lift: lift(.3) + .006, tint: W, nu: 10, nv: 10 }); skirt(P, { len: .27, r: .134, lift: .008, close: .86, tint: W, bucket: 'cloth' }); beltAt(P, .088, .02, W, null, .034, 'torso', 'cloth'); bow(P.on('torso'), [0, .1, -.13], .085, W, { rot: [0, PI, 0] }); both(s => P.on('torso').tube('cloth', [surface('f', s * .5, .4, .022), [s * .095, .53, .05], [s * .09, .56, 0], [s * .08, .5, -.09]], .014, { tint: W, flat: .3, n: 7, up: [1, 0, 0] })); P.headdress = 'frill'
   },
   qipao(P) { qipaoTop(P, { hem: .02 }); safety(P); skirt(P, { top: .06, len: .82, r: .02, slit: true }); beltAt(P, .05, .004, P.c[0], null, .01, 'hips', 'cloth') },
@@ -713,7 +711,7 @@ const SETS = {
   catsuit(P) { furry(P, {}, {}); panel(P.on('torso'), 'cloth', 'f', { a: [v => -.9 * sin(PI * clamp(v, .06, .94)) ** .6, v => .9 * sin(PI * clamp(v, .06, .94)) ** .6], y: [.42, .09], lift: v => .064 - .026 * v ** 6, tint: P.c[2], nu: 14, nv: 14 }); ears(P, P.c[0], '#ff9fbc'); P.tail = true; around(P, 'cloth', [[.012, .006], [.01, .011], [-.004, .011], [-.006, .006]], { tint: '#d63c3a' }); P.on('torso').ball('metal', [0, .565, .1], .017, { tint: GOLD }) },
   idol(P) { idolTop(P); sleeves(P, .46, { loose: .012, puff: .036, cuff: W, cuffLen: .1 }); safety(P); for (const [len, r] of [[.17, .19], [.22, .15]]) skirt(P, { len, r, wave: 20, depth: .024, tint: P.c[2], bucket: 'veil', stiff: 1 }); skirt(P, { len: .22, r: .14, wave: 14, depth: .02 }); skirt(P, { len: .5, r: .17, open: 1.9, wave: 8, depth: .02 }); beltAt(P, .078, .014, W, GOLD, .034, 'torso', 'cloth'); wrap(P, 'arm', 1.66, 3, W, { lift: .0018 }); strip(P, 'arm', 1.66, 1.72, GOLD, { extra: .001 }) },
   magical(P) { const { c } = P, lift = bodice(P, { neck: 'square', loose: .01, waist: .006, collar: W }); sleeves(P, .42, { loose: .011, puff: .046, cuff: W, cuffLen: .1 }); const r = c[4] === '#ffffff' ? '#ff5f9e' : c[4]; bow(P.on('torso'), surface('f', 0, .45, .036), .085, r); P.on('torso').at(...surface('f', 0, .45, .056)); P.on('torso').prism('metal', starPath(.024), .014, { tint: GOLD, bevel: .004 }); P.on('torso').free(); safety(P); skirt(P, { len: .25, r: .19, wave: 12, depth: .03 }); skirt(P, { len: .29, r: .16, wave: 14, depth: .024, tint: W, bucket: 'cloth' }); skirt(P, { len: .72, r: .2, open: 2.35, wave: 5, depth: .03, tint: r, bucket: 'cloth' }); beltAt(P, .08, .014, r, null, .036, 'torso', 'cloth'); bow(P.on('torso'), [0, .1, -.13], .1, r, { rot: [0, PI, 0] }); wrap(P, 'arm', 1.42, 3, W, { lift: .0018 }); strip(P, 'arm', 1.42, 1.49, r, { extra: .0012 }) },
-  lolita(P) { const { c } = P, lift = bodice(P, { loose: .011, waist: .006, collar: W }); sleeves(P, .5, { loose: .012, puff: .044, cuff: W, cuffLen: .1 }); frill(P, .55, W, .012); for (const y of [.42, .34, .26]) bow(P.on('torso'), surface('f', 0, y, lift(.3) + .016), .026, c[4] === '#ffffff' ? '#d9536a' : c[4], { tails: false }); safety(P); for (const [top, r, tint] of [[.075, .1, '#fff'], [-.02, .13, '#f1e9f2'], [-.115, .17, '#fff']]) skirt(P, { top, len: .13, r: r - .03, base: top < 0 ? r - .055 : 0, wave: 18, depth: .013, tint }); skirt(P, { top: -.235, len: .035, r: .02, base: .15, wave: 26, depth: .01, tint: W, bucket: 'cloth' }); bow(P.on('torso'), [0, .1, -.13], .1, c[4] === '#ffffff' ? '#d9536a' : c[4], { rot: [0, PI, 0] }) },
+  lolita(P) { const { c } = P, lift = bodice(P, { loose: .011, waist: .006, collar: W }); sleeves(P, .5, { loose: .012, puff: .044, cuff: W, cuffLen: .1 }); frill(P, .55, W, .012); for (const y of [.42, .34, .26]) bow(P.on('torso'), surface('f', 0, y, lift(.3) + .016), .026, c[4] === '#ffffff' ? '#d9536a' : c[4], { tails: false }); safety(P); skirt(P, { len: .32, r: .2, form: true }); for (const [top, tint] of [[.075, '#fff'], [-.02, '#f1e9f2'], [-.115, '#fff']]) skirt(P, { top, len: .13, r: .03, wave: 18, depth: .013, tint, tier: true }); skirt(P, { top: -.235, len: .035, r: .02, wave: 26, depth: .01, tint: W, bucket: 'cloth', hem: true }); bow(P.on('torso'), [0, .1, -.13], .1, c[4] === '#ffffff' ? '#d9536a' : c[4], { rot: [0, PI, 0] }) },
   princess(P) { gown(P, { r: .33, neck: 'off' }); const { c } = P; sleeves(P, .5, { from: .1, loose: .012, puff: .046 }); frill(P, .462, c[2]); const S = P.on('torso'); S.at(...surface('f', 0, .4, .034)); S.prism('metal', heartPath(.02), .01, { tint: c[3], bevel: .003 }); S.free(); wrap(P, 'arm', .98, 3, W, { lift: .0016 }) },
   ice(P) { gown(P, { r: .27, neck: 'v', spikes: true }); sleeves(P, 1.9, { loose: .006, bell: .06, bucket: 'veil', tint: P.c[2] }); both(s => { const U = P.on('upper', s); for (let i = 0; i < 5; i++) U.tube('gloss', [[s * .02, .06, (i - 2) * .02], [s * (.075 + .012 * (i % 2)), .14 + .03 * (i % 2 ? 1 : .4), (i - 2) * .04]], [.013, .0008], { tint: P.c[2], n: 5 }) }); P.capes.push({ tint: P.c[2], len: 1, wide: .46, bucket: 'veil' }) },
   bride(P) { gown(P, { r: .35, neck: 'off' }); wrap(P, 'arm', .9, 3, W, { lift: .0016 }); P.veil = true; const S = P.on('torso'); for (let i = -4; i <= 4; i++) S.ball('gloss', surface('f', i * .2, .455 - .01 * cos(i * .4), .018), .0075, { tint: W, n: 8, m: 6 }) },

@@ -2,11 +2,13 @@
 // paper-doll outfit on the baseball skeleton and stages the walk to the
 // plate or the run out to a position.
 import * as T from 'three'
-import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport43'
-import {handSign} from './delivery.mjs?v=sport43'
-import {START} from './game.mjs?v=sport43'
-import {uniform} from './kit.js?v=sport43'
-import {rigOf} from './clubhouse.js?v=sport43'
+import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport44'
+import {handSign} from './delivery.mjs?v=sport44'
+import {START} from './game.mjs?v=sport44'
+import {uniform} from './kit.js?v=sport44'
+import {rigOf} from './clubhouse.js?v=sport44'
+import {gesture} from './celebrate.js?v=sport44'
+import {restFor} from './twirl.js?v=sport44'
 
 const LAST_STEPS=.3                // seconds it takes to set down both shoes
 const ghost=new T.MeshBasicMaterial({visible:false})
@@ -26,6 +28,8 @@ export function createCast(scene,arrived=()=>{}){
     const avatar=player.avatar=tailor.createAvatar(look,{
       uniform:uniform(tailor.kit,clubKit(team),number,name,player.slot),print:{name,number},glow:.3})
     avatar.mount(rigOf(player,scene))
+    // How the bat lies on the shoulder depends on its size and on the wings.
+    player.rest=restFor({thick:avatar.rest,girth:avatar.girth,winged:/wings|butterfly|fairy/.test(avatar.bought.back?.tpl),low:avatar.g==='f'?.062:0})
     if(avatar.trail){const c=new T.Color(avatar.trail);player.streak=[c.r+.25,c.g+.25,c.b+.25]}
     else player.streak=[1,.9,.7]
     return player
@@ -101,6 +105,9 @@ export function entrancePose(g,act,player,early=0){
   const far=Math.hypot(side*17-hx,-6-hy),ux=(side*17-hx)/far,uy=(-6-hy)/far
   const going=Math.atan2(-ux,uy),home=Math.atan2(-hx,hy),turn=ease(t,run-.25,run+.3)
   const spin=Math.atan2(Math.sin(home-going),Math.cos(home-going))
+  // Once they are there: a fist in the glove, a touch of the cap, or a hand up
+  // to the stands. Then down for the first pitch.
+  const since=t-run-.2,rest=length-.12-run-.2
   return {x:hx+ux*remaining,y:hy+uy*remaining,yaw:going+spin*turn,facing:going+spin*turn,walk:run,t,length,
-    pose:t<run+.25?'idle':t<length-.3?'cheer':'ready',motion:{}}
+    pose:t<length-.12?'idle':'ready',motion:since>0?gesture(flairOf(g,player.id),since,rest):{}}
 }

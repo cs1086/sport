@@ -7,12 +7,12 @@ import { pagesChannel } from './peer.js?v=sport10'
 
 const main = $('main'), modal = $('dialog')
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
-const closet = document.querySelector('link[href*=home-link]') ? import('../closet/reward.js?v=5').catch(() => null) : Promise.resolve(null)
+const closet = document.querySelector('link[href*=home-link]') ? import('../closet/reward.js?v=6').catch(() => null) : Promise.resolve(null)
 let matchKey = '', matchOnline = false, shop = null, chip = null
 const look = () => shop?.look()
 // 商城買的造型穿上場：3D 紙娃娃和開賽前的上場亮相，載入失敗就用原本的球員。
 let wardrobe = null, openings = 0
-const dressing = closet.then(m => m && Promise.all(['avatar', 'entrance', 'opening'].map(name => import('../closet/' + name + '.js?v=5')))).then(parts => { if (parts) wardrobe = Object.assign({ face: shop?.face }, ...parts) }).catch(() => {})
+const dressing = closet.then(m => m && Promise.all(['avatar', 'entrance', 'opening'].map(name => import('../closet/' + name + '.js?v=6')))).then(parts => { if (parts) wardrobe = Object.assign({ face: shop?.face }, ...parts) }).catch(() => {})
 // 真人模組先在選單背景下載，按開始時就已經穿好。
 const fitting = () => dressing.then(() => shop && wardrobe?.prepare?.(shop.look())).catch(() => {})
 const entrance = () => {

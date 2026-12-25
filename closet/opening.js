@@ -1,8 +1,8 @@
 // 開賽前的上場亮相：籃球、足球、排球共用。紙娃娃先掛在這副走路骨架上走進場，
 // 亮相結束後再換回比賽用的骨架。
 import * as T from 'three'
-import { BONE } from './body3d.js?v=5'
-import { shot, lift } from './entrance.js?v=5'
+import { BONE } from './body3d.js?v=6'
+import { shot, lift } from './entrance.js?v=6'
 
 const { sin, cos, PI, min, max, sqrt } = Math
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
@@ -39,7 +39,7 @@ export function createWalker(world, female) {
   world.add(root)
   function pose({ x, y = 0, z, yaw = 0, step = 0, walk = 1, show = 0, flair = 0, time = 0, glance = 0, carry = null }) {
     bat.userData.held = !!carry?.bat
-    const beat = sin(step), up = ease(show, .04, .32) * (1 - ease(show, .86, 1)), breath = sin(2.6 * time), idle = 1 - walk
+    const beat = sin(step), up = ease(show, .04, .32) * (1 - ease(show, .86, 1)), breath = sin(2.6 * time), idle = 1 - walk, flare = carry?.flare ?? 0, puffy = ease(flare, .24, .4)
     root.position.set(x, y, z)
     root.rotation.y = yaw
     const hop = flair === 1 ? .07 * Math.abs(sin(show * 11)) * up : 0, height = .921 + walk * .013 * cos(2 * step) + .004 * breath * idle + hop
@@ -52,16 +52,22 @@ export function createWalker(world, female) {
     head.rotation.set(-lean - .05 - .05 * up, glance - turn * .8, -tilt * .6 + (flair === 3 ? .12 * up : 0), 'YXZ')
     for (const { s, upper, fore, thigh, shin, foot } of sides) {
       start.set(s * width, .49, 0).applyQuaternion(torso.quaternion).add(torso.position)
-      end.set(s * (.275 - .035 * walk) + hips.position.x, height - .115 + .05 * walk * max(0, -s * beat), .045 - .235 * walk * s * beat)
+      // 手垂在身體兩側；穿蓬裙時往外放，不插進裙子裡。
+      end.set(s * max(.275 - .035 * walk, flare + .085) + hips.position.x, height - .115 + .05 * walk * max(0, -s * beat), .045 - .235 * walk * s * beat)
       pole.set(s * .5, -.6, -.85)
       if (flair === 0 && s < 0) end.lerp(hold.set(-.4 + .085 * sin(show * 30), height + .98, .17), up) // 揮手
       if (flair === 1) end.lerp(hold.set(s * .43, height + 1.12, .07), up)                              // 雙手高舉
-      if (flair === 2) { end.lerp(hold.set(s * .215, height + .07, .075), up); pole.lerp(hold.set(s, .05, -.35), up) } // 叉腰
-      if (flair === 3) end.lerp(s < 0 ? hold.set(-.235, height + .7, .2) : hold.set(.225, height + .06, .07), up)        // 眨眼比 YA
+      if (flair === 2) { end.lerp(hold.set(s * .215, height + .07 + .07 * puffy, .075), up); pole.lerp(hold.set(s, .05, -.35), up) } // 叉腰
+      if (flair === 3) end.lerp(s < 0 ? hold.set(-.235, height + .7, .2) : hold.set(.225, height + .06 + .08 * puffy, .07), up)        // 眨眼比 YA
       if (flair === 3 && s > 0) pole.lerp(hold.set(s, .05, -.35), up)
-      // 商城試穿：右手扛著球棒、左手戴手套收在腰前。
-      if (carry?.bat && s < 0) { end.set(-.275, height + .16, .2); pole.set(-.7, -.7, -.5); bat.quaternion.setFromUnitVectors(UP, segment.set(.05, .8, -.62).normalize()) }
-      if (carry?.mitt && s > 0) { end.set(.285, height + .06, .17); pole.set(.75, -.6, -.5); mitt.position.copy(end); mitt.rotation.set(.05, .34, -.5) }
+      // 商城試穿：球棒豎在右肩前面，離手臂、頭髮和帽簷都有一段距離，頭越大的拿得越開；左手戴手套收在腰前。
+      if (carry?.bat && s < 0) {
+        const wide = ease(carry.girth ?? 0, .045, .13)
+        end.set(-.285 - .04 * wide, height + .14, .305)
+        pole.set(-.8, -.6, -.5)
+        bat.quaternion.setFromUnitVectors(UP, segment.set(-.03 - .2 * wide, .95, -.235 + .08 * wide).normalize())
+      }
+      if (carry?.mitt && s > 0) { end.set(clamp(flare + .07, .285, .43), height + .06 + .08 * puffy, .17); pole.set(.75, -.6, -.5); mitt.position.copy(end); mitt.rotation.set(.05, .34, -.5) }
       chain(upper, fore, start, end, pole, BONE.upper, BONE.fore)
       if (carry?.bat && s < 0) bat.position.copy(end)
       const at = ((step / (2 * PI) + (s > 0 ? 0 : .5)) % 1 + 1) % 1, planted = at < .6, u = planted ? at / .6 : (at - .6) / .4

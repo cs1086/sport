@@ -8,7 +8,7 @@
 // left, y up, z ahead. The bat is in the right hand; the rig mirrors a
 // left-hander. Degrees: a turn of 0 is barrel up, 90 ahead, 180 down, 270
 // behind. `out` leans the barrel away from the body.
-import {spline} from './stride.js?v=sport43'
+import {spline} from './stride.js?v=sport44'
 
 const {PI,sin,cos,min,max,exp,abs,atan2,asin,hypot}=Math,RAD=PI/180
 const smooth=(v,a,b)=>{const t=max(0,min(1,(v-a)/(b-a)));return t*t*(3-2*t)}
@@ -17,6 +17,16 @@ const half=d=>((d+180)%360+360)%360-180
 
 // The walk: the barrel over the shoulder, the hand in front of the chest.
 export const REST={hand:[-.232,.398,.174],barrel:[-.16,.572,-.811]}
+// Bought bats come thicker than that, up to lollipops and wands. A thick
+// handle rides higher on the shoulder. With wings on the back there is no room
+// behind it, so the barrel points up in front. `thick` is the radius where the
+// bat lies on the shoulder, `girth` that of the thickest part, and `low` how
+// much lower a smaller body has its shoulder.
+export function restFor({thick=.02,girth=.034,winged=false,low=0}={}) {
+  if(!winged)return {hand:[-.25,.5-low+1.05*max(0,thick-.02),.22],barrel:[-.2,.66,-.72]}
+  const wide=smooth(girth,.045,.13)
+  return {hand:[-.262-.05*wide,.262,.302],barrel:[-.05-.2*wide,.98,-.16+.1*wide]}
+}
 // A hanging hand is turned a little across the front, and so are the circles.
 const ACROSS=.6,aheadX=sin(ACROSS),aheadZ=cos(ACROSS)
 function point(turn,out,to) {

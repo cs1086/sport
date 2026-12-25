@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { surfaceOf, venue, VENUES } from './venues.mjs?v=sport43'
+import { surfaceOf, venue, VENUES } from './venues.mjs?v=sport44'
 
 // Use an elevated view from behind home. Leave the chalk on the infield
 // side of the shot, but allow less side-to-side drift near a phone's HUD.
@@ -146,7 +146,7 @@ export function fieldParticles(scene){
   smoke.onBeforeCompile=shader=>{
     // Sizes are metres on the field, whatever lens the camera has on.
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 puff;varying float thin;')
-      .replace('gl_PointSize = size;','gl_PointSize = puff.x*projectionMatrix[1][1];thin=puff.y;')
+      .replace('gl_PointSize = size;','gl_PointSize = size*puff.x*projectionMatrix[1][1];thin=puff.y;')
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying float thin;')
       .replace('#include <opaque_fragment>','diffuseColor.a*=thin;\n#include <opaque_fragment>')
   }

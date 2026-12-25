@@ -116,6 +116,7 @@ export function createBroadcast(renderer) {
     else if(mode==='plate')uniforms.focusRange.value.set(62,206)
     else if(mode==='strikeout'||mode==='delivery')uniforms.focusRange.value.set(6.4,19)
     else if(mode==='entrance')uniforms.focusRange.value.set(7.2,34)
+    else if(mode==='homerTrot'||mode==='welcome')uniforms.focusRange.value.set(13,74)
     else if(mode==='lobby'||mode==='overview')uniforms.focusRange.value.set(2000,4000)
     else uniforms.focusRange.value.set(52,141)
     renderer.setRenderTarget(target)

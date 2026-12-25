@@ -1,7 +1,7 @@
-import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport43';
-import {beginSwing,switchCamera,movement,reversed,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport43';
-import {CLUBS} from './career.mjs?v=sport43';
-import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport43';
+import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport44';
+import {beginSwing,markThrow,switchCamera,movement,reversed,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport44';
+import {CLUBS} from './career.mjs?v=sport44';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport44';
 export let precision=true;
 try{precision=localStorage.getItem('baseball.release')!=='direct'}catch{}
 export function setPrecision(value){
@@ -11,10 +11,21 @@ export function setPrecision(value){
 function useMeter(){
   return mode==='pitch'&&(g?.practice?.kind==='pitch'||precision);
 }
-import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport43';
-import {insidePitch,limitAim,PITCHES,pitchSpeed,fieldRuling,bag,batRadius,offTarget} from './game.mjs?v=sport43';
-import {createAim} from './aim.js?v=sport43';
-import {updateAudio,resetAudio} from './audio.js?v=sport43';
+// Throwing works the same way. The first press on a bag gets the feet under
+// it, the second one lets go of the ball.
+export let twoStep=true;
+try{twoStep=localStorage.getItem('baseball.throw')!=='direct'}catch{}
+export function setTwoStep(value){
+  twoStep=value;
+  try{localStorage.setItem('baseball.throw',value?'meter':'direct')}catch{}
+}
+const aiming=()=>!!g?.throwMeter&&g.throwMeter.pressed==null;
+// A bag asked for just before the ball is there.
+let early=null;
+import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport44';
+import {insidePitch,limitAim,PITCHES,pitchSpeed,fieldRuling,bag,batRadius,offTarget} from './game.mjs?v=sport44';
+import {createAim} from './aim.js?v=sport44';
+import {updateAudio,resetAudio} from './audio.js?v=sport44';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -76,7 +87,10 @@ function releaseBunt(){
 }
 function action(act,base){
   if(!g||g.phase==='over')return;
+  if(act==='throw'&&twoStep)markThrow(base);
+  else if(act==='release'&&aiming())markThrow(g.throwMeter.base);
   wire({type:'input',act,base,aim,power:(power[mode]??defaultPower)/100,pitchType,
+    ...(act==='throw'&&twoStep?{meter:true}:{}),
     ...(act==='pitch'&&quick?{quick:true}:{}),...(act==='pitch'&&useMeter()?{meter:true}:{})});
 }
 function canPickoff(base){
@@ -145,7 +159,7 @@ function mainAction(){
   if(!g||$('#modal').open||!$('#say').hidden)return;
   if(mode==='def'){setGlove(true);action('catch');}
   if(mode==='bat'&&!buntSent&&beginSwing(aim)){swingStarted=performance.now();swungAt=g.sequence;action('swing')}
-  if(mode==='pitch'&&g.meter)return action('release');
+  if(mode==='pitch'&&g.meter||mode==='hold'&&aiming())return action('release');
   if((mode==='pitch'||mode==='call')&&g.phase==='ready'&&!g.winding)action(mode);
   if(mode==='run')action('slide');
 }
@@ -318,12 +332,15 @@ export function installGame(send,notice,names){
     const base=+el.dataset.pickoff;
     if(canPickoff(base))action('pickoff',base);
   });
-  for(const {button,base} of throwControls)button.onclick=()=>{
-    if(mode==='hold')action('throw',base);
-  };
+  // The second press is about timing: take it when the finger comes down.
+  for(const {button,base} of throwControls){
+    const press=()=>{if(mode==='hold'&&!$('#modal').open&&$('#say').hidden)action('throw',base)};
+    button.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();press()};
+    button.onclick=e=>{if(e.detail===0)press()};
+  }
   $('#jump').onclick=()=>action('jump');
   $('#fieldDive').onclick=()=>action('dive');
-  $('#relay').onclick=()=>action('relay');
+  $('#relay').onclick=()=>action(aiming()?'hold':'relay');
   $('#dive').onclick=()=>action('dive');
   const bunt=$('#bunt');
   bunt.onpointerdown=e=>{
@@ -445,8 +462,10 @@ export function installGame(send,notice,names){
         if(e.code==='KeyQ'){resetFieldCamera(true);return;}
         if(mode==='def'&&e.code==='KeyW')action('jump');
         if(mode==='def'&&e.code==='KeyS')action('dive');
-        if(mode==='hold'&&e.code==='KeyE')action('relay');
-        if(mode==='hold'&&(base||/^[1234]$/.test(key)))action('throw',base||+key);
+        const want=/^[1234]$/.test(key)?+key:mode==='hold'||e.code==='KeyD'||e.code==='KeyA'?base:0;
+        if(mode==='def'&&want)early={base:want,at:performance.now()};
+        if(mode==='hold'&&e.code==='KeyE')action(aiming()?'hold':'relay');
+        if(mode==='hold'&&want)action('throw',want);
       }
     }else if((mode==='run'||mode==='bat'&&!buntSent&&
         (g.runControl?.canSteal||g.swung||performance.now()-swingStarted<450))&&
@@ -627,7 +646,7 @@ export function paint(state,id,race=null){
   const isRunning=runner&&(runner.id===id||active)&&!(g.pitch?.withdraw&&g.batter===id&&g.phase==='result');
   const ended=g.phase==='over'||g.phase==='result';
   const nextMode=ended?'result':g.practice&&active?'drive':g.phase==='foul'?'foul':defense?g.pitcher===id&&!active?'pitch':g.catcher===id&&!active?'call':
-    g.holder===id?'hold':'def':isRunning?'run':g.batter===id&&!active?'bat':'watch';
+    g.holder===id||aiming()?'hold':'def':isRunning?'run':g.batter===id&&!active?'bat':'watch';
   if(nextMode!==mode){
     if(mode==='bat')releaseBunt();
     if(mode==='def'||mode==='hold'){
@@ -642,6 +661,8 @@ export function paint(state,id,race=null){
     $('#scene').style.cursor=mode==='bat'?'crosshair':'';
     if(mode==='run'&&nextRun)runCommand(nextRun.act==='advance',nextRun.held);
     nextRun=null;
+    if(mode==='hold'&&early&&!aiming()&&performance.now()-early.at<900)action('throw',early.base);
+    if(mode!=='def')early=null;
     swingStarted=-Infinity;
     refresh();
   }
@@ -771,6 +792,8 @@ export function paint(state,id,race=null){
   reviewPitch(selectable);
   visible('#target',g.phase==='pitch'&&mode==='bat');
   visible('#throwKeys',mode==='def'&&!player.lunge);
+  changed($('#throwKeys span'),twoStep?'傳球按兩下':'持球後');
+  changed($('#relay span'),aiming()?'收手':'中繼');
   visible('#strongSwing',mode==='bat');
   $('#strongSwing').disabled=g.swung||buntSent;
   visible('#bunt',mode==='bat');
@@ -784,6 +807,9 @@ export function paint(state,id,race=null){
   if(ended){
     const banner=$('#banner'),call=fieldRuling(g);
     changed(banner,g.message);
+    // What the booth says about a ball over the fence, also for whoever has the sound off.
+    if(g.homerTrot)banner.dataset.quote='像大跌的股票一樣，回不來了！';
+    else delete banner.dataset.quote;
     if(strikeoutAtPlate(g)){
       banner.dataset.ruling='out';
       banner.dataset.base='K';
@@ -798,7 +824,7 @@ export function paint(state,id,race=null){
       delete banner.dataset.ruling;delete banner.dataset.base;
     }
   }
-  visible('#releaseCue',!!(g.meter||g.pressed));
+  visible('#releaseCue',!!(g.meter||g.pressed||g.throwMeter&&!(g.throwReport&&g.time-g.throwReport.at>.95)));
   if(buttons[mode])changed($('#act'),(g.meter?'出手':g.pressed?'已出手':buttons[mode])+(isTouch?'':mode==='run'?' R':'  ␣'));
   $('#act').disabled=(mode==='pitch'||mode==='call')&&(g.phase!=='ready'||g.winding&&!g.meter)||mode==='bat'&&(g.phase!=='pitch'||g.swung||buntSent)||mode==='run'&&!active;
   const seconds=Math.max(0,Math.ceil(g.duration-g.elapsed));
@@ -809,14 +835,15 @@ export function paint(state,id,race=null){
   const warning=insideAim()&&insidePitch(aim[0],g.batHand)&&g.phase==='ready'&&!g.winding;
   const throwPrep=g.phase==='throw'&&g.thrower===player.id&&g.ballPath?.footwork&&g.elapsed<(g.ballPath.recovery||0)+(g.ballPath.setup||0)
     ?({both:'穩住重心並墊步蓄力…',brace:'煞車穩住重心…',hop:'長傳墊步蓄力…'}[g.ballPath.footwork]||''):'';
-  const hint=warning?'內角貼身 · 小心觸身球':throwPrep||stealAlert()||{
+  const aimed=aiming()&&g.throwMeter.base;
+  const hint=warning?'內角貼身 · 小心觸身球':aimed?(throwPrep?throwPrep.replace('…','')+'　':'')+'進黃色區再'+(isTouch?'點一次'+baseNames[aimed]:'按一次 '+throwKey[aimed]):throwPrep||stealAlert()||{
     pitch:g.meter?'讀條滿格折返進綠區時按出手':g.pressed?'已鎖定出手':useMeter()&&g.phase==='ready'&&!g.winding?
       (drill?'採用暗號，投球後等折返進區間出手':'按投球啟動讀條，滿格折返進區間再按出手')+'　'+seconds+' 秒':g.winding?(quick?'快速投球！':'投手準備出手！'):g.phase==='ready'?(quick?'快投防盜壘 · 減速 5 km/h':g.pitchCall?.reason||'點選九宮格瞄準後投球')+'　'+seconds+' 秒':pitchLabel[g.pitch?.type]+'  ·  投球中',
     call:g.winding?'投手準備出手！':g.phase==='pitch'?'留意跑者盜壘':(g.pitchCall?.manual?'暗號已送出':'選球種和位置，送出暗號')+'　'+seconds+' 秒',
     bat:buntSent?(isTouch?'另一指瞄準':'方向鍵調整方向')+'，放開可收棒':
       g.phase==='ready'&&!g.winding?(g.autoAim?(isTouch?'拖曳黃圈罩住藍色落點就自動瞄準':'黃圈罩住藍色落點就自動瞄準 · F 切換強振'):isTouch?'觸碰九宮格瞄準':'滑鼠或方向鍵瞄準 · F 切換強振')+'　'+seconds+' 秒':'',
     def:player.lunge?'撲球！':isTouch?'搖桿移動　拖曳轉視角　按住接球':'方向鍵移動　空白鍵接球　拖曳 / ZX 轉視角',
-    hold:(isTouch?'搖桿':'方向鍵')+'踩壘或傳球 · 拖曳/ZX 轉視角　'+Math.max(0,g.duration-g.elapsed).toFixed(1),
+    hold:(isTouch?'搖桿':'方向鍵')+'踩壘或'+(twoStep?'按壘包傳球':'傳球')+' · 拖曳/ZX 轉視角　'+Math.max(0,g.duration-g.elapsed).toFixed(1),
     run:running?(runner?.target<runner?.progress?'退回':'前往')+baseNames[runner?.target]+'　·　'+runTip:
       g.phase==='pickoff'?'投手牽制！快撲回壘包':runner?.stealing?(runner.target>runner.progress?'盜壘起跑！':'退回壘包'):
       g.runControl?.armed?'準備盜壘，留意牽制':'留意牽制，可退壘或撲回',

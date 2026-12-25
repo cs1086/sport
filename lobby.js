@@ -75,7 +75,7 @@ function toast(html) {
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { el.hidden = true }, 3600)
 }
-Promise.all([import('./closet/closet.js?v=5'), import('./closet/doll.js?v=5'), import('./closet/wardrobe.js?v=5')]).then(([closet, { renderDoll }, { rankFor, outfitValue }]) => {
+Promise.all([import('./closet/closet.js?v=6'), import('./closet/doll.js?v=6'), import('./closet/wardrobe.js?v=6')]).then(([closet, { renderDoll }, { rankFor, outfitValue }]) => {
   const me = document.querySelector('#me')
   function paint(state = closet.read()) {
     const look = closet.look(state)

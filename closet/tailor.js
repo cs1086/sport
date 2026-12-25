@@ -1,7 +1,7 @@
 // 裁縫：把真人的體表裁成衣服，再把鈕扣、口袋、衣領這些零件縫到布料表面上。
-import { torsoAt, armAt, legAt, legDepth, BONE } from './body3d.js?v=5'
-import { GRID, ORIGIN, lerp, clamp, ease } from './fit.js?v=5'
-import { region, foldAt, relief } from './folds.js?v=5'
+import { torsoAt, armAt, legAt, legDepth, BONE } from './body3d.js?v=6'
+import { GRID, ORIGIN, lerp, clamp, ease } from './fit.js?v=6'
+import { region, foldAt, relief } from './folds.js?v=6'
 
 const { sin, cos, abs, max, min, hypot, atan2, exp, round, floor, PI } = Math
 const { Y0, DY, NA, T0, DT, NB } = GRID, TAU = PI * 2

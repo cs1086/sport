@@ -12,13 +12,13 @@
 // it, slowing down before and pulling up after.
 //
 // Field metres: x to the right, y towards centre field.
-import {bag,fieldRuling,FIELD_SPEED,liveBallAt} from './game.mjs?v=sport43'
-import {stayInside} from './physics.mjs?v=sport43'
-import {moment} from './replay.js?v=sport43'
-import {AIR,airborne,catchAt,smooth,wayOf} from './outs.js?v=sport43'
-import {diveAt,diveLead,travelled,UPRIGHT} from './dive.js?v=sport43'
+import {bag,fieldRuling,FIELD_SPEED,liveBallAt} from './game.mjs?v=sport44'
+import {stayInside} from './physics.mjs?v=sport44'
+import {moment} from './replay.js?v=sport44'
+import {AIR,airborne,catchAt,smooth,wayOf} from './outs.js?v=sport44'
+import {diveAt,diveLead,travelled,UPRIGHT} from './dive.js?v=sport44'
 
-const {min,max,abs,hypot,floor,sin,cos,atan2,sqrt,sign}=Math
+const {min,max,abs,hypot,floor,sin,cos,atan2,sqrt,sign,exp}=Math
 // Seconds shown ahead of the out, and how old a call may be to go back for it.
 export const LEAD=.42,LEAP=.62,FRESH=.5
 const KEPT=1.7
@@ -214,7 +214,7 @@ function planTag(frames,call) {
   // Where the two are at the touch, what is left of their pace by then, and
   // how it goes on. Until then they are on the way they really came, with the
   // last strides shortened.
-  let rx,ry,x,y,slow=min(pace,5.2),own={fast:0,slow:0,span:.3}
+  let rx,ry,x,y,slow=min(pace,5.2),own={fast:0,slow:0,span:.3},step={x:0,y:0}
   if(chase) {
     // From behind: at the back.
     rx=call.rx+.2*dx;ry=call.ry+.2*dy;x=rx-.4*dx+.44*nx;y=ry-.4*dy+.44*ny
@@ -226,6 +226,9 @@ function planTag(frames,call) {
     own={fast:-along,slow:min(-along,2.3),span:.56,brake:6.5}
   }else {
     x=call.x+.6*nx;y=call.y+.6*ny;rx=call.x-.26*dx;ry=call.y-.26*dy
+    // Whoever was still on the move steps out of it.
+    const v=hypot(vf.x,vf.y),some=v?min(1,3/v):0
+    step={x:some*vf.x,y:some*vf.y}
   }
   const low=call.sliding||call.diving,facing=along<-3?-1:1
   const gone={fast:pace,slow,span:.32,brake:8.6,walk:1.25}
@@ -236,8 +239,8 @@ function planTag(frames,call) {
         const p=cameF(call.at+(own.fast?pull(t,own)/own.fast:t)),w=smooth(t,-.75,-.04)
         return {x:p.x+(x-call.x)*w,y:p.y+(y-call.y)*w}
       }
-      const s=own.fast?facing*pull(t,own):0
-      return {x:x+dx*s,y:y+dy*s}
+      const s=own.fast?facing*pull(t,own):0,more=(1-exp(-9*t))/9
+      return {x:x+dx*s+step.x*more,y:y+dy*s+step.y*more}
     },
     runner:low?null:t=>{
       const out=.12*smooth(t,-.26,0)+.7*smooth(t,.1,1.5)

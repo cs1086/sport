@@ -1,10 +1,10 @@
 // 貓哥商城：逛街、試穿、購買、衣櫃與角色設定。
-import { items, byId, CATEGORIES, TIERS, RANKS, GENDERS, HAIR_STYLES, SKINS, HAIR_COLORS, EYE_COLORS, STARTERS, rankFor, outfitValue } from '../closet/wardrobe.js?v=5'
-import { renderDoll, renderItem, DOLL_CSS } from '../closet/doll.js?v=5'
-import * as closet from '../closet/closet.js?v=5'
-import { MODES, entranceMode, setEntranceMode } from '../closet/entrance.js?v=5'
-import { makeCard } from './showoff.js?v=5'
-import { createFittingRoom } from './fitting-room.js?v=5'
+import { items, byId, CATEGORIES, TIERS, RANKS, GENDERS, HAIR_STYLES, SKINS, HAIR_COLORS, EYE_COLORS, STARTERS, rankFor, outfitValue } from '../closet/wardrobe.js?v=6'
+import { renderDoll, renderItem, DOLL_CSS } from '../closet/doll.js?v=6'
+import * as closet from '../closet/closet.js?v=6'
+import { MODES, entranceMode, setEntranceMode } from '../closet/entrance.js?v=6'
+import { makeCard } from './showoff.js?v=6'
+import { createFittingRoom } from './fitting-room.js?v=6'
 
 const $ = selector => document.querySelector(selector)
 const fmt = n => Math.round(n).toLocaleString('en-US')

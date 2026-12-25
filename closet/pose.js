@@ -1,7 +1,7 @@
 // 真人骨架：各球類的球員由幾段硬骨頭組成，這裡把它們的姿勢轉成真人的 53 根骨頭。
 // 脊椎分三節彎、手臂帶動鎖骨、手肘和膝蓋用兩段反向運動學、手指會握棒或放鬆。
 import * as T from 'three'
-import { ease, clamp } from './fit.js?v=5'
+import { ease, clamp } from './fit.js?v=6'
 
 const { max, min, sqrt, acos, PI } = Math
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), M = () => new T.Matrix4()
@@ -18,7 +18,11 @@ export const HANDS = {
   // 四縫線握法：食指和中指壓在球上，拇指在下，無名指和小指收在旁邊。
   ball: { index: [.12, .53, .36], middle: [.12, .57, .38], ring: [.6, .96, .6], pinky: [.84, 1.04, .62], thumb: [.2, .12, .22], spread: .5 },
   victory: { index: [-.06, .04, .02], middle: [-.04, .04, .02], ring: [1.3, 1.5, .8], pinky: [1.36, 1.46, .8], thumb: [.6, .8, .5], spread: 1.6 },
+  // 擊掌：手指張開，手掌立起來。
+  five: { index: [0, .06, .03], middle: [0, .05, .03], ring: [.02, .07, .04], pinky: [.03, .09, .06], thumb: [-.12, 0, 0], spread: 1.1 },
 }
+// 手掌要比前臂直立多少。
+const UPRIGHT = { victory: .88, five: .62 }
 
 export class Rigging {
   // baked：權重已經離線算好，只需要骨頭的位置。
@@ -232,7 +236,8 @@ export class Pose {
     else {
       // 手垂下時掌心朝身體，往前伸時微微朝下，舉高時朝前方。
       f.copy(DOWN).applyQuaternion(side.fore.quaternion)
-      if (this.hands[s] === 'victory') f.lerp(v5.set(sign * -.12, 1, .12).applyQuaternion(tq), .88).normalize() // 比 YA 時手掌直立
+      const upright = UPRIGHT[this.hands[s]] // 比 YA 和擊掌時手掌直立
+      if (upright) f.lerp(v5.set(sign * -.12, 1, .12).applyQuaternion(tq), upright).normalize()
       const w = v5.copy(f).applyQuaternion(q3.copy(tq).invert()), down = max(0, -w.y), up = max(0, w.y), ahead = max(0, w.z)
       const palmward = v2.set(-sign * (down + .45 * ahead + .25 * up), -.8 * ahead * (1 - up), 1.2 * up + .001)
       // 跑步擺臂時掌心朝內，大拇指在上面。

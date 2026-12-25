@@ -26,7 +26,7 @@
 
 | 錄音與作者 | 遊戲內用途 |
 | --- | --- |
-| [Bat Hit 4 FF100.aif · martinimeniscus](https://freesound.org/people/martinimeniscus/sounds/162867/) | `crack.wav` 的擊球瞬間，裁切、等化並加入球棒共鳴與球場反射 |
+| [Bat Hit 4 FF100.aif · martinimeniscus](https://freesound.org/people/martinimeniscus/sounds/162867/) | `crack.wav` 的擊球瞬間，裁切、等化並加入球棒共鳴與球場反射；`crush.wav` 是強振正中球心的版本，同一段錄音疊上高、低兩種音高，再加強擊點、球棒共鳴和看台回音 |
 | [Glove Catch 10 FF005.aif · martinimeniscus](https://freesound.org/people/martinimeniscus/sounds/164525/) | 投球進捕手手套的聲音 |
 | [Glove Catch 1 FF014.aif · martinimeniscus](https://freesound.org/people/martinimeniscus/sounds/164499/) | 接傳球與撿球 |
 | [Glove Catch 12 FF003.aif · martinimeniscus](https://freesound.org/people/martinimeniscus/sounds/164536/) | 飛球接殺 |

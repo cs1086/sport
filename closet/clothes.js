@@ -1,6 +1,6 @@
 // 上衣、下衣、套裝、襪子和鞋子的畫法。
-import { INK, r1, smooth, ribbon, mirror, portion, along, poly, circle, ellipse, star, heart, sparkle, flower, ellipseRot, darker, lighter, mix } from './paint.js?v=5'
-import { flip } from './body.js?v=5'
+import { INK, r1, smooth, ribbon, mirror, portion, along, poly, circle, ellipse, star, heart, sparkle, flower, ellipseRot, darker, lighter, mix } from './paint.js?v=6'
+import { flip } from './body.js?v=6'
 
 const W = '#fbfaf6'
 const line = (d, color, width = 1.4, extra = '') => `<path d="${d}" stroke="${color}" stroke-width="${width}" fill="none" stroke-linecap="round" stroke-linejoin="round"${extra}/>`

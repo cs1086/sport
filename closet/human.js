@@ -1,7 +1,7 @@
 // 真人模組：身體、臉、眼睛、頭髮的模型與材質。素材由 scripts/human 離線烘焙。
 import * as T from 'three'
-import { HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=5'
-import { unpack, sparse } from './unpack.js?v=5'
+import { HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=6'
+import { unpack, sparse } from './unpack.js?v=6'
 
 const at = name => new URL('./human/' + name, import.meta.url).href
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t
@@ -78,7 +78,7 @@ export function skinMaterial(look, photo) {
           return vec2((spot.x+clamp(p.x*spot.z,-spot.w,spot.w))/sheet.x,1.-(spot.y+d)/sheet.y);}
         #endif`)
       .replace('#include <common>', '#include <common>\nattribute vec2 faceUv;attribute vec4 facial;attribute vec3 tint;attribute float tuck;varying vec2 vFace;varying vec4 vFacial;varying vec3 vTint;varying vec3 vRest;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed-=objectNormal*tuck*.009;vFace=faceUv;vFacial=facial;vTint=tint;vRest=position;\n#ifdef PHOTO\nvFace=photoUv(position);\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed-=normal*tuck*.009;vFace=faceUv;vFacial=facial;vTint=tint;vRest=position;\n#ifdef PHOTO\nvFace=photoUv(position);\n#endif')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D face;uniform vec3 tone,faceMean,bodyMean,hairTint,mgRim;uniform float dark,bare;varying vec2 vFace;varying vec4 vFacial;varying vec3 vTint;varying vec3 vRest;
@@ -243,6 +243,7 @@ export function trunkWeights(body, src) {
   return [top.map(q => q[0]), top.map(q => q[1] / total * 255)]
 }
 // tuck 是每個頂點往身體裡收多少（0 到 1）：衣服蓋住的皮膚收進去，領口袖口邊才不會穿出來。
+// 收的方向用綁定姿勢的法線；到了著色器這一步 objectNormal 已經跟著骨架轉過，轉身揮棒時反而會把皮膚往外推。
 export function skinGeometry(body, index, tuck) {
   const g = new T.BufferGeometry(), { skin } = body.shared
   for (const [k, a] of Object.entries(skin)) g.setAttribute(k, a)

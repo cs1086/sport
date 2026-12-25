@@ -428,6 +428,26 @@
 #releaseCue.inside .meter-needle{background:#7bffd5;box-shadow:0 0 0 1.5px #081322,0 0 14px #59ffc2}
 #releaseCue.perfect .meter-needle{background:#ffea75;box-shadow:0 0 0 1.5px #081322,0 0 16px #ffce23}
 #releaseCue[data-locked=true] .meter-needle{transform:scaleY(1.18)}
+/* The same bar for a throw: it only runs one way, up to the gold line. */
+#releaseCue[data-kind=throw]{border-color:#8bd4ff54}
+#releaseCue[data-kind=throw].inside{border-color:#4dffbe}
+#releaseCue[data-kind=throw].perfect{border-color:#ffde59}
+#releaseCue[data-kind=throw] .meter-tag{font-size:15px;color:#e6f5ff}
+#releaseCue[data-kind=throw].inside .meter-tag{color:#7dffda}
+#releaseCue[data-kind=throw].perfect .meter-tag{color:#ffe166}
+#releaseCue[data-kind=throw] .meter-sub{font-size:13px;color:#d3e6f8}
+#releaseCue[data-kind=throw][data-locked=true]:not(.inside){border-color:#ff9a6c;box-shadow:0 12px 30px #030a15cc,0 0 20px #ff8a4a66}
+#releaseCue[data-kind=throw][data-locked=true]:not(.inside) :is(.meter-tag,.meter-sub){color:#ffc29d}
+#hud[data-mode=hold] #releaseCue{bottom:calc(var(--bottom) + 122px)}
+#hud #fieldActions button.aiming,#floatNames button.aiming{border-color:#ffce23;color:var(--gold);box-shadow:0 0 0 2px #ffce2355,0 8px 20px #0008}
+#hud #fieldActions button.now,#floatNames button.now{background:#ffce23;color:#1b1405;border-color:#fff3bd;box-shadow:0 0 22px #ffce23b3}
+#hud #fieldActions button.now kbd{color:#1b1405;background:#fff3bd;border-color:#0000}
+@media(max-width:940px) and (orientation:portrait){
+  #hud[data-mode=hold] #releaseCue{bottom:calc(var(--bottom) + 166px)}
+}
+@media(max-height:580px) and (orientation:landscape){
+  #hud[data-mode=hold] #releaseCue{bottom:calc(var(--bottom) + 62px)}
+}
 @media(max-height:480px){
   #releaseCue{bottom:calc(var(--bottom) + 74px);padding:6px 10px 8px;width:clamp(200px,42vw,290px)}
 }

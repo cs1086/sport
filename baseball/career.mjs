@@ -1,8 +1,8 @@
 // A career owns the wallet. A game receives only its starting abilities.
-import {newInventory,readInventory} from './capsule.mjs?v=sport43'
-import {claimsOf} from './campaigns.mjs?v=sport43'
-import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,KING_COINS,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport43'
-export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport43'
+import {newInventory,readInventory} from './capsule.mjs?v=sport44'
+import {claimsOf} from './campaigns.mjs?v=sport44'
+import {ACTIVE_SEASON,activeRanks,BETA_SEASON,GAME_LEVEL,KING_COINS,changeCoins,emptyRanks,LEVEL_CAP,SKILL_CAP,MAX_BOUGHT,progress,validAmount,validRepertoire,repertoire,matchPay,completionCoins} from './economy.mjs?v=sport44'
+export {LEVEL_CAP,SKILL_CAP,progress,xpNeeded,completionXP,completionCoins,bonusFor} from './economy.mjs?v=sport44'
 export const LENGTHS = [1, 3, 6, 9]
 export const lengthOf = (n, fallback=3) => LENGTHS.includes(n) ? n : fallback
 export const POSITIONS = ['P','C','1B','2B','3B','SS','LF','CF','RF']
@@ -77,13 +77,17 @@ export function onBasePercentage(s){
   const attempts=s.ab+s.bb+hbp+(s.sf||0)
   return attempts?((s.h+s.bb+hbp)/attempts).toFixed(3).replace(/^0/,''):'—'
 }
+// Both fielding skills widen the good part of the throwing bar, in percent.
+export const STEADY = { glove: 2.8, arm: 1 }
 export const skillEffect = (k,n) => '+' + +(SKILLS[k][3] * n).toFixed(3) + SKILLS[k][4]
 export function traitsFor(s) {
   const effect=k=>s[k]*SKILLS[k][3]
   const ratio=k=>1+effect(k)/100
   return {run:+(7.7*ratio('speed')).toFixed(3),field:+(9.4*ratio('speed')).toFixed(3),
     reach:+(3.5+effect('glove')/100).toFixed(2),velocity:effect('velocity'),spin:ratio('break'),ride:s.break/SKILL_CAP,
-    endurance:ratio('stamina'),control:ratio('control'),power:ratio('power'),vision:ratio('vision'),arm:ratio('arm')}
+    endurance:ratio('stamina'),control:ratio('control'),power:ratio('power'),vision:ratio('vision'),arm:ratio('arm'),
+    // How much room there is for the second press on a throw.
+    steady:+(1+(STEADY.glove*s.glove+STEADY.arm*s.arm)/100).toFixed(4)}
 }
 // The last km/h requires the player's own final training point, even
 // in a club with a fully upgraded pitching lab.

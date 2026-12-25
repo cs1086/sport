@@ -1,16 +1,16 @@
 import {
   completionCoins, playerBuild, SKILL_CAP, LEVEL_CAP, achievements, STANCES, battingOrder, BUILDS, choosePosition, CLUBS, completionXP, daily, emptyStats, jerseyFor, moveBatter, teamTraits, trainBuild, datestring, FACILITIES,
   fixture, fixtureKey, improve, LENGTHS, POSITIONS, progress, readCareer, schedule,
-  signClub, skillEffect, velocityBonus, SKILLS, standings, train, upgradeCost, battingAverage, onBasePercentage
-} from './career.mjs?v=sport43'
-import {fulfill,orderFor} from './capsule.mjs?v=sport43'
-import {capsuleShop} from './capsule-shop.js?v=sport43'
-import {playSound} from './audio.js?v=sport43'
-import {BETA,buyPitch,buyPoint,spendable} from './economy.mjs?v=sport43'
-import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport43'
-import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport43'
-import {dailyTrack} from './drills.mjs?v=sport43'
-import {highlightLimit} from './highlights.js?v=sport43'
+  signClub, skillEffect, STEADY, velocityBonus, SKILLS, standings, train, upgradeCost, battingAverage, onBasePercentage
+} from './career.mjs?v=sport44'
+import {fulfill,orderFor} from './capsule.mjs?v=sport44'
+import {capsuleShop} from './capsule-shop.js?v=sport44'
+import {playSound} from './audio.js?v=sport44'
+import {BETA,buyPitch,buyPoint,spendable} from './economy.mjs?v=sport44'
+import {partnerKeys,partnerProgress,creditPartners,islandExport,eventPage,campaignMaximum} from './campaigns.mjs?v=sport44'
+import {arsenal,events,money,wallet,pointsOffer,quote} from './training.js?v=sport44'
+import {dailyTrack} from './drills.mjs?v=sport44'
+import {highlightLimit} from './highlights.js?v=sport44'
 
 const $=s=>document.querySelector(s)
 export const safe=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -104,7 +104,7 @@ function training(c,ctx) {
     </div>
     <div class="attributes">${Object.entries(SKILLS).map(([k,[label,category,unit]])=>{
       const n=c.skills[k]
-      return `<section><div><small>${category}</small><strong>${label}</strong><span>${unit}　${skillEffect(k,k==='velocity'?Math.min(p.lv-1,n):n)}</span></div>
+      return `<section><div><small>${category}</small><strong>${label}</strong><span>${unit}　${skillEffect(k,k==='velocity'?Math.min(p.lv-1,n):n)}${STEADY[k]?'・傳球容錯　+'+ +(STEADY[k]*n).toFixed(1)+'%':''}</span></div>
       <div><button data-minus="${k}" aria-label="減少${label}"${disabled(n<1)}>−</button>
         <div class="rank-pips"><b>${n} <small>/ ${SKILL_CAP}</small></b><div>${Array.from({length:SKILL_CAP},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div></div>
         <button data-plus="${k}" aria-label="提升${label}"${disabled(p.points===0||n>=SKILL_CAP)}>+</button></div></section>`
@@ -397,7 +397,7 @@ export function careerPanel({store,ranks,slots,storage,library,showClip,inform,r
     button.disabled=true
     const status=$('#collabStatus')
     try{
-      const {openCard}=await import('./challenge-card.js?v=sport43')
+      const {openCard}=await import('./challenge-card.js?v=sport44')
       const text='貓哥野球跨遊戲連動！挑戰道館、打贏四天王、招募新隊友，最高可領 '+money(campaignMaximum)+' 球幣。 '+eventPage
       await openCard({kind:'events'},eventPage,text,button)
     }catch{

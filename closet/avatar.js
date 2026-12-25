@@ -2,17 +2,17 @@
 // 身體、臉和頭髮來自 human.js，衣服由 tailor.js 裁成貼合真人的版型，
 // pose.js 把每種球類的動作轉成真人骨架。裙襬、披風、髮尾跟著移動擺動。
 import * as T from 'three'
-import { THEMES, wornItems, outfitValue, rankFor } from './wardrobe.js?v=5'
-import { Shape, V, TAU, clamp, lerp, ease, shade, themed, basics, decal, printed, stage, starPath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=5'
-import { BONE, REST, scalp } from './body3d.js?v=5'
-import { WEAR, Piece, coverage, both, steps, RAISE, SHAFT, OPEN_SHOES } from './wear3d.js?v=5'
-import { GEAR, OPEN_HATS, ironHand, hatPress } from './gear3d.js?v=5'
-import { GUARD } from './guard3d.js?v=5'
-import { Fit, ORIGIN } from './fit.js?v=5'
-import { Batch, pattern, cut, sew, hemTube, refit, pipe, pressOn, smoothNormals, mixWeights } from './tailor.js?v=5'
-import { region, foldAt, loadFolds } from './folds.js?v=5'
-import { Rigging, Pose } from './pose.js?v=5'
-import * as human from './human.js?v=5'
+import { THEMES, wornItems, outfitValue, rankFor } from './wardrobe.js?v=6'
+import { Shape, V, TAU, clamp, lerp, ease, shade, themed, basics, decal, printed, stage, starPath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=6'
+import { BONE, REST, scalp } from './body3d.js?v=6'
+import { WEAR, Piece, coverage, both, steps, RAISE, SHAFT, OPEN_SHOES } from './wear3d.js?v=6'
+import { GEAR, OPEN_HATS, ironHand, hatPress } from './gear3d.js?v=6'
+import { GUARD } from './guard3d.js?v=6'
+import { Fit, GRID, ORIGIN } from './fit.js?v=6'
+import { Batch, pattern, cut, sew, hemTube, refit, pipe, pressOn, smoothNormals, mixWeights } from './tailor.js?v=6'
+import { region, foldAt, loadFolds } from './folds.js?v=6'
+import { Rigging, Pose } from './pose.js?v=6'
+import * as human from './human.js?v=6'
 
 export { printed, stage }
 // 穿在外面、下襬蓋住皮帶的上衣。
@@ -65,35 +65,34 @@ function normals(geometry) {
   geometry.attributes.position.needsUpdate = normal.needsUpdate = true
 }
 
-// 一段腿（膠囊形）。每次更新先算好方向和長度，布料上的每個點共用。
+// 一段腿（膠囊形），先算好方向和長度。
 function limb(A, B, ra, rb) {
   const x = B.x - A.x, y = B.y - A.y, z = B.z - A.z, L = Math.sqrt(x * x + y * y + z * z) || 1e-6
-  return { A, B, x: x / L, y: y / L, z: z / L, L, ra, rb, widest: max(ra, rb) }
+  return { A, B, x: x / L, y: y / L, z: z / L, L, ra, rb }
 }
-function leave(x, y, z, ox, oy, oz, P, r) {
-  const px = x - P.x, py = y - P.y, pz = z - P.z, k = px * ox + py * oy + pz * oz, disc = k * k - (px * px + py * py + pz * pz - r * r)
-  return disc > 0 ? Math.sqrt(disc) - k : 0
+// 把兩條腿拆成一串球（x, y, z, 半徑），離布料多遠就只剩量每顆球；腿怎麼動，量到的距離都是連續的。
+function beads(limbs, out) {
+  out.length = 0
+  for (const { A, x, y, z, L, ra, rb } of limbs) for (let i = 0, n = Math.ceil(L / .055); i <= n; i++) { const t = i / n * L; out.push(A.x + x * t, A.y + y * t, A.z + z * t, lerp(ra, rb, i / n)) }
+  return out
 }
-// 從布料上一點 x,y,z 往外側 ox,oy,oz 看，要走多遠才會離開這段腿。腿抬到水平也算得準。
-function exit(x, y, z, ox, oy, oz, leg) {
-  const { A, ra, rb, L, widest } = leg, mx = x - A.x, my = y - A.y, mz = z - A.z
-  const md = mx * leg.x + my * leg.y + mz * leg.z, od = ox * leg.x + oy * leg.y + oz * leg.z
-  const a = 1 - od * od, b = mx * ox + my * oy + mz * oz - md * od, apart = mx * mx + my * my + mz * mz - md * md, space = apart - widest * widest
-  // 腿在背後，或整條線都碰不到最粗的地方，就不用細算。
-  if (space > 0 && (b >= 0 || b * b < a * space)) return 0
-  let far = 0, R = (ra + rb) / 2
-  if (a > 1e-5) for (let pass = 0; pass < 2; pass++) {
-    const disc = b * b - a * (apart - R * R)
-    if (disc < 0) break
-    const t = (Math.sqrt(disc) - b) / a, s = (md + t * od) / L
-    if (s < 0 || s > 1) break
-    R = lerp(ra, rb, s)
-    if (pass) far = t
+// 從布料上一點 x,y,z 往外側 ox,oy,oz 看，要走多遠才會離開這串球。
+// 裙子的直條像扇骨一樣往外張，腿伸得越遠，兩條之間越開。fan 是相鄰兩條的夾角，from 是這一點離腰的中心多遠：
+// 剛好擦過腿邊的直條也要跟著讓，兩條之間拉直的布才會包住腿，不會從側面切過去。
+function exit(x, y, z, ox, oy, oz, balls, fan = 0, from = 0) {
+  let far = 0
+  for (let q = 0; q < balls.length; q += 4) {
+    const px = balls[q] - x, py = balls[q + 1] - y, pz = balls[q + 2] - z, r = balls[q + 3], t = px * ox + py * oy + pz * oz
+    if (t + r <= far) continue
+    const gap = fan * (from + max(0, t)), wide = r + gap, off = px * px + py * py + pz * pz - t * t
+    if (off < wide * wide) far = max(far, t + r * Math.sqrt(1 - max(0, off) / (wide * wide)))
+    else if (t > far && off < (wide + gap) ** 2) far = max(far, t * (1 - (Math.sqrt(off) - wide) / gap))
   }
-  return max(far, leave(x, y, z, ox, oy, oz, A, ra), leave(x, y, z, ox, oy, oz, leg.B, rb))
+  return far
 }
 
 // 會隨腿擺動的裙襬。腰上那一圈跟著身體的骨架走，下面照重力和雙腿撐開。
+const LAYER = .006 // 疊穿的兩件裙子至少隔這麼遠
 class Skirt {
   constructor(P, spec, material, band, fit, base) {
     const { g } = P, spans = spec.slit ? [[-1.3, 1.3], [PI - 1.3, PI + 1.3]] : spec.open ? [[spec.open, TAU - spec.open]] : spec.close ? [[-spec.close, spec.close]] : [[-PI, PI]]
@@ -152,15 +151,82 @@ class Skirt {
     this.open = new Float32Array(m)
     // 布面在兩條直線之間是平的，間隔越寬越容易被圓圓的腿頂穿，所以離腿要多留一點。
     this.room = list.map(v => { const gap = TAU * (.15 + spec.r * v) / per; return spec.r < .05 ? .011 : clamp(gap * gap / .4, .002, .016) + .009 })
+    const near = (i, k) => { const q = this.cols[k]; if (!q) return 0; const d = q.phi - this.cols[i].phi; return abs(Math.atan2(sin(d), cos(d))) }
+    this.fan = this.cols.map((c, i) => .8 * max(c.start ? 0 : near(i, i - 1), c.end ? 0 : near(i, i + 1)))
     list.forEach((v, j) => { const y = spec.top - spec.len * v, from = under ? clamp((spec.top + .05) / spec.len, 0, .8) : 0, w = clamp((v - from) / (1 - from)); this.open[j] = from ? w : 1; this.cols.forEach((c, i) => { this.spread[j * n + i] = max(spec.r * w ** .82, (fit.sample(fit.hull, c.phi, max(y, -.19)) + (under ? .003 : .006) - c.wide) * ease(y, -.2, -.1)) }) })
-    this.push = new Float32Array(n)
+    this.push = new Float32Array(n * m)
     this.next = new Float32Array(n)
     this.base = new Float64Array(n * 6)
+    this.above = new Float64Array(n * 3)
+    this.arc = new Float32Array(n * m)
+    this.full = new Float32Array(n * m * 3)
     this.lag = V()
+    this.inner = []
+    this.rank = 0
+  }
+  // 角度 a、高度 y 落在這件裙子的哪一格：[左上角的點, 往右多少, 往下多少]，不在範圍內就是 null。
+  cell(a, y) {
+    const { cols, vs, spec } = this, n = cols.length, v = (spec.top - y) / spec.len
+    if (v < -1e-6 || v > 1 + 1e-6) return null
+    for (let i = 0; i < n - 1; i++) {
+      const from = cols[i].a, to = cols[i + 1].a
+      if (cols[i].end) continue
+      const f = (((a - from) % TAU + TAU) % TAU) / (to - from)
+      if (f > 1 + 1e-6) continue
+      let j = 0
+      while (j < vs.length - 2 && vs[j + 1] <= v) j++
+      return [j * n + i, min(1, f), clamp((v - vs[j]) / (vs[j + 1] - vs[j] || 1))]
+    }
+    return null
+  }
+  read([k, f, g], out, p = this.mesh.geometry.attributes.position.array) {
+    const n = this.cols.length, a = k * 3, b = a + 3, c = a + n * 3, d = c + 3
+    for (let e = 0; e < 3; e++) out[e] = lerp(lerp(p[a + e], p[b + e], f), lerp(p[c + e], p[d + e], f), g)
+    return out
+  }
+  // 沒有動作時這一格離身體多遠。
+  span([k, f, g]) {
+    const n = this.cols.length, at = q => this.cols[q % n].wide + this.spread[q]
+    return lerp(lerp(at(k), at(k + 1), f), lerp(at(k + n), at(k + n + 1), f), g)
+  }
+  // 疊穿的裙子由裡到外排好：外面那件每一格都記住它蓋著裡面哪一格。蛋糕裙的每一層縫在底裙上，荷葉邊掛在它那件的裙襬上。
+  static layers(skirts) {
+    // 只比兩件都有布的地方，圍裙就不會因為只圍前面而算錯。
+    const whole = skirts.filter(s => !s.spec.hem && !s.spec.tier), order = new Map(), over = (a, b) => {
+      const top = min(a.spec.top, b.spec.top), low = max(a.spec.top - a.spec.len, b.spec.top - b.spec.len)
+      let d = 0
+      if (low < top - .01) for (let k = 1; k <= 4; k++) for (const { a: turn } of a.cols) { const y = lerp(top, low, k / 4), p = a.cell(turn, y), q = b.cell(turn, y); if (p && q) d += a.span(p) - b.span(q) }
+      return d
+    }
+    for (const s of whole) order.set(s, whole.filter(o => o !== s && over(s, o) > 0))
+    // 先更新裡面的，外面的才量得到。
+    const sorted = [], visit = (s, path) => { if (sorted.includes(s) || path.includes(s)) return; for (const o of order.get(s)) visit(o, [...path, s]); sorted.push(s) }
+    for (const s of whole) visit(s, [])
+    for (const s of sorted) {
+      const under = order.get(s).filter(o => sorted.indexOf(o) < sorted.indexOf(s))
+      s.rank = under.length ? 1 + max(...under.map(o => o.rank)) : 0
+      // 每一點連同左右上下半格一起看，裡面那件的稜線才不會從兩點之間冒出來。
+      const { top, len } = s.spec, side = (s.cols[1].a - s.cols[0].a) / 2, step = 1 / (s.vs.length - 1) / 2, around = [[0, 0], [-side, 0], [side, 0], [0, -step], [0, step]]
+      s.inner = under.map(o => ({ skirt: o, cells: s.vs.flatMap(v => s.cols.map(c => { const at = around.map(([da, dv]) => o.cell(c.a + da, top - len * clamp(v + dv))).filter(Boolean); return at.length ? at : null })) })).filter(x => x.cells.some(Boolean))
+    }
+    for (const s of skirts) if (s.spec.hem || s.spec.tier) {
+      const o = s.onto = skirts.slice(0, skirts.indexOf(s)).findLast(x => s.spec.tier ? x.spec.form : !x.spec.hem), { top, len } = o.spec, y = max(s.spec.top, top - len + .012)
+      s.pins = s.spec.tier ? s.vs.flatMap(v => s.cols.map(c => o.cell(c.a, clamp(s.spec.top - s.spec.len * v, top - len, top)))) : s.cols.map(c => [o.cell(c.a, y), o.cell(c.a, min(top, y + .09)), o.cell(c.a, top - len)])
+      sorted.push(s)
+    }
+    return sorted
+  }
+  // 手自然垂下的高度，裙子往兩旁張開多寬。
+  get side() {
+    const { spec, cols, vs } = this, n = cols.length
+    let wide = 0
+    vs.forEach((v, j) => { if (spec.top - spec.len * v > -.22) cols.forEach((c, i) => { wide = max(wide, abs(c.at[0] + c.out[0] * (this.spread[j * n + i] + spec.depth * this.fold[i] * v))) }) })
+    return wide
   }
   // 腿往外頂時裙襬跟著張開，前後左右都不會穿出布料。
-  update(pose, turn, limbs, drift, floor, raised = 0, knees) {
-    const { spec, cols, vs, push, next, base, fold, hem, lag } = this, n = cols.length, p = this.mesh.geometry.attributes.position.array, { down, out, at } = Skirt
+  update(pose, turn, limbs, balls, drift, floor, raised = 0, knees) {
+    if (this.onto) return this.spec.tier ? this.#ride(floor) : this.#trail(balls, floor)
+    const { spec, cols, vs, push, next, base, fold, hem, lag, inner, above, arc, full } = this, n = cols.length, m = vs.length, p = this.mesh.geometry.attributes.position.array, { down, out, at } = Skirt
     down.set(0, -1, 0).applyQuaternion(turn)
     down.lerp(Skirt.gravity, lerp(spec.stiff ? .3 : .78, .16, ease(1 + down.y, .28, .75))).normalize() // 躺下或撲倒時順著腿的方向
     lag.lerp(drift, spec.stiff ? .06 : .16)
@@ -172,34 +238,88 @@ class Skirt {
       out.normalize()
       base[b] = at[0]; base[b + 1] = at[1]; base[b + 2] = at[2]; base[b + 3] = out.x; base[b + 4] = out.y; base[b + 5] = out.z
     }
-    for (let j = 0; j < vs.length; j++) {
-      const v = vs[j], sway = v * v
+    for (let j = 0; j < m; j++) {
+      const v = vs[j], sway = v * v, row = push.subarray(j * n, j * n + n)
       for (let i = 0; i < n; i++) {
         const b = i * 6, k = (j * n + i) * 3, r = this.spread[j * n + i] + spec.depth * fold[i] * v * this.open[j], fall = spec.len * v * hem[i], ox = base[b + 3], oy = base[b + 4], oz = base[b + 5]
         const x = base[b] + down.x * fall + ox * r + lag.x * sway, y = base[b + 1] + down.y * fall + oy * r + lag.y * sway, z = base[b + 2] + down.z * fall + oz * r + lag.z * sway
-        let need = 0
-        if (v > .05) for (let l = 0; l < limbs.length; l++) need = max(need, exit(x, y, z, ox, oy, oz, limbs[l]))
-        if (need > 0) need += this.room[j]
-        push[i] = need * ease(this.open[j], 0, .09)
+        let need = v > .05 ? exit(x, y, z, ox, oy, oz, balls, this.fan[i], cols[i].wide + r) : 0
+        need += this.room[j] * min(1, need / .02)
+        // 裡面那件被撐到哪裡，外面這件就要再出去一點。
+        if (v > .05) for (const { skirt, cells } of inner) { const c = cells[j * n + i]; if (c) for (const cell of c) { skirt.read(cell, at, skirt.full); need = max(need, (at[0] - x) * ox + (at[1] - y) * oy + (at[2] - z) * oz + LAYER) } }
+        row[i] = need * ease(this.open[j], 0, .09)
+        const q = i * 3
+        arc[j * n + i] = j ? arc[(j - 1) * n + i] + Math.hypot(x - above[q], y - above[q + 1], z - above[q + 2]) : 0
+        above[q] = x; above[q + 1] = y; above[q + 2] = z
         p[k] = x; p[k + 1] = y; p[k + 2] = z
       }
       for (let pass = 0; pass < 3; pass++) {
         for (let i = 0; i < n; i++) {
-          const l = cols[i].start ? (cols[i].wrap ? push[n - 2] : push[i]) : push[i - 1], r = cols[i].end ? (cols[i].wrap ? push[1] : push[i]) : push[i + 1]
-          next[i] = max(push[i], (l + r) * .47)
+          const l = cols[i].start ? (cols[i].wrap ? row[n - 2] : row[i]) : row[i - 1], r = cols[i].end ? (cols[i].wrap ? row[1] : row[i]) : row[i + 1]
+          next[i] = max(row[i], (l + r) * .47)
         }
-        push.set(next)
-      }
-      for (let i = 0; i < n; i++) {
-        const b = i * 6, k = (j * n + i) * 3
-        p[k] += base[b + 3] * push[i]; p[k + 1] = max(floor, p[k + 1] + base[b + 4] * push[i]); p[k + 2] += base[b + 5] * push[i]
+        row.set(next)
       }
     }
-    if (raised > .01) this.#tent(p, limbs, knees, floor, raised)
+    // 被腿頂住的地方，上面的布從腰拉直過來，下面的布從那裡垂下去，不會在腿的上下又縮回來。
+    for (let i = 0; i < n; i++) {
+      const b = i * 6
+      let far = 0
+      for (let j = 1; j < m; j++) { const q = j * n + i; far = push[q] = max(push[q], far - (vs[j] - vs[j - 1]) * spec.len * .2) }
+      for (let j = m - 1, steep = 0; j > 0; j--) { const q = j * n + i; steep = max(steep, push[q] / vs[j]); push[q] = steep * vs[j] }
+      for (let j = 0; j < m; j++) { const q = j * n + i, k = q * 3; p[k] += base[b + 3] * push[q]; p[k + 1] = max(floor, p[k + 1] + base[b + 4] * push[q]); p[k + 2] += base[b + 5] * push[q] }
+    }
+    // 布不會變長：腿把裙子撐開多少，裙襬就往上提多少。
+    full.set(p)
+    for (let i = 0; i < n; i++) {
+      let seg = 0, run = 0, long = 0
+      for (let j = 1; j < vs.length; j++) {
+        const goal = arc[j * n + i], k = (j * n + i) * 3
+        while (seg < vs.length - 1 && (run + long < goal || !seg)) {
+          run += long
+          const c = (++seg * n + i) * 3, a = c - n * 3
+          long = Math.hypot(full[c] - full[a], full[c + 1] - full[a + 1], full[c + 2] - full[a + 2])
+        }
+        const c = (seg * n + i) * 3, a = c - n * 3, f = long > 1e-9 ? min(1, (goal - run) / long) : 1
+        for (let e = 0; e < 3; e++) p[k + e] = full[a + e] + (full[c + e] - full[a + e]) * f
+      }
+    }
+    if (raised > .01) this.#tent(p, this.rank ? limbs.map(l => limb(l.A, l.B, l.ra + LAYER * this.rank, l.rb + LAYER * this.rank)) : limbs, balls, knees, floor, raised)
+    normals(this.mesh.geometry)
+  }
+  // 蛋糕裙的一層：整片沿著底裙的布面，越往下離得越開。底裙怎麼被腿撐開，每一層就跟到哪裡，不會互相穿過去。
+  #ride(floor) {
+    const { spec, cols, vs, fold, base, onto, pins } = this, n = cols.length, { position: P, normal: N } = this.onto.mesh.geometry.attributes, p = this.mesh.geometry.attributes.position.array, { at, out } = Skirt, from = Skirt.from ??= [0, 0, 0]
+    for (let j = 0; j < vs.length; j++) for (let i = 0; i < n; i++) {
+      const v = vs[j], k = (j * n + i) * 3, pin = pins[j * n + i], r = .004 + spec.r * v + spec.depth * fold[i] * v
+      onto.read(pin, at, P.array); onto.read(pin, from, N.array)
+      out.set(...from).normalize()
+      p[k] = at[0] + out.x * r; p[k + 1] = max(floor, at[1] + out.y * r); p[k + 2] = at[2] + out.z * r
+      if (j === vs.length - 1) out.toArray(base, i * 6 + 3)
+    }
+    normals(this.mesh.geometry)
+  }
+  // 縫在裙襬上的荷葉邊：順著裙襬的方向接著往下垂，裙子怎麼甩它就跟到哪裡。
+  #trail(balls, floor) {
+    const { spec, cols, vs, fold, onto, pins } = this, n = cols.length, p = this.mesh.geometry.attributes.position.array, { down, out, at } = Skirt, from = Skirt.from ??= [0, 0, 0], end = Skirt.end ??= [0, 0, 0], m = onto.cols.length
+    for (let i = 0; i < n; i++) {
+      const [pin, up, hem] = pins[i], b = (pin[0] % m) * 6, B = onto.base
+      onto.read(pin, at); onto.read(up, from); onto.read(hem, end)
+      down.set(end[0] - from[0], end[1] - from[1], end[2] - from[2]).normalize()
+      out.set(lerp(B[b + 3], B[b + 9], pin[1]), lerp(B[b + 4], B[b + 10], pin[1]), lerp(B[b + 5], B[b + 11], pin[1]))
+      out.addScaledVector(down, -out.dot(down)).normalize()
+      for (let j = 0; j < vs.length; j++) {
+        const v = vs[j], k = (j * n + i) * 3, r = this.spread[j * n + i] + spec.depth * fold[i] * v - .003, fall = spec.len * v
+        let x = at[0] + down.x * fall + out.x * r, y = at[1] + down.y * fall + out.y * r, z = at[2] + down.z * fall + out.z * r
+        const need = min(.06, exit(x, y, z, out.x, out.y, out.z, balls) * 1.3)
+        x += out.x * need; y += out.y * need; z += out.z * need
+        p[k] = x; p[k + 1] = max(floor, y); p[k + 2] = z
+      }
+    }
     normals(this.mesh.geometry)
   }
   // 兩腿都往前抬（蹲捕、滑壘）時像帳篷：布從腰鋪過大腿上面，撐在兩個膝蓋外側，再垂到地上。
-  #tent(p, limbs, knees, floor, amount) {
+  #tent(p, limbs, balls, knees, floor, amount) {
     const { base, cols, spec, vs } = this, n = cols.length, m = vs.length, hung = this.hung ??= new Float32Array(n * m * 3), N = 24, edge = this.edge ??= new Float64Array(N)
     // 從上往下看，把兩條腿和腰圍成一圈，布最少要撐到這一圈。
     let cx = 0, cz = 0, waist = 0
@@ -260,10 +380,8 @@ class Skirt {
     for (let j = 1; j < m; j++) for (let i = 0; i < n; i++) { const w = amount * this.next[i], k = (j * n + i) * 3; for (let c = 0; c < 3; c++) p[k + c] += (hung[k + c] - p[k + c]) * w }
     // 兩種形狀混在一起後，小腿可能又碰到布，再往外推一次。
     for (let j = 1; j < m; j++) for (let i = 0; i < n; i++) {
-      const k = (j * n + i) * 3, b = i * 6, ox = base[b + 3], oz = base[b + 5]
-      let need = 0
-      for (const l of limbs) need = max(need, exit(p[k], p[k + 1], p[k + 2], ox, 0, oz, l))
-      if (need > 0 && need < .14) { p[k] += ox * (need + .006); p[k + 2] += oz * (need + .006) }
+      const k = (j * n + i) * 3, b = i * 6, ox = base[b + 3], oz = base[b + 5], far = exit(p[k], p[k + 1], p[k + 2], ox, 0, oz, balls)
+      if (far > 0) { const need = (far + min(far, .006 + LAYER * this.rank)) * clamp(2.4 - far * 10); p[k] += ox * need; p[k + 2] += oz * need }
     }
   }
 }
@@ -539,6 +657,24 @@ const seamed = (b, pos) => { // 零件搬到真人身上後重算法線，接縫
   return N
 }
 const near = d => d < .02 ? max(.0015, d * .55) : d - .009
+// 球棒在握把上方 from～to 公尺這一段最粗的半徑，扛在肩上時用。
+function thickness(bat, from, to) {
+  const p = [V(), V(), V()]
+  let r = 0
+  bat.traverse(m => {
+    const at = m.isMesh && m.geometry.attributes.position, index = at && m.geometry.index
+    if (at) for (let i = 0, n = index?.count ?? at.count; i < n; i += 3) {
+      p.forEach((v, k) => v.fromBufferAttribute(at, index ? index.getX(i + k) : i + k).applyMatrix4(m.matrixWorld))
+      for (let k = 0; k < 3; k++) {
+        const a = p[k], b = p[(k + 1) % 3], dy = b.y - a.y, u = (from - a.y) / dy, v = (to - a.y) / dy, flat = abs(dy) < 1e-6
+        if (flat && (a.y < from || a.y > to)) continue
+        const s = flat ? 0 : max(0, min(u, v)), t = flat ? 1 : min(1, max(u, v))
+        if (s <= t) for (const q of [s, t]) r = max(r, Math.hypot(a.x + (b.x - a.x) * q, a.z + (b.z - a.z) * q))
+      }
+    }
+  })
+  return r
+}
 
 // uniform 是沒買衣服時穿的球隊制服，without 是這種球類用不到的部位。
 export function createAvatar(look, { uniform = {}, glow = .35, print, without = [] } = {}) {
@@ -552,7 +688,7 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
   if (!chosen.set) for (const slot of ['top', 'bottom']) chosen[slot] ??= { cat: slot, slot, tier: 0, tpl: plain[g][slot], theme: THEMES[slot === 'top' ? 'white' : 'gray'] }
 
   // 同材質的零件合併成一個網格。沒買帽子時，球帽和打擊頭盔各自一組，由遊戲切換。
-  const sets = { main: new Map(), field: new Map(), bat: new Map(), guard: new Map() }, extras = { skirts: [], capes: [], drapes: [], spins: [], flames: [], decals: [], bulk: 0 }
+  const sets = { main: new Map(), field: new Map(), bat: new Map(), guard: new Map() }, extras = { skirts: [], capes: [], drapes: [], spins: [], flames: [], decals: [], leg: undefined }
   const groups = new Map(), hold = key => { if (!groups.has(key)) { const group = new T.Group(); group.name = 'wear-' + key; groups.set(key, group) } return groups.get(key) }
   const solids = basics(), into = (set, material) => { if (!set.has(material)) set.set(material, new Batch()); return set.get(material) }
   const materials = (theme, range) => key => key === 'main' ? themed(theme, range) : key === 'main2' ? themed(theme, range, { thin: true }) : solids[key] ?? solids.cloth
@@ -664,8 +800,12 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
     // 裙子掛在褲頭或上衣外面。
     const under = P.layers.hips ?? P.layers.torso ?? outer.torso, up = P.layers.torso ?? outer.torso
     const hang = (a, y, l) => { const body0 = fit.torsoPoint(a, y, l), layers = [under, y > .06 ? up : null].filter(Boolean), z = fit.axisZ(y); let q = body0, r = Math.hypot(q[0], q[2] - z); for (const layer of layers) { const p = fit.torsoPoint(a, y, .003 + l * .3, layer.grid), d = Math.hypot(p[0], p[2] - z); if (d > r) { q = p; r = d } } return q }
-    for (const spec of P.skirts) extras.skirts.push(new Skirt(P, spec, spec.bucket === 'main' ? mat('main2') : solids[spec.bucket], solids.cloth, fit, hang))
-    extras.bulk = max(extras.bulk, P.bulk)
+    if (P.skirts.length) extras.skirts.push(...Skirt.layers(P.skirts.map(spec => new Skirt(P, spec, spec.bucket === 'main' ? mat('main2') : solids[spec.bucket], solids.cloth, fit, hang))))
+    // 褲管和襪子把腿撐得多粗，裙襬要讓開。
+    for (const { part, layer, len, top = -1, end = len } of P.cuts) if (part === 'leg' || part === 'sock') {
+      extras.leg ??= Float32Array.from(fit.tube.leg)
+      for (let i = 0; i < extras.leg.length; i++) { const t = GRID.T0 + Math.floor(i / GRID.NB) * GRID.DT; if (t > top - GRID.DT && t < end + GRID.DT) extras.leg[i] = max(extras.leg[i], layer.grid[i]) }
+    }
     for (const spec of P.drapes) extras.drapes.push(new Drape(P, spec, mat('main2')))
     if (P.layers.torso && ['set', 'top'].includes(item.slot)) outer.torso = P.layers.torso
     if (P.layers.arm && ['set', 'top'].includes(item.slot)) { const { grid, old: f } = P.layers.arm, len = P.cuts.findLast(c => c.part === 'arm').len, rows = grid.length / 28, G2 = Float32Array.from(grid); for (let k = 0; k < rows; k++) if (-.3 + k * .05 > len) for (let i = 0; i < 28; i++) G2[k * 28 + i] = fit.tube.arm[k * 28 + i]; outer.arm = { grid: G2, old: t => t > len ? 0 : f(t) } }
@@ -745,7 +885,7 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
   const skin = skinned(human.skinGeometry(body, index, tuck), human.skinMaterial(look), 'skin')
   if (index.length) unhand(skin, index, (v, s) => fit.part[2][v] > .55 && A.side[v] === (s ? -1 : 1))
   human.dressHead(look, { body, fit, parts, root, hold, skinned, hatted, press: cap ? hatPress(cap.tpl) : null, extras })
-  for (const x of [...extras.skirts, ...extras.drapes]) root.add(x.mesh)
+  for (const x of [...extras.skirts, ...extras.drapes]) if (!x.spec.form) root.add(x.mesh)
   for (const mesh of extras.decals) root.add(mesh)
   for (const [key, group] of groups) if (key !== 'bat' && key !== 'mitt') { group.matrixAutoUpdate = false; root.add(group) }
   pose.lift = RAISE[chosen.shoes?.tpl] ?? 0
@@ -767,18 +907,27 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
   const value = outfitValue(look), rank = rankFor(value, g), last = V(), move = V(), drift = V(), tmp = V(), thigh = V(), face = human.expression(skin, root)
   let rig = null, power = glow, moved = false, turn = 0, lastTurn = null, mood = 'calm', guarded = false
   const ANCHOR = { head: 'head', torso: 'spine_03', hips: 'pelvis', footL: 'foot_l', footR: 'foot_r' }
-  // 大腿、膝蓋、腳踝的中心和粗細（肌肉偏前、小腿偏後），裙襬照這個避開雙腿。
-  const legs = ['l', 'r'].map(k => [[.06, 'thigh_'], [.28, 'thigh_'], [.62, 'thigh_'], [1, 'thigh_'], [1, 'calf_'], [1.35, 'calf_'], [1.85, 'calf_']].map(([t, bone]) => {
-    const f = fit.frame(fit.limbs['leg' + k], t), side = k === 'l' ? 1 : -1, R = a => fit.limbR('leg', t, side * a), x = (R(PI / 2) - R(-PI / 2)) / 2, z = (R(0) - R(PI)) / 2
-    let r = 0
-    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, q = R(a); r = max(r, Math.hypot(q * sin(a) - x, q * cos(a) - z)) }
-    return { at: V(...f.at.map((v, i) => v + f.x[i] * x + f.z[i] * z)), r, bone: bone + k, now: V() }
-  }))
+  // 大腿、膝蓋、腳踝的中心和粗細（肌肉偏前、小腿偏後），褲管、襪子和上面的皺褶都算進去，裙襬照這個避開雙腿。
+  const balls = [], legs = ['l', 'r'].map(k => {
+    const side = k === 'l' ? 1 : -1, R = (t, a) => fit.limbR('leg', t, side * a, extras.leg)
+    const around = (t, x, z) => { let r = 0; for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, q = R(t, a); r = max(r, Math.hypot(q * sin(a) - x, q * cos(a) - z)) } return r }
+    const list = [[.06, 'thigh_'], [.28, 'thigh_'], [.62, 'thigh_'], [1, 'thigh_'], [1, 'calf_'], [1.35, 'calf_'], [1.85, 'calf_']].map(([t, bone]) => {
+      const f = fit.frame(fit.limbs['leg' + k], t), x = (R(t, PI / 2) - R(t, -PI / 2)) / 2, z = (R(t, 0) - R(t, PI)) / 2
+      return { at: V(...f.at.map((v, i) => v + f.x[i] * x + f.z[i] * z)), t, x, z, r: around(t, x, z), more: 0, bone: bone + k, now: V() }
+    })
+    // 兩個量測點中間鼓出來的地方（肌肉、皺褶）另外補上。
+    for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i]; if (a.bone === b.bone) for (let q = 1; q < 8; q++) { const u = q / 8; b.more = max(b.more, around(lerp(a.t, b.t, u), lerp(a.x, b.x, u), lerp(a.z, b.z, u)) - lerp(a.r, b.r, u)) } }
+    return list
+  })
+  // 球棒最粗的地方離棒身中心多遠。棒棒糖、魔杖這類大頭的要拿得離身體更開。
+  const club = new T.Box3().setFromObject(groups.get('bat') ?? new T.Group()), girth = club.isEmpty() ? 0 : max(-club.min.x, club.max.x, -club.min.z, club.max.z)
+  const rest = club.isEmpty() ? 0 : thickness(groups.get('bat'), .14, .36)
   const feet = ['l', 'r'].map(k => { const s = k === 'l' ? 1 : -1, c = cos(F.yaw), q = sin(F.yaw); return { bone: 'foot_' + k, heel: V(F.at[0] * s, .07 + pose.lift, F.at[2]), tip: V((F.at[0] + q * (F.hi[1] - .02)) * s, .05 + pose.lift, F.at[2] + c * (F.hi[1] - .02)), a: V(), b: V() } })
   const api = {
     // 需要另外處理圖層（例如地板倒影）時用：身上所有會畫出來的東西。
     each(fn) { root.traverse(fn); for (const key of ['bat', 'mitt']) groups.get(key)?.traverse(fn); for (const x of extras.capes) fn(x.mesh) },
     look, g, value, rank, bought, groups, uniform, pose, root, sets: shown,
+    girth, rest, flare: max(0, ...extras.skirts.map(x => x.side)),
     items: worn.sort((a, b) => b.tier - a.tier || b.price - a.price),
     trail: bought.bat ? THEMES[bought.bat.theme].glow ?? THEMES[bought.bat.theme].c[3] : null,
     // 掛到遊戲的骨架上。骨頭的位置和角度都以 root 為準，四肢沿 -Y 往下。
@@ -836,13 +985,14 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
       for (const [key, group] of groups) if (ANCHOR[key]) { group.matrix.copy(pose.at(ANCHOR[key])); group.matrixWorldNeedsUpdate = true }
       face.update(mood, time + value % 7, dt)
       if (extras.skirts.length) {
-        const thick = max(.004, extras.bulk), pads = []
-        for (const leg of legs) { for (const q of leg) q.now.copy(q.at).applyMatrix4(pose.at(q.bone)); for (let i = 1; i < leg.length; i++) if (leg[i].bone === leg[i - 1].bone) pads.push(limb(leg[i - 1].now, leg[i].now, leg[i - 1].r + thick, leg[i].r + thick)) }
+        const pads = []
+        for (const leg of legs) { for (const q of leg) q.now.copy(q.at).applyMatrix4(pose.at(q.bone)); for (let i = 1; i < leg.length; i++) if (leg[i].bone === leg[i - 1].bone) pads.push(limb(leg[i - 1].now, leg[i].now, leg[i - 1].r + leg[i].more + .004, leg[i].r + leg[i].more + .004)) }
         // 兩條大腿是不是都往身體前面抬（站直是 0，蹲捕和滑壘是 1）。
         const J = pose.joint, front = tmp.set(0, 0, 1).applyQuaternion(pose.rig.hips.quaternion), raised = ease(min(...['l', 'r'].map(k => thigh.subVectors(J.knee[k], J.hip[k]).normalize().dot(front))), .34, .58)
         // 長裙的下襬連腳掌一起避開。
-        if (extras.skirts.some(x => x.spec.len > .6)) for (const f of feet) { f.a.copy(f.heel).applyMatrix4(pose.at(f.bone)); f.b.copy(f.tip).applyMatrix4(pose.at(f.bone)); pads.push(limb(f.a, f.b, .052, .046)) }
-        for (const skirt of extras.skirts) skirt.update(pose, pose.rig.hips.quaternion, pads, drift, .03, raised, [J.knee.l, J.knee.r])
+        if (extras.skirts.some(x => x.spec.len > .6)) for (const f of feet) { f.a.copy(f.heel).applyMatrix4(pose.at(f.bone)); f.b.copy(f.tip).applyMatrix4(pose.at(f.bone)); pads.push(limb(f.a, f.b, .058, .062)) }
+        beads(pads, balls)
+        for (const skirt of extras.skirts) skirt.update(pose, pose.rig.hips.quaternion, pads, balls, drift, .03, raised, [J.knee.l, J.knee.r])
       }
       for (const drape of extras.drapes) { const k = drape.spec.s > 0 ? 'l' : 'r'; drape.update(pose.joint.elbow[k], pose.joint.wrist[k], drift, .02) }
       if (extras.capes.length) {

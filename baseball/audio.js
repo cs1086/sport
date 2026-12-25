@@ -1,5 +1,5 @@
-import { createBooth } from './booth.js?v=sport43'
-import { surfaceOf } from './venues.mjs?v=sport43'
+import { createBooth } from './booth.js?v=sport44'
+import { surfaceOf } from './venues.mjs?v=sport44'
 
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
@@ -87,7 +87,7 @@ function mix() {
   }
   booth?.sync(audible(), previous, commentary, fans, plateVoice)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport43').then(({matchScore})=>{
+    loading=import('./score.js?v=sport44').then(({matchScore})=>{
       score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})
@@ -139,7 +139,7 @@ export function playSound(kind, delay=0, quality=.65) {
   const t = context.currentTime + delay
   // Different impact materials have distinct transients, resonances and tails.
   const pitch = .97 + .06*Math.random()
-  if (['score','hit','out','end'].includes(kind)) score?.accent(kind==='out'?.34:1,true)
+  if (['score','hit','crush','out','end'].includes(kind)) score?.accent(kind==='out'?.34:1,true)
   switch (kind) {
     case 'wall':
       tone(t,138*pitch,53,.21,.32*quality)
@@ -182,12 +182,18 @@ export function playSound(kind, delay=0, quality=.65) {
       air(t,kind==='swing'?840:1380,290,.25,kind==='throw'?.17:.24,.054)
       if (kind!=='swing') air(t,3400,1530,.061,.098)
       break
+    case 'crush':
     case 'hit':
     case 'bunt':
     case 'foul': {
-      const power = kind==='hit'?.42 + quality*.68:kind==='bunt'?.34:.56
+      if (kind === 'crush') {
+        if (booth?.crush(t, quality)) break
+        // Without the recording the barrel at least rings on.
+        for (const [note, length, level] of [[1490,.34,.15],[2235,.36,.13],[3010,.26,.08]]) tone(t+.002, note*pitch, note*pitch*.997, length, level)
+      }
+      const power = kind==='hit'||kind==='crush'?.42 + quality*.68:kind==='bunt'?.34:.56
       const speed = pitch*(kind==='bunt'?1.26:1)
-      if ((kind === 'hit' || kind === 'foul') && booth?.crack(t, quality)) {
+      if (kind !== 'bunt' && booth?.crack(t, quality)) {
         // A clean barrel strike carries more low end and a longer response
         // from the stands; weak contact keeps the short wood transient.
         const solid = quality > .72
@@ -265,6 +271,9 @@ export function updateAudio(state) {
   if (audible()) booth?.update(before, state)
 }
 
+// A power swing that met the ball squarely, as the feedback line puts it.
+export const crushed = report => !report?.bunt && report?.power >= 90 && report.quality > 72
+
 // A missed throw returns to 'play' without a second bat contact. An out
 // can also happen while the same fielder carries the ball to a base.
 export function playTransition(before, state, play) {
@@ -292,7 +301,7 @@ export function playTransition(before, state, play) {
     const bunt = state.bunted || state.contactReport?.bunt
     if (state.phase==='play' || state.phase==='foul') {
       const quality = Math.max(0,Math.min(1,(state.contactReport?.quality??65)/100))
-      play(bunt?'bunt':state.phase==='foul'?'foul':'hit',0,quality)
+      play(bunt?'bunt':crushed(state.contactReport)?'crush':state.phase==='foul'?'foul':'hit',0,quality)
     }
     if (state.phase==='held' && state.stealPlay) return play('mitt')
     if (state.phase==='result') {

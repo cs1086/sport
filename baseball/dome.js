@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { POLE, WALL_HEIGHT, SIDE_HEIGHT } from './physics.mjs?v=sport43'
-import { Scenery, Cards, boundary, ground, sign } from './stadium.js?v=sport43'
-import { crowdAtlas, texture } from './venue.js?v=sport43'
-import { DISTANCE, HEAD_METRES, HEAD_ROWS, RIBBON_METRES, SEAT_TONES, domeAds, domeBackstop, domeDirt, domeField, domeScreen, headsMap, lampGlow, ribbonMap, seatAtlas, shellMap, suiteMap } from './dome-art.js?v=sport43'
+import { POLE, WALL_HEIGHT, SIDE_HEIGHT } from './physics.mjs?v=sport44'
+import { Scenery, Cards, boundary, ground, sign } from './stadium.js?v=sport44'
+import { crowdAtlas, texture } from './venue.js?v=sport44'
+import { DISTANCE, HEAD_METRES, HEAD_ROWS, RIBBON_METRES, SEAT_TONES, domeAds, domeBackstop, domeDirt, domeField, domeScreen, headsMap, lampGlow, ribbonMap, seatAtlas, shellMap, suiteMap } from './dome-art.js?v=sport44'
 
 const { PI, abs, atan2, cos, hypot, max, min, sin, sqrt } = Math
 const CONCRETE = 0x9f9c93, PALE = 0xb6b3a9, LEDGE = 0x8e8b82, DARK = 0x1a1d1f, PADDING = 0x82766e
@@ -510,7 +510,9 @@ function screens(group, lights) {
 }
 
 // Beams from the rim, paper in the air and a wave of colour through the steel.
-// Only a home run sets them off, and never for reduced motion.
+// Only a home run sets them off, and never for reduced motion. They last until
+// the hitter has slapped hands with everybody behind the plate.
+const PARTY = 7.2
 function party(group, show, outline, rand) {
   const beam = new THREE.ConeGeometry(5.2, 62, 20, 1, true)
   beam.translate(0, -31, 0)
@@ -578,10 +580,10 @@ function party(group, show, outline, rand) {
   group.add(flakes)
   const down = new THREE.Vector3(0,-1,0), aim = new THREE.Vector3()
   return (age, tone) => {
-    const on = age!=null && age<6.4
+    const on = age!=null && age<PARTY
     flakes.visible = on
     for (const mesh of beams) mesh.visible = on
-    const power = on ? min(1, age*3)*min(1, (6.4-age)/1.4) : 0
+    const power = on ? min(1, age*3)*min(1, (PARTY-age)/1.4) : 0
     show.show.value.set(age ?? 0, power)
     if (!on) return
     show.showTint.value.set(tone).multiplyScalar(1.5)

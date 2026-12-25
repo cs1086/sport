@@ -1,8 +1,8 @@
 // 攝影棚：把穿著造型的真人角色放在打好燈的小舞台上。商城試穿和炫耀卡共用。
 import * as T from 'three'
-import { prepare, isReady, createAvatar, printed } from './avatar.js?v=5'
-import { createWalker } from './opening.js?v=5'
-import { wornItems } from './wardrobe.js?v=5'
+import { prepare, isReady, createAvatar, printed } from './avatar.js?v=6'
+import { createWalker } from './opening.js?v=6'
+import { wornItems } from './wardrobe.js?v=6'
 
 const { sin, cos, min, max, PI } = Math
 const lerp = (a, b, t) => a + (b - a) * t
@@ -38,7 +38,7 @@ export function createStudio(canvas, { phone = false, still = false, onframe } =
     avatar?.dispose()
     stand(look)
     avatar = createAvatar(look, { glow: .42 })
-    carry = { bat: worn.bat && !worn.bat.starter, mitt: worn.gloves && !worn.gloves.starter }
+    carry = { bat: worn.bat && !worn.bat.starter, mitt: worn.gloves && !worn.gloves.starter, girth: avatar.girth, flare: avatar.flare }
     avatar.mount(walker.rig)
     if (!carry.bat) avatar.groups.get('bat')?.removeFromParent()
     if (!carry.mitt) avatar.groups.get('mitt')?.removeFromParent()

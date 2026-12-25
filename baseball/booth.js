@@ -1,6 +1,6 @@
-import { plateCalls } from './calls.js?v=sport43'
-import { ANNOUNCERS } from './announcers.js?v=sport43'
-import { venue, VENUES } from './venues.mjs?v=sport43'
+import { plateCalls } from './calls.js?v=sport44'
+import { ANNOUNCERS } from './announcers.js?v=sport44'
+import { venue, VENUES } from './venues.mjs?v=sport44'
 
 // One short field call per ruling. A steal may continue after that ruling.
 // Do not call a foul at contact, or repeat a call when the steal ends.
@@ -116,17 +116,20 @@ export function commentary(before, state, variant = false) {
   return null
 }
 
+// The bat and the gloves go on when the talking is switched off.
+const struck = key => key === 'bat' || key === 'crush'
 const tracks = {
-  plate: './sound/plate.mp3?v=sport43',
-  stands: './sound/stands.mp3?v=sport43',
-  bat: './sound/crack.wav?v=sport43',
+  plate: './sound/plate.mp3?v=sport44',
+  stands: './sound/stands.mp3?v=sport44',
+  bat: './sound/crack.wav?v=sport44',
+  crush: './sound/crush.wav?v=sport44',
 }
 
 export function createBooth(context, output, musicBus) {
   const buffers = {}, active = new Set()
   const crowdBus = context.createGain()
   crowdBus.connect(output)
-  let voice, umpire, bedUntil = 0, chantAt = 0, variant = false
+  let voice, umpire, bedUntil = 0, chantAt = 0, hush = 0, variant = false
   let person = null, hall = null, introduced = null
   const spoken = {}
   let enabled = false, speaking = true, calling = true, fans = true, latest = null
@@ -232,7 +235,7 @@ export function createBooth(context, output, musicBus) {
     gain.gain.linearRampToValueAtTime(0, end)
     src.connect(gain)
     gain.connect(key === 'stands' ? crowdBus : output)
-    if (hall && (key === 'bat' || key === 'plate')) gain.connect(hall)
+    if (hall && (struck(key) || key === 'plate')) gain.connect(hall)
     const sound = { src, gain, end, key }
     active.add(sound)
     src.onended = () => {
@@ -254,9 +257,11 @@ export function createBooth(context, output, musicBus) {
   function makeRoom(start, end) {
     // Duck the band slightly more during a quiet call. Avoid pumping the mix
     // back up between the umpire and the Chinese play-by-play.
-    for (const [bus, level] of [[musicBus, .36], [crowdBus, .54]]) {
-      bus.gain.cancelScheduledValues(context.currentTime)
-      bus.gain.setTargetAtTime(level, Math.max(context.currentTime, start - .035), .035)
+    const now = context.currentTime
+    for (const [bus, level, still] of [[musicBus, .36, .14], [crowdBus, .54, .3]]) {
+      bus.gain.cancelScheduledValues(now)
+      if (hush > now) bus.gain.setTargetAtTime(still, now, .006)
+      bus.gain.setTargetAtTime(level, Math.max(now, start - .035), .035)
       bus.gain.setTargetAtTime(1, end, .18)
     }
   }
@@ -283,7 +288,7 @@ export function createBooth(context, output, musicBus) {
   function announce(key, priority) {
     if (!speaking || !buffers.booth || !enabled) return
     const now = context.currentTime
-    let start = now + .07
+    let start = Math.max(now + .07, hush)
     const afterCall = umpire && umpire.end > start
     if (afterCall) start = umpire.end + .045
     if (voice?.preview) { stop(voice); voice = null }
@@ -308,7 +313,7 @@ export function createBooth(context, output, musicBus) {
     if (enabled && state && speaking && calling && fans) return
     for (const sound of active) {
       const silenced = sound.fieldCall ? !calling :
-        sound.key === 'stands' ? !fans : sound.key !== 'bat' && !speaking
+        sound.key === 'stands' ? !fans : !struck(sound.key) && !speaking
       if (!enabled || !sound.preview && (!state || silenced)) stop(sound)
     }
     if (!enabled || !voice?.preview && (!state || !speaking)) voice = null
@@ -358,8 +363,9 @@ export function createBooth(context, output, musicBus) {
     } else if (before.phase === 'foul' && switched && state.ballPath?.seatsAt != null) {
       clip('stands', now, 13.4, 1.72, .37, 1.04, .06, .65)
     } else if (before.phase === 'pitch' && state.phase === 'play') {
-      const strong = state.contactReport?.quality > 72 || state.ballPath?.range > 65
-      clip('stands', now + .18, 13.32, strong ? 3.35 : 1.65, strong ? .46 : .27, .98, .22, .7)
+      const strong = state.contactReport?.quality > 72 || state.ballPath?.range > 65, gasp = hush > now
+      // After a hit like that it takes them a moment to find their voices.
+      clip('stands', Math.max(now + .18, hush - .12), 13.32, strong ? 3.35 : 1.65, gasp ? .66 : strong ? .46 : .27, .98, .22, .7)
     } else if (switched && state.phase === 'ready' && now >= chantAt && state.duration >= 2.5 &&
       (state.runners.length || state.strikes === 2 || state.time > 12)) {
       clip('stands', now + .15, 23.6, 2.75, .43, 1, .1, .48)
@@ -371,6 +377,14 @@ export function createBooth(context, output, musicBus) {
     const rate = 1.09 - quality * .17 + .04 * Math.random()
     return !!clip('bat', t, 0, .41, .55 + quality * .56, rate, .001, .025)
   }
+  // A power swing that got all of it. The band and the stands hold their breath,
+  // so that the crack rings out over the ballpark and comes back from the seats.
+  function crush(t, quality) {
+    if (!clip('crush', t, 0, 1.19, .72 + .73 * quality, .985 + .03 * Math.random(), .001, .05)) return false
+    hush = t + .5
+    makeRoom(hush, hush)
+    return true
+  }
   // The bat and the three leather impacts share a single sample buffer.
   // Keep a sharp pocket snap on pitches and a deeper sound on fly balls.
   function glove(t, mitt, fly) {
@@ -378,5 +392,5 @@ export function createBooth(context, output, musicBus) {
     const rate = (mitt ? 1.035 : fly ? .94 : .99) + .055 * (Math.random() - .5)
     return !!clip('bat', t, offset, .245, mitt ? .99 : .89, rate, .001, .025)
   }
-  return { sync, update, crack, glove, choose, hello }
+  return { sync, update, crack, crush, glove, choose, hello }
 }

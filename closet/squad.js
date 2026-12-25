@@ -1,12 +1,12 @@
 // 電腦球員：四隊共用一副真人模型（scripts/human/squad.mjs 烘焙），穿自己球隊的制服，
 // 臉是每個人自己的照片。和玩家的角色用同一套骨架、布料和皮膚。
 import * as T from 'three'
-import { file, texture, creases, skinMaterial } from './human.js?v=5'
-import { unpack } from './unpack.js?v=5'
-import { clubCloth, printCloth, stage, clamp } from './cloth3d.js?v=5'
-import { lettering } from './wear3d.js?v=5'
-import { BONE } from './body3d.js?v=5'
-import { Rigging, Pose } from './pose.js?v=5'
+import { file, texture, creases, skinMaterial } from './human.js?v=6'
+import { unpack } from './unpack.js?v=6'
+import { clubCloth, printCloth, stage, clamp } from './cloth3d.js?v=6'
+import { lettering } from './wear3d.js?v=6'
+import { BONE } from './body3d.js?v=6'
+import { Rigging, Pose } from './pose.js?v=6'
 
 const IDENTITY = new T.Matrix4()
 let data = null, waiting = null
