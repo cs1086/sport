@@ -1,28 +1,28 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport44';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport44';
-import {jerseyFor} from './career.mjs?v=sport44';
-import {METER_PEAK, meterCursor, meterZone} from './drills.mjs?v=sport44';
-import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport44';
-import {stayInside} from './physics.mjs?v=sport44';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport44';
-import {createBroadcast} from './broadcast.js?v=sport44';
-import {createLights} from './lighting.js?v=sport44';
-import {createGrounds} from './grounds.js?v=sport44';
-import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport44';
-import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport44';
-import {createCast,entrancePose} from './walkup.js?v=sport44';
-import {createClubhouse} from './clubhouse.js?v=sport44';
-import {createMover} from './stride.js?v=sport44';
-import {diveAge,diveAt,diveLead,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport44';
-import {arrival,meeting} from './glovework.js?v=sport44';
-import {AWAY,LOW,lowered} from './scoop.js?v=sport44';
-import {createLane} from './basepath.js?v=sport44';
-import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport44';
-import {strollAt,tumble,walkOff} from './swagger.js?v=sport44';
-import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport44';
-import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport44';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport44';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport45';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport45';
+import {jerseyFor} from './career.mjs?v=sport45';
+import {drawBar,shiftBar} from './meter.js?v=sport45';
+import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport45';
+import {stayInside} from './physics.mjs?v=sport45';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport45';
+import {createBroadcast} from './broadcast.js?v=sport45';
+import {createLights} from './lighting.js?v=sport45';
+import {createGrounds} from './grounds.js?v=sport45';
+import {BATTER_DEPTH,battingLoad,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport45';
+import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport45';
+import {createCast,entrancePose} from './walkup.js?v=sport45';
+import {createClubhouse} from './clubhouse.js?v=sport45';
+import {createMover} from './stride.js?v=sport45';
+import {diveAge,diveAt,diveLead,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport45';
+import {arrival,meeting} from './glovework.js?v=sport45';
+import {AWAY,LOW,lowered} from './scoop.js?v=sport45';
+import {createLane} from './basepath.js?v=sport45';
+import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport45';
+import {strollAt,tumble,walkOff} from './swagger.js?v=sport45';
+import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport45';
+import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport45';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, pitchFlight, deflectedPitch, RELEASE_DISTANCE, SWING_POINT} from './game.mjs?v=sport45';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -112,62 +112,6 @@ function ease(x){
 let phaseStart=0, shownTime=0, pendingSwing=false;
 const target=$('#target');
 
-// The release bar of a throw. It runs on this device's own clock from the first
-// press on the bag: the host counts from there as well, so the trip over the
-// network does not turn a good release into a late one.
-const BAG_NAMES=['','一壘','二壘','三壘','本壘'],BAG_KEYS=['','D','W','A','S'];
-const bagButtons=[0,1,2,3,4].map(n=>[...document.querySelectorAll('#fieldActions [data-base="'+n+'"],#floatNames [data-throw-at="'+n+'"]')]);
-let asked=null,litBag=0,litNow=false;
-export function markThrow(base){
-  const now=performance.now();
-  const running=game?.throwMeter;
-  // A guest may let go before the host's first word about the throw is here.
-  const again=asked?.base===base&&asked.freed==null&&(running?running.base===base&&running.pressed==null:now-asked.at<300);
-  if(again){
-    // Too soon to count: the bar runs on, as it does in the rules.
-    const stop=asked.shown||(now-asked.at)/1000;
-    if(stop>(running?.recovery||0)+.07)Object.assign(asked,{freed:now,stop});
-  }
-  else asked={base,at:now,freed:null,stop:0,shown:0};
-}
-function lightBag(base,inside){
-  if(base===litBag&&inside===litNow)return;
-  for(const button of bagButtons[litBag])button.classList.remove('aiming','now');
-  litBag=base;litNow=inside;
-  for(const button of bagButtons[base]){button.classList.add('aiming');button.classList.toggle('now',inside)}
-}
-function throwBar(game,elapsed,now){
-  const m=game.throwMeter;
-  if(!m){if(litBag)lightBag(0,false);return}
-  let t=elapsed;
-  if(asked?.base===m.base){
-    const mine=(now-asked.at)/1000;
-    if(mine-t<.4)t=Math.max(t,mine);
-    asked.shown=t;
-    // The host may have turned it down. Then the bar runs on.
-    if(asked.freed!=null&&now-asked.freed<400)t=asked.stop;
-  }
-  const open=m.pressed==null,span=m.limit-m.recovery;
-  if(!open)t=m.pressed;
-  const pos=clamp((t-m.recovery)/span,0,1),off=t-m.set,cue=$('#releaseCue');
-  const inside=Math.abs(off)<=m.good,perfect=Math.abs(off)<=m.perfect,getting=t<m.recovery;
-  const edge=half=>[(m.set-m.recovery-half)/span*100,half/span*200].map(n=>n.toFixed(2)+'%');
-  const [zoneLeft,zoneWidth]=edge(m.good),[perfectLeft,perfectWidth]=edge(m.perfect);
-  for(const [name,value] of [['--needle',(pos*100).toFixed(2)+'%'],['--zone-left',zoneLeft],['--zone-width',zoneWidth],['--perfect-left',perfectLeft],['--perfect-width',perfectWidth]])
-    cue.style.setProperty(name,value);
-  cue.dataset.kind='throw';cue.dataset.dir='up';cue.dataset.locked=String(!open);
-  cue.classList.toggle('inside',inside);cue.classList.toggle('perfect',perfect);cue.classList.remove('peak');
-  lightBag(open?m.base:0,open&&inside);
-  const bagName=BAG_NAMES[m.base],report=game.throwReport,again=coarse?'再點'+bagName:'再按 '+BAG_KEYS[m.base]+' ';
-  const miss=report&&(report.wide?'暴傳！':report.up>.5?'傳高了':report.up<-.5?'傳低了':'傳偏了');
-  const [head,sub]=open?[getting?'起身中…':perfect?'就是現在！':inside?'出手！':off<0?'重心移向'+bagName:'快出手！',again+'出手']:
-    !report||report.verdict==='perfect'||report.verdict==='good'?[perfect?'完美傳球！':'傳得準','傳向'+bagName]:
-    [report.verdict==='none'?'沒按出手':(off<0?'太早 ':'太晚 ')+Math.abs(Math.round(off*1000))+' ms',miss];
-  for(const [part,text] of [['.meter-tag',head],['.meter-sub',sub]]){
-    const el=cue.querySelector(part);
-    if(el.textContent!==text)el.textContent=text;
-  }
-}
 // Sample the umpire's trajectory at display refresh rate, up to two ticks
 // ahead during network stalls. Never rewind within the same play.
 // `filmed` states come from a recording, with a clock of their own.
@@ -175,35 +119,7 @@ function presentBall(now,game,filmed=!!reel){
   const path=game.ballPath;
   const elapsed=filmed?game.elapsed:shownTime=Math.max(shownTime,game.elapsed,Math.min(game.elapsed+.067,(now-phaseStart)/1000));
   const time=game.time+elapsed-game.elapsed;
-  if(!filmed)throwBar(game,elapsed,now);
-  if((game.meter||game.pressed)&&!filmed){
-    const cue=$('#releaseCue');
-    delete cue.dataset.kind;
-    const windup=game.windup||1.28;
-    const u=game.pressed&&game.meterLock!=null?game.meterLock:clamp(1-(game.duration-elapsed)/windup,0,1);
-    const {pos,dir}=meterCursor(u);
-    const zone=game.meterZone||meterZone({control:game.pitcherControl??1});
-    const inGood=dir==='back'&&Math.abs(pos-zone.targetPos)<=zone.goodHalfPos;
-    const inPerfect=dir==='back'&&Math.abs(pos-zone.targetPos)<=zone.perfectHalfPos;
-    cue.style.setProperty('--needle',(pos*100).toFixed(2)+'%');
-    cue.style.setProperty('--zone-left',((zone.targetPos-zone.goodHalfPos)*100).toFixed(2)+'%');
-    cue.style.setProperty('--zone-width',(zone.goodHalfPos*200).toFixed(2)+'%');
-    cue.style.setProperty('--perfect-left',((zone.targetPos-zone.perfectHalfPos)*100).toFixed(2)+'%');
-    cue.style.setProperty('--perfect-width',(zone.perfectHalfPos*200).toFixed(2)+'%');
-    cue.dataset.dir=dir;
-    cue.dataset.locked=game.pressed?'true':'false';
-    cue.classList.toggle('inside',inGood);
-    cue.classList.toggle('perfect',inPerfect);
-    cue.classList.toggle('peak',!game.pressed&&Math.abs(u-METER_PEAK)<.055);
-    const tag=cue.querySelector('.meter-tag');
-    if(tag){
-      const label=game.pressed?(inPerfect?'完美控球！':inGood?'精準控球':dir==='up'?'太早出手':pos>zone.targetPos?'偏早出手':'偏晚出手'):
-        dir==='up'?'蓄力中 →':inPerfect?'完美！出手！':inGood?'區間內！按出手':'◀ 折返進區間出手';
-      if(tag.textContent!==label)tag.textContent=label;
-    }
-    const sub=cue.querySelector('.meter-sub');
-    if(sub&&sub.textContent!=='折返停在綠區')sub.textContent='折返停在綠區';
-  }
+  if(!filmed)drawBar(game,elapsed,now);
   if(game.phase==='result'&&game.pitch?.bodyHit)
     return {...game,elapsed,time,ball:deflectedPitch(game.pitch,elapsed)};
   if(!path&&!game.carryBase&&game.phase!=='pitch')return {...game,elapsed,time};
@@ -1559,7 +1475,7 @@ export function setPaused(paused){
   if(paused){pausedAt??=now;return}
   if(pausedAt===null)return;
   phaseStart+=now-pausedAt;overAt+=now-pausedAt;
-  if(asked)asked.at+=now-pausedAt;
+  shiftBar(now-pausedAt);
   if(prevSwing)prevSwing+=now-pausedAt;
   pausedAt=null;
 }

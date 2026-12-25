@@ -7,8 +7,8 @@
 // the thrower's left. Turns are radians from facing the target and negative
 // when closed, with the glove shoulder in front. It describes a right-hander;
 // the skeleton mirrors the others.
-import {spline} from './stride.js?v=sport44'
-import {CARRY,WHIP,glide,hopped} from './throwing.mjs?v=sport44'
+import {spline} from './stride.js?v=sport45'
+import {CARRY,WHIP,glide,hopped} from './throwing.mjs?v=sport45'
 const {PI,sin,cos,max,min,abs,hypot,atan2}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t
 const smooth=(v,a=0,b=1)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
@@ -94,7 +94,7 @@ export const stageAt=progress=>progress<RELEASE?4*progress/RELEASE:4+4*(progress
 // moment it can. Films made before the rules planned the feet have less in them.
 export function throwClock(path,pickoff=false,out={}) {
   const {recovery=0,windup=0,hop=0,brace=0,range:far=20}=path,arm=min(path.arm??WHIP,windup),go=windup-arm
-  const set=max(recovery,min(path.set??go,path.limit??9)),quick=windup<.2
+  const set=max(recovery,min(path.set??go,path.sweep??9)),quick=windup<.2
   const kind=pickoff?'pick':(path.style??(quick?'snap':'full'))==='full'?'full':far<4.5&&path.style==='toss'?'flip':'toss'
   // Let go too early and the rest of the footwork has to hurry along.
   const front=min(set,go+.5*arm),back=min(set-GATHER,front-.1),waiting=!!path.meter&&path.pressed==null

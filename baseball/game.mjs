@@ -1,12 +1,12 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport44'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport45'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport44'
-import {OUTFIELD, STEPS, SWEET, CHEST, CARRY, GETAWAY, coast, drift, hopped, footwork, aimZone, strainOf, judge, hurried, luckOf, landing, catchable} from './throwing.mjs?v=sport44'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport45'
+import {OUTFIELD, MARK, CHEST, CARRY, GETAWAY, QUICKEST, TURNING, barTime, pressBar, forceOf, coast, drift, hopped, footwork, aimZone, strainOf, judge, hurried, luckOf, landing, catchable} from './throwing.mjs?v=sport45'
 
-import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport44'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport44'
-import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport44'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL, pitchMultiplier, repertoire, SKILL_CAP} from './economy.mjs?v=sport45'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, traitsFor, uniformSkills, velocityBonus } from './career.mjs?v=sport45'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,sweepOf,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport45'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -94,8 +94,8 @@ function throwPlan(fielder, end, { held = 0, transfer = 0, plant = 0, quick = fa
   return { ...work, dx, dy, range, ...(work.brace && speed > 1e-4 && { momentumYaw: Math.atan2(run.x, -run.y) }) }
 }
 // A real arm action builds the speed and the air takes some of it back.
-function throwFlight(fielder, range, { style, transfer = false }, boost = 0) {
-  const arm = (fielder.ratings?.arm || 1) * (1 + boost), snap = style === 'snap'
+function throwFlight(fielder, range, { style, transfer = false }, force = 1) {
+  const arm = (fielder.ratings?.arm || 1) * force, snap = style === 'snap'
   const speed = snap ? 38 * arm : transfer ? 34 * arm : style === 'toss' ? 21 * arm
     : OUTFIELD.has(fielder.pos) ? 28 * arm : infieldThrowSpeed(range, arm)
   const flight = Math.max(snap ? .07 : .09, (transfer ? .1 : 0) + range / speed), dragRate = THROW_DRAG_COEFF * speed
@@ -565,6 +565,8 @@ export class Game {
       this.buntAim=this.pitchReview=this.pitchCall=null
       return this.walk('ibb')
     }
+    // The authority stamps presses between two ticks of its clock.
+    const subframe = Number.isFinite(sinceFrame) ? clamp(sinceFrame, 0, 1 / 30) : 0
     const c = p.control
     const battery=p===this.pitcher||p===this.catcher
     if(battery&&(msg.act==='call'||msg.act==='pitch')&&msg.pitchType!=null&&!this.availablePitches.includes(msg.pitchType))return
@@ -587,18 +589,17 @@ export class Game {
       if(this.play&&p.team!==this.batting)p.activity.add(this.inning)
     }
     if (this.phase === 'throw' && this.play.thrower === id && this.elapsed < this.ballPath.windup) {
-      if (!this.ballPath.meter || this.ballPath.pressed != null) return
+      const path = this.ballPath
+      if (!path.meter || path.pressed != null) return
       if (msg.act === 'hold') return this.keepBall()
-      const again = msg.act === 'release' || msg.act === 'throw' && msg.base === this.throwBase
-      // The same bag again lets go of it. Another one is a change of mind.
-      if (!again) {
-        if (msg.act === 'throw' && Number.isInteger(msg.base) && msg.base >= 1 && msg.base <= 4) this.keepBall(msg.base)
+      // The same bag again is a press on the bar. Another one is a change of mind.
+      if (msg.act === 'throw' && msg.base !== this.throwBase) {
+        if (Number.isInteger(msg.base) && msg.base >= 1 && msg.base <= 4) this.keepBall(msg.base)
         return
       }
-      const subframe = Number.isFinite(sinceFrame) ? clamp(sinceFrame, 0, 1 / 30) : 0
-      // A key that bounces is not a second press, and nobody throws from the ground.
-      const { recovery = 0 } = this.ballPath
-      if (this.elapsed + subframe > recovery + .07) this.letGo(this.elapsed + subframe)
+      if (msg.act !== 'throw' && msg.act !== 'release') return
+      // They can wind up for it while getting to their feet, but not throw yet.
+      if (pressBar(path, barTime(this.elapsed + subframe, msg.t), (path.recovery || 0) + .07) === 'release') this.letGo()
       return
     }
     if ((msg.act === 'jump' || msg.act === 'dive') && p.team !== this.batting &&
@@ -615,9 +616,8 @@ export class Game {
       if(this.controlledRunner(id))p.activity.add(this.inning)
       return this.runInput(id, msg)
     }
-    if(this.phase==='ready'&&p===this.pitcher&&msg.act==='release'&&this.delivery?.meter&&this.delivery.press==null){
-      const subframe=Number.isFinite(sinceFrame)?clamp(sinceFrame,0,1/30):0
-      this.delivery.press=clamp(this.windup-(this.duration-this.elapsed)+subframe,0,this.windup)
+    if(this.phase==='ready'&&p===this.pitcher&&msg.act==='release'&&this.delivery?.meter){
+      pressBar(this.delivery,barTime(this.elapsed+subframe-this.delivery.from,msg.t))
       return
     }
     const ready = this.phase === 'ready' && !this.delivery && this.duration - this.elapsed > this.windup
@@ -626,7 +626,8 @@ export class Game {
       if (!pitchTypes.includes(msg.pitchType) || !Array.isArray(msg.aim) ||
           msg.aim.length !== 2 || !msg.aim.every(Number.isFinite)) return
       p.activity.add(this.inning)
-      this.pitchCall = { type: c.pitchType, aim: [...c.aim], power: c.power, manual: true }
+      // Which pitch, and where. How hard is up to the pitcher.
+      this.pitchCall = { type: c.pitchType, aim: [...c.aim], manual: true }
       if (this.pitcher.bot) {
         // Preserve some preparation time for a human hitter on a very early sign.
         const earliest = this.batter.bot ? 0 : 1.5
@@ -641,15 +642,8 @@ export class Game {
       p.activity.add(this.inning)
       this.delivery = { type: c.pitchType, aim: [...c.aim], power: c.power, quick }
       if(this.practice?.kind==='pitch'||msg.meter===true){
-        this.delivery.meter=true
-        this.delivery.zone=meterZone({
-          control:this.pitcher.ratings.control,
-          type:c.pitchType,
-          rank:this.pitcher.pitches[c.pitchType]||1,
-          power:c.power,
-          freshness:this.condition.freshness,
-          quick,
-        })
+        // The bar starts with this press. How hard it will be is the next one.
+        Object.assign(this.delivery,{meter:true,from:this.elapsed+subframe,sweep:sweepOf(quick,this.condition.energy),power:null,pressed:null})
       }
       this.windup = this.delivery.meter ? (quick ? METER_QUICK : METER_WINDUP) : (quick ? SLIDE_STEP : WINDUP)
       this.duration = this.elapsed + this.windup
@@ -658,9 +652,7 @@ export class Game {
       if(msg.held)p.activity.add(this.inning)
       this.buntAim = msg.held ? [...c.aim] : null
     } else if (msg.act === 'swing' && p === this.batter && this.phase === 'pitch' && !this.swung && !this.buntAim) {
-      // The authority stamps the input between two 30 Hz ticks. Never
-      // trust a timestamp or contact judgement sent by a remote batter.
-      const subframe = Number.isFinite(sinceFrame) ? clamp(sinceFrame, 0, 1 / 30) : 0
+      // Never trust a timestamp or contact judgement sent by a remote batter.
       p.activity.add(this.inning)
       const found = this.autoAim && !p.bot && !this.pitch.withdraw &&
         offTarget(c.aim, this.pitch.aim) <= lockRadius(c.power, p.ratings.vision)
@@ -815,12 +807,11 @@ export class Game {
           const pending = this.delivery
           if(pending?.meter){
             const leftBox=this.batter.batHand==='L'
-            const {aim,...report}=releaseAt(pending,this.windup,
-              this.practice||leftBox?-1.5:INSIDE_LIMIT,!this.practice&&leftBox?-INSIDE_LIMIT:1.5,
-              {control:this.pitcher.ratings.control,rank:this.pitcher.pitches[pending.type]||1,freshness:this.condition.freshness})
+            const {aim,...report}=releaseAt(pending,this.command(pending.type),
+              this.practice||leftBox?-1.5:INSIDE_LIMIT,!this.practice&&leftBox?-INSIDE_LIMIT:1.5)
             if(!this.solo)report.boost=Math.min(0,report.boost)
             this.releaseReport=report
-            this.startPitch(pending.type,aim,pending.power,pending.quick)
+            this.startPitch(pending.type,aim,report.power,pending.quick)
           }else if (pending) this.startPitch(pending.type, pending.aim, pending.power, pending.quick)
           else this.autoPitch()
         }
@@ -862,7 +853,10 @@ export class Game {
   }
 
   takeLeads(dt) {
-    const winding = this.phase === 'pitch' || this.duration - this.elapsed <= this.windup + 1e-9
+    // Runners go when the front leg does. A pitcher with a bar to run takes
+    // longer over it all, and that is no head start for anybody.
+    const lift = Math.min(this.windup, (this.delivery ?? this.pitch)?.quick ? SLIDE_STEP : WINDUP)
+    const winding = this.phase === 'pitch' || this.duration - this.elapsed <= lift + 1e-9
     if (!this.checkedLead && this.runners.length && this.phase === 'ready' && this.duration - this.elapsed <= 1.2) {
       this.checkedLead = true
       // Only react to a visible long lead, before the pitcher commits.
@@ -889,11 +883,11 @@ export class Game {
       if (r.armed && winding) {
         r.armed = false
         r.stealing = true
-        const sinceWindup = this.phase === 'pitch' ? this.windup + this.elapsed : this.windup - (this.duration - this.elapsed)
-        runningTime = clamp(sinceWindup, 0, dt)
+        const sinceLift = this.phase === 'pitch' ? lift + this.elapsed : lift - (this.duration - this.elapsed)
+        runningTime = clamp(sinceLift, 0, dt)
         r.pushAt = this.time - runningTime
         this.stealReport = { from: r.start, lead: Math.round(r.lead * 10) / 10,
-          delay: Math.round(Math.max(0, sinceWindup - dt) * 1000) }
+          delay: Math.round(Math.max(0, sinceLift - dt) * 1000) }
         r.progress = r.start + r.lead / BASE_LENGTH
         r.lead = 0
         r.target = r.start + 1
@@ -926,6 +920,16 @@ export class Game {
       outCount: 0, pending: [], assists: new Set(),
     }
     this.throwTo(base, null, 'pickoff')
+  }
+
+  // What the pitcher brings to the bar of this pitch.
+  command(type) {
+    return {control:this.pitcher.ratings.control,rank:this.pitcher.pitches[type]||1}
+  }
+
+  // How hard the computer throws a pitch somebody else has called.
+  effortFor(type) {
+    return clamp((type==='fast'?.8:.64)+(this.strikes===2?.1:0)-(this.balls===3?.12:0)+(this.random()-.5)*.3,.25,1)
   }
 
   suggestPitch() {
@@ -986,7 +990,7 @@ export class Game {
       return this.startPitch(call.type,call.aim,call.power)
     }
     const call = this.pitchCall ?? this.suggestPitch()
-    if (call.manual || !this.pitcher.bot) return this.startPitch(call.type, call.aim, call.power)
+    if (call.manual || !this.pitcher.bot) return this.startPitch(call.type, call.aim, call.power ?? this.effortFor(call.type))
     const quick = this.windup === SLIDE_STEP
     if(!quick&&this.autoAim&&!this.batter.bot&&!this.startedBatting.has(this.batter.id))
       return this.startPitch('fast',[this.random()*.76-.38,this.random()*.76-.38],.36,quick)
@@ -1021,7 +1025,9 @@ export class Game {
     let speed=Math.min(ceiling,base+(this.releaseReport?.boost||0))
     if(this.releaseReport)this.releaseReport.boost=speed-base
     if(this.practice?.slow)speed=Math.round(speed*.79)
-    this.workload[this.pitcher.team] += .55 + .78 * power ** 2 + (quick ? .09 : 0)
+    const effort = .55 + .78 * power ** 2 + (quick ? .09 : 0)
+    this.workload[this.pitcher.team] += effort
+    if(this.releaseReport)this.releaseReport.cost=Math.round(1000*effort/(110*this.pitcher.ratings.endurance))/10
     this.stats[this.pitcher.id].pitches++
     this.sequence++
     const {throwHand,armSlot}=this.pitcher, {batHand}=this.batter
@@ -1842,8 +1848,8 @@ export class Game {
     return { held: this.elapsed, transfer: play.transfer || 0, plant: play.plant || 0, pivot: this.pivoting(f), run }
   }
 
-  // With `meter` the player lets go of the ball with a second press. Until
-  // then nobody knows when it leaves the hand, only when it has to.
+  // With `meter` the player sets the strength and lets go of the ball on a bar.
+  // Until then nobody knows when it leaves the hand, only when it has to.
   throwTo(base, relay = null, phase = 'throw', intercept = null, meter = false) {
     const play = this.play, end = intercept || (relay ? { x: relay.x, y: relay.y } : bag(base))
     const from = this.byId.get(this.holder)
@@ -1851,20 +1857,18 @@ export class Game {
     const recovery = Math.max(0, from.diveAt + DIVE_TIME - this.time, from.jumpAt + .72 - this.time)
     const given = { ...this.readyToThrow(from), quick }, plan = throwPlan(from, end, given)
     const { style, arm, brace, hop, turn, setup, footwork: steps, dx, dy, momentumYaw } = plan
-    let set = recovery + plan.set
     const timed = meter && !from.bot && phase === 'throw' && style === 'full'
-    // The bar has to be long enough to be read.
-    if (timed && plan.set < STEPS) set += STEPS - plan.set
+    // The bar runs while they get up and set their feet.
+    const set = Math.max(recovery + plan.set, timed ? given.transfer || given.pivot ? TURNING : QUICKEST : 0), sweep = set / MARK
     const strain = strainOf(plan, plan.range), { steady = 1 } = from.ratings
     play.receiver = relay || this.receiverAt(end, from)
     from.momentum = given.run && !quick ? { x: from.x, y: from.y, vx: given.run.x, vy: given.run.y } : null
-    const limit = timed ? recovery + (set - recovery) / SWEET : set
     const path = { kind: 'throw', from: this.ball, to: end, style, set, arm, brace, hop, turn, setup, footwork: steps, dx, dy,
-      ...(momentumYaw != null && { momentumYaw }), ...(recovery && { recovery }), ...(timed && { meter: true, limit, pressed: null }) }
-    play.aim = { end, transfer: !!given.transfer, strain, steady, ...(timed && aimZone({ steady, strain, set: set - recovery })) }
+      ...(momentumYaw != null && { momentumYaw }), ...(recovery && { recovery }), ...(timed && { meter: true, sweep, power: null, pressed: null }) }
+    play.aim = { end, transfer: !!given.transfer, skill: { steady, strain, set: set - recovery } }
     // Seasoned hands miss now and then as well. Short flips never do.
     const fallible = !timed && !quick && !relay && style === 'full'
-    this.sendOff(path, from, limit + arm, fallible ? luckOf({ steady, strain, luck: this.random() }) : null)
+    this.sendOff(path, from, (timed ? sweep : set) + arm, fallible ? luckOf({ steady, strain, luck: this.random() }) : null)
     play.transfer = 0
     play.catchVel = null
     play.carryBase = null
@@ -1890,7 +1894,7 @@ export class Game {
     const more = m ? drift(m.vx, m.vy, dx, dy, windup - now) : { along: 0, across: 0 }
     const along = more.along + hopped(path, windup) - hopped(path, now)
     const start = { x: from.x + dx * along - dy * more.across, y: from.y + dy * along + dx * more.across }
-    const range = distance(start, end), { flight, ...air } = throwFlight(from, range, { style: path.style, transfer }, miss?.boost)
+    const range = distance(start, end), { flight, ...air } = throwFlight(from, range, { style: path.style, transfer }, forceOf(path.power) * (1 + (miss?.boost || 0)))
     Object.assign(path, air, { range, windup, duration: windup + flight })
     if (!miss?.side && !miss?.up) return
     const side = miss.side * (from.throwHand === 'L' ? -1 : 1)
@@ -1899,17 +1903,17 @@ export class Game {
       !catchable({ side, up: miss.up }, flight, this.play.receiver?.ratings.reach) && { wide: true })
   }
 
-  // The second press on the bag, or the end of the bar without one.
-  letGo(at = null) {
-    const path = this.ballPath, { play } = this, { good, perfect, steady } = play.aim, thrower = this.byId.get(play.thrower)
-    const press = at == null ? path.limit : Math.min(at, path.limit)
-    const offset = at == null ? Math.min(press - path.set, good + .085) : press - path.set
-    const miss = judge({ offset, good, perfect, range: path.range, steady, roll: this.random() })
-    path.pressed = press
+  // The bar has been pressed for the second time, or has come to its end.
+  letGo() {
+    const path = this.ballPath, { play } = this, { skill } = play.aim, thrower = this.byId.get(play.thrower), late = path.pressed == null
+    const power = path.power ??= 1, { good, perfect } = aimZone({ ...skill, power })
+    const press = path.pressed ??= path.sweep, offset = press - path.set
+    // Not letting go is never worse than being a little late.
+    const miss = judge({ offset: late ? Math.min(offset, good + .085) : offset, good, perfect, range: path.range, sweep: path.sweep, steady: skill.steady, roll: this.random() })
     path.arm = hurried(press, path.set, path.arm)
     this.sendOff(path, thrower, press + path.arm, miss)
     this.duration = path.duration
-    this.throwReport = { id: thrower.id, base: this.throwBase, verdict: at == null ? 'none' : miss.verdict, offset: Math.round(1000 * (press - path.set)),
+    this.throwReport = { id: thrower.id, base: this.throwBase, power, verdict: late ? 'none' : miss.verdict, offset: Math.round(1000 * offset),
       up: miss.up, side: miss.side, off: path.off || 0, wide: !!path.wide, at: this.time }
   }
 
@@ -1940,7 +1944,9 @@ export class Game {
   }
 
   trackThrow() {
-    if (this.ballPath.meter && this.ballPath.pressed == null && this.elapsed >= this.ballPath.limit) this.letGo()
+    // The arm needs longer than this to come over, so a press that was made in
+    // time still counts when the network holds it up.
+    if (this.ballPath.meter && this.ballPath.pressed == null && this.elapsed >= this.ballPath.sweep + .08) this.letGo()
     const { to, from, range, windup, skip } = this.ballPath
     const play = this.play
     // The catcher or outfielder can still pull the ball down during the
@@ -2381,8 +2387,8 @@ export class Game {
     // The release bar and its verdict belong to whoever is throwing.
     const path=this.phase==='throw'&&this.play.thrower===id?this.ballPath:null
     if(path?.meter){
-      const {good,perfect}=this.play.aim,{recovery=0,set,limit,pressed}=path
-      frame={...frame,throwMeter:{base:this.throwBase,recovery,set,limit,good,perfect,pressed}}
+      const {recovery=0,set,sweep,power,pressed}=path
+      frame={...frame,throwMeter:{base:this.throwBase,recovery,set,sweep,power,pressed,skill:this.play.aim.skill}}
     }
     if(this.throwReport?.id===id&&this.time-this.throwReport.at<1.5)frame={...frame,throwReport:{...this.throwReport}}
     if(id===this.catcher.id||id===this.pitcher.id){
@@ -2390,14 +2396,8 @@ export class Game {
       if(id===this.pitcher.id){
         view.pitcherControl=this.pitcher.ratings.control
         if(this.delivery?.meter){
-          view.meter=this.delivery.press==null
-          view.pressed=this.delivery.press!=null
-          view.meterLock=this.delivery.press!=null?clamp(this.delivery.press/this.windup,0,1):null
-          view.meterZone=this.delivery.zone&&{
-            targetPos:this.delivery.zone.targetPos,
-            goodHalfPos:this.delivery.zone.goodHalfPos,
-            perfectHalfPos:this.delivery.zone.perfectHalfPos,
-          }
+          const {type,quick,from,sweep,power,pressed}=this.delivery
+          view.pitchMeter={type,quick,from,sweep,power,pressed}
         }
         if(this.releaseReport)view.releaseReport={...this.releaseReport}
       }
@@ -2427,11 +2427,7 @@ export class Game {
       ...(this.homerTrot && this.phase==='result'?{homerTrot:this.homerTrot.map(r=>({...r}))}:{}),
       ...(this.scorers?.length && this.phase==='result'?{scorers:[...this.scorers]}:{}),
       ...(this.practice?{practice:drillState(this.practice,this.phase==='over')}:{}),
-      ...(this.solo?{solo:true,pitcherControl:this.pitcher.ratings.control,meter:!!this.delivery?.meter&&this.delivery.press==null,
-        pressed:!!this.delivery?.meter&&this.delivery.press!=null,
-        meterLock:this.delivery?.meter&&this.delivery.press!=null?clamp(this.delivery.press/this.windup,0,1):null,
-        meterZone:this.delivery?.zone?{targetPos:this.delivery.zone.targetPos,goodHalfPos:this.delivery.zone.goodHalfPos,perfectHalfPos:this.delivery.zone.perfectHalfPos}:null,
-        releaseReport:this.releaseReport&&{...this.releaseReport}}:{}),
+      ...(this.solo?{solo:true}:{}),
       jersey:this.jersey, ...(this.stance?{stance:this.stance}:{}), condition:{...this.condition}, vision:this.batter.ratings.vision,
       line:this.line.map(row=>[...row]), errors:[...this.errors],
       traits:ratings ? {run:ratings.run,field:ratings.field,reach:ratings.reach} : traits,

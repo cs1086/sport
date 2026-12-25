@@ -3,8 +3,8 @@
 // first with the bat in one hand, get rid of it their own way and only then
 // fall into a trot. Everything follows from the seconds since contact, so a
 // paused frame, a replay and the other side of an online room show the same.
-import {spline} from './stride.js?v=sport44'
-import {trajectory} from './physics.mjs?v=sport44'
+import {spline} from './stride.js?v=sport45'
+import {trajectory} from './physics.mjs?v=sport45'
 
 const {PI,sin,cos,min,max,abs,hypot,sqrt,acos,floor}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v)),mix=(a,b,t)=>a+(b-a)*t

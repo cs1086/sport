@@ -1053,7 +1053,7 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
 #pitches path{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 #pitches.reverse svg{transform:scaleX(-1)}
 #power small{font:800 15px/1 var(--latin);margin-left:-6px;color:var(--soft)}
-#power:has(small:not([hidden])) b{width:1.55em;font-size:25px}
+#power:has(small:not([hidden])) b{width:auto;font-size:25px}
 #pickoffs #quick{color:#96f6df;border-color:#82f2df77}
 #pickoffs #quick[aria-pressed=true]{background:#8bf5e2;color:#0b2936}
 #quick[aria-pressed=true] kbd{color:inherit;border-color:#1342445c}
@@ -1078,8 +1078,7 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
   #hud:is([data-mode=pitch],[data-mode=call]) #options{flex:1;padding-inline:5px;min-width:0}
   #pitches{display:grid;width:100%;grid-template-columns:repeat(4,minmax(44px,1fr))}
   #pitches button{padding:0;font-size:14px}
-  #power:has(small:not([hidden])){width:100%;padding-inline:4px;gap:6px}
-  #power:has(small:not([hidden])) input{flex:1;width:58px;min-width:48px}
+  #power:has(small:not([hidden])){width:100%;justify-content:center;gap:6px}
   #power small{font-size:14px}
   #pickoffs{white-space:nowrap}
   #steal span{max-width:6.2em;line-height:1.35}
@@ -1106,7 +1105,6 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
 }
 @media(max-height:580px) and (orientation:landscape){
   #hud:is([data-mode=pitch],[data-mode=call]) #bottom{gap:7px}
-  #power:has(small:not([hidden])) input{width:clamp(55px,12vw,100px)}
   #hud:has(#radar:not([hidden])) #pitchReview:has(#playStats:not([hidden])){
     top:calc(var(--top) + 140px);padding-block:9px;row-gap:6px
   }

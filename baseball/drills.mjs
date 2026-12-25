@@ -1,42 +1,25 @@
-import { datestring } from './career.mjs?v=sport44'
+import { datestring } from './career.mjs?v=sport45'
+import { MARK, PEAK } from './throwing.mjs?v=sport45'
 export const DRILLS=Object.freeze({daily:'今日十球',bat:'打擊練習',pitch:'控球挑戰'})
 export const DRILL_KEY='sunport.drills.1'
 export const INSIDE_LIMIT=-3
 export const METER_WINDUP=1.28
 export const METER_QUICK=.94
-export const METER_PEAK=.5
-export const RELEASE_POINT=.82
-export const RELEASE_WINDOW=.056
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 const PITCH_CONTROL_EASE=Object.freeze({fast:1.08,change:1,sinker:.96,slider:.92,curve:.88,split:.84})
 
-// Sweep from 0 -> 1 during the first half of the windup, then return 1 -> 0.
-export function meterCursor(u){
-  const t=clamp(u,0,1)
-  if(t<=METER_PEAK)return {pos:t/METER_PEAK,dir:'up'}
-  return {pos:Math.max(0,1-(t-METER_PEAK)/(1-METER_PEAK)),dir:'back'}
-}
+// Seconds the bar of a pitch takes there and back. A tired arm hurries, up to
+// 1.6 times as fast. The windup itself takes as long as ever, for the runners.
+export const sweepOf=(quick,energy=100)=>
+  (quick?METER_QUICK:METER_WINDUP)/(1+.6*(1-clamp(energy/100,0,1))**1.5)
 
-// Compute the target control zone on the return sweep from pitcher control,
-// pitch type/rank, effort, freshness and slide-step tempo.
-export function meterZone({control=1,type='fast',rank=1,power=.5,freshness=1,quick=false}={}){
-  const c=clamp(control,.5,2.5)
-  const typeFactor=PITCH_CONTROL_EASE[type]??1
-  const rankFactor=1+.025*(clamp(rank,1,10)-1)
-  const powerFactor=1.12-.3*clamp(power,0,1)
-  const fatigueFactor=clamp(.65+.35*clamp(freshness,0,1),.65,1)
-  const quickFactor=quick?.86:1
-  const goodHalfPos=clamp(.068*(.65+.55*c)*typeFactor*rankFactor*powerFactor*fatigueFactor*quickFactor,.045,.17)
-  const perfectHalfPos=goodHalfPos*.44
-  const targetPos=meterCursor(RELEASE_POINT).pos
-  const span=1-METER_PEAK
-  return {
-    targetPos,
-    goodHalfPos,
-    perfectHalfPos,
-    goodHalfU:goodHalfPos*span,
-    perfectHalfU:perfectHalfPos*span,
-  }
+// Half the width of the green and of the gold part on the bar, whose length is
+// 1. Control, an easy pitch and a well-trained one make them wider; more effort
+// and a quick delivery make them narrower. Being tired does not.
+export function meterZone({control=1,type='fast',rank=1,power=1,quick=false}={}){
+  const good=clamp(.068*(.65+.55*clamp(control,.5,2.5))*(PITCH_CONTROL_EASE[type]??1)*
+    (1+.025*(clamp(rank,1,10)-1))*(1.18-.36*clamp(power??1,0,1))*(quick?.86:1),.045,.17)
+  return {good,perfect:.44*good}
 }
 
 // A repeatable line of ten competitive strikes. It is independent of crowd,
@@ -62,46 +45,39 @@ export function createDrill(options,player,types,random=Math.random){
       [[-.71,.68],[.72,-.77],[.68,.68],[-.68,-.71],[-.63,.02],[.68,0],[0,-.72],[0,.69],[-.77,-.79],[.77,.78]][i]:
       [(rand()*2-1)*.82,(rand()*2-1)*.82]
     const power=slow?.13:Math.round((.34+rand()*.56)*100)/100
-    return {type,aim,power,reason:pitch?'採用暗號，讀條折返進綠區時出手':''}
+    return {type,aim,power,reason:pitch?'照暗號投，折返進綠區時出手':''}
   })
   return {kind,day,pattern,slow,attempts:[],score:0,longest:0,homers:0}
 }
 
-// Timing is measured by the host within the committed windup. No client
-// timestamp or user-provided accuracy/velocity bonus can be submitted.
-export function releaseAt(delivery,windup,minX=-1.5,maxX=1.5,zoneOpts={}){
-  const zone=meterZone({type:delivery.type,power:delivery.power,quick:!!delivery.quick,...zoneOpts})
-  const released=Number.isFinite(delivery.press)
-  const target=windup*RELEASE_POINT
-  const delta=released?delivery.press-target:windup*.36
-  const absU=Math.abs(delta)/Math.max(.001,windup)
-  const earlyCharge=released&&delivery.press<windup*METER_PEAK
-  const perfect=released&&!earlyCharge&&absU<=zone.perfectHalfU
-  const inZone=released&&!earlyCharge&&absU<=zone.goodHalfU
-  let driftMag=1, accuracy=0
+// Where a pitch really goes, and how hard, after both presses on its bar. Let
+// go too soon and it stays up, too late and it ends up low. Not letting go at
+// all is as bad as it gets. The rules judge it; nobody sends in a result.
+export function releaseAt(delivery,{control=1,rank=1}={},minX=-1.5,maxX=1.5){
+  const {type,quick,sweep,pressed}=delivery,power=delivery.power??1
+  const zone=meterZone({control,type,rank,power,quick})
+  const released=Number.isFinite(pressed)
+  const delta=released?pressed-MARK*sweep:.36*sweep
+  const off=Math.abs(delta)/(sweep*(1-PEAK))
+  const perfect=released&&off<=zone.perfect,inZone=released&&off<=zone.good
+  let miss=1,accuracy=0
   if(perfect){
-    driftMag=0
+    miss=0
     accuracy=100
   }else if(inZone){
-    const t=clamp((absU-zone.perfectHalfU)/Math.max(1e-5,zone.goodHalfU-zone.perfectHalfU),0,1)
-    driftMag=.14*t*t
+    const t=(off-zone.perfect)/(zone.good-zone.perfect)
+    miss=.14*t*t
     accuracy=Math.round(99-17*t)
   }else if(released){
-    const over=clamp((absU-zone.goodHalfU)/.28,0,1)
-    driftMag=.14+.86*over
-    accuracy=Math.round(clamp(80*(1-over),0,80))
+    const over=clamp((off-zone.good)/.56,0,1)
+    miss=.14+.86*over
+    accuracy=Math.round(80*(1-over))
   }
-  const scatterScale=1.08-.16*clamp(zoneOpts.control??1,1,2)
-  const drift=driftMag*Math.sign(delta||1)*scatterScale
-  const amount=.61+.57*delivery.power
+  const drift=miss*Math.sign(delta||1)*(1.08-.16*clamp(control,1,2)),amount=.61+.57*power
   const aim=[clamp(delivery.aim[0]+.64*drift*amount,minX,maxX),
     clamp(delivery.aim[1]-.88*drift*amount,-1.5,1.5)]
-  const boost=perfect?3:inZone?1:-Math.round(clamp(driftMag,0,1)*5)
-  return {
-    aim,boost,perfect,inZone,accuracy,earlyCharge,
-    offset:released?Math.round(delta*1000):null,
-    pressU:released?clamp(delivery.press/windup,0,1):null,
-  }
+  const boost=perfect?3:inZone?1:-Math.round(miss*5)
+  return {aim,power,boost,perfect,inZone,accuracy,offset:released?Math.round(delta*1000):null}
 }
 export function recordDrill(drill,pitch,message,hit,release){
   const control=drill.kind==='pitch'

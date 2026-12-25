@@ -2,6 +2,9 @@
 // to that frame. Dropping a busy tick never accumulates position errors.
 // A room with different protocol versions falls back to full snapshots.
 export const streamVersion=2
+// Everybody in a room has to play by the same rules. Raise this whenever the
+// controls, or the numbers behind them, change.
+export const roomVersion=45
 
 // Snapshot data is detached JSON. Most values are constant for a whole
 // play, including trajectories, signs, stats, and sometimes all 18 gloves.

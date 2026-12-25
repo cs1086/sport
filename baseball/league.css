@@ -382,7 +382,7 @@
 }
 
 
-/* Batting cages and optional two-press pitching */
+/* Batting cages, and the bar of a pitch or a throw */
 #board.training>:not(#drillBoard){display:none}
 #drillBoard{display:flex;align-items:center;padding:10px 18px;min-width:237px;height:76px;gap:7px;border-left:5px solid #67dfc6}
 #drillBoard strong{display:block;font:900 18px var(--display)}
@@ -391,7 +391,7 @@
 #drillBoard span{font-size:14px}
 #releaseCue{
   position:fixed;left:50%;bottom:calc(var(--bottom) + 126px);transform:translateX(-50%);z-index:8;
-  width:clamp(220px,44vw,340px);padding:9px 13px 11px;border-radius:14px;pointer-events:none;
+  width:clamp(248px,44vw,340px);padding:9px 13px 12px;border-radius:14px;pointer-events:none;
   background:linear-gradient(180deg,#0c1c31eb,#07111ff2);border:1.5px solid #8bd4ff54;
   box-shadow:0 12px 28px #030a15cc,inset 0 1px 0 #ffffff24;transition:border-color .12s,box-shadow .12s
 }
@@ -400,10 +400,10 @@
 #releaseCue.inside{border-color:#4dffbe;box-shadow:0 12px 30px #030a15cc,0 0 24px #4dffbe80}
 #releaseCue.perfect{border-color:#ffde59;box-shadow:0 12px 32px #030a15cc,0 0 28px #ffce23aa}
 #releaseCue .meter-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:7px;line-height:1}
-#releaseCue .meter-tag{font:900 13px/1 var(--display);letter-spacing:.04em;color:#e6f5ff}
+#releaseCue .meter-tag{font:900 15px/1 var(--display);letter-spacing:.04em;color:#e6f5ff}
 #releaseCue[data-dir=back] .meter-tag{color:#7dffda}
 #releaseCue.perfect .meter-tag{color:#ffe166}
-#releaseCue .meter-sub{font:700 11px/1 var(--display);color:#9ab6d1}
+#releaseCue .meter-sub{font:700 13px/1 var(--display);color:#d3e6f8;white-space:nowrap}
 #releaseCue .meter-track{
   position:relative;height:14px;border-radius:999px;overflow:visible;
   background:#060d18;border:1px solid #ffffff26;box-shadow:inset 0 2px 5px #000000b8
@@ -412,7 +412,7 @@
   position:absolute;left:0;top:0;bottom:0;width:var(--needle,0%);border-radius:999px;
   background:linear-gradient(90deg,#1ea4ff,#4ce8ff 65%,#ffce23)
 }
-#releaseCue[data-dir=back] .meter-fill{background:linear-gradient(90deg,#30e3a5,#59b6ff 65%,#ff8c38)}
+#releaseCue[data-dir=back] .meter-fill{opacity:.32}
 #releaseCue .meter-zone{
   position:absolute;top:-2px;bottom:-2px;left:var(--zone-left,28%);width:var(--zone-width,16%);border-radius:6px;
   background:#37f2a840;border:1.5px solid #59ffc2cc;box-shadow:0 0 12px #3ef5b866
@@ -421,6 +421,11 @@
   position:absolute;top:-3px;bottom:-3px;left:var(--perfect-left,32.5%);width:var(--perfect-width,7%);border-radius:5px;
   background:#ffce2355;border:1.5px solid #ffe470;box-shadow:0 0 12px #ffce2388
 }
+/* Where the strength was taken. */
+#releaseCue .meter-mark{
+  position:absolute;top:-6px;bottom:-6px;left:var(--force,0%);width:4px;margin-left:-2px;border-radius:2px;
+  background:#ff9d3c;box-shadow:0 0 0 1.5px #081322
+}
 #releaseCue .meter-needle{
   position:absolute;top:-6px;bottom:-6px;left:var(--needle,0%);width:5px;margin-left:-2.5px;border-radius:3px;
   background:#ffffff;box-shadow:0 0 0 1.5px #081322,0 0 12px #ffffffdd
@@ -428,28 +433,26 @@
 #releaseCue.inside .meter-needle{background:#7bffd5;box-shadow:0 0 0 1.5px #081322,0 0 14px #59ffc2}
 #releaseCue.perfect .meter-needle{background:#ffea75;box-shadow:0 0 0 1.5px #081322,0 0 16px #ffce23}
 #releaseCue[data-locked=true] .meter-needle{transform:scaleY(1.18)}
-/* The same bar for a throw: it only runs one way, up to the gold line. */
-#releaseCue[data-kind=throw]{border-color:#8bd4ff54}
-#releaseCue[data-kind=throw].inside{border-color:#4dffbe}
-#releaseCue[data-kind=throw].perfect{border-color:#ffde59}
-#releaseCue[data-kind=throw] .meter-tag{font-size:15px;color:#e6f5ff}
-#releaseCue[data-kind=throw].inside .meter-tag{color:#7dffda}
-#releaseCue[data-kind=throw].perfect .meter-tag{color:#ffe166}
-#releaseCue[data-kind=throw] .meter-sub{font-size:13px;color:#d3e6f8}
-#releaseCue[data-kind=throw][data-locked=true]:not(.inside){border-color:#ff9a6c;box-shadow:0 12px 30px #030a15cc,0 0 20px #ff8a4a66}
-#releaseCue[data-kind=throw][data-locked=true]:not(.inside) :is(.meter-tag,.meter-sub){color:#ffc29d}
-#hud[data-mode=hold] #releaseCue{bottom:calc(var(--bottom) + 122px)}
+/* Missed. */
+#releaseCue[data-locked=true]:not(.inside){border-color:#ff9a6c;box-shadow:0 12px 30px #030a15cc,0 0 20px #ff8a4a66}
+#releaseCue[data-locked=true]:not(.inside) :is(.meter-tag,.meter-sub){color:#ffc29d}
 #hud #fieldActions button.aiming,#floatNames button.aiming{border-color:#ffce23;color:var(--gold);box-shadow:0 0 0 2px #ffce2355,0 8px 20px #0008}
 #hud #fieldActions button.now,#floatNames button.now{background:#ffce23;color:#1b1405;border-color:#fff3bd;box-shadow:0 0 22px #ffce23b3}
 #hud #fieldActions button.now kbd{color:#1b1405;background:#fff3bd;border-color:#0000}
+/* Above the hint and the row of bases, and in one place before and after a throw. */
 @media(max-width:940px) and (orientation:portrait){
-  #hud[data-mode=hold] #releaseCue{bottom:calc(var(--bottom) + 166px)}
+  #releaseCue{bottom:calc(var(--bottom) + 208px)}
+  #hud:is([data-mode=hold],[data-mode=def]) #releaseCue{bottom:calc(var(--bottom) + 194px)}
 }
 @media(max-height:580px) and (orientation:landscape){
-  #hud[data-mode=hold] #releaseCue{bottom:calc(var(--bottom) + 62px)}
+  #releaseCue{bottom:calc(var(--bottom) + 74px)}
+  #hud:is([data-mode=hold],[data-mode=def]) #releaseCue{bottom:calc(var(--bottom) + 62px)}
+}
+@media(max-height:580px) and (max-width:700px) and (orientation:landscape){
+  #hud:is([data-mode=hold],[data-mode=def]) #releaseCue{bottom:calc(var(--bottom) + 104px)}
 }
 @media(max-height:480px){
-  #releaseCue{bottom:calc(var(--bottom) + 74px);padding:6px 10px 8px;width:clamp(200px,42vw,290px)}
+  #releaseCue{padding:6px 10px 8px;width:clamp(200px,42vw,290px)}
 }
 #trainNow{color:#9affeb}
 #trainNow svg{color:currentColor}

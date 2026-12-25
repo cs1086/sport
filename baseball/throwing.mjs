@@ -7,13 +7,43 @@ const ease=(v,a=0,b=1)=>{const t=clamp((v-a)/(b-a));return t*t*(3-2*t)}
 
 export const OUTFIELD=new Set(['LF','CF','RF'])
 export const WHIP=.13            // the arm, from cocked to the fingertips
-export const SWEET=.74           // where on the bar the body is ready
 export const STEPS=.36           // the back foot planted, the front foot out
 export const PIVOT=.28           // only the front foot
 export const TOSS=8.5            // from here a short toss will do
 const BRAKE=15,COAST=5           // m/s² against the run, and along with it
 export const CARRY=2.3           // m/s behind the ball once it is gone
 export const GETAWAY=24           // m/s² to turn that into a run somewhere else
+
+// One bar for pitches and for throws. The needle runs up and comes back again,
+// `sweep` seconds for both ways. The first press takes the strength, the second
+// one lets go of the ball: best at MARK of the sweep, on the way back.
+export const PEAK=.5,MARK=.82
+export function needle(u) {
+  const t=clamp(u)
+  return t<=PEAK?{pos:t/PEAK,dir:'up'}:{pos:(1-t)/(1-PEAK),dir:'back'}
+}
+export const MARK_AT=needle(MARK).pos
+const BOUNCE=.07                 // s in which another press is the same one
+const TOPPED=.72                 // still full enough to mean the strength
+// What a press at `t` does to a bar: 'power', 'release', or null if it does not
+// count. Whoever leaves the first press out gives it everything they have.
+// `from` is the first moment the ball can leave the hand.
+export function pressBar(bar,t,from=0) {
+  if(bar.pressed!=null||t<(bar.tapped??0)+BOUNCE)return null
+  const {pos,dir}=needle(t/bar.sweep)
+  if(bar.power==null&&(dir==='up'||pos>TOPPED)) {
+    bar.power=pos;bar.tapped=t
+    return 'power'
+  }
+  if(dir==='up'||t<from)return null
+  bar.power??=1;bar.pressed=min(t,bar.sweep)
+  return 'release'
+}
+// The rules keep their own clock. A player in a room sends what their own bar
+// showed, and gets it as long as the trip here explains the difference: this
+// press may have been held up, or the one that started the bar.
+const TRIP=.3
+export const barTime=(at,shown)=>Number.isFinite(shown)&&Math.abs(shown-at)<TRIP?shown:at
 
 // What is left of the run when the ball is in the glove. Speed along the line
 // of the throw is worth keeping; the rest has to go before the arm comes over.
@@ -84,10 +114,15 @@ export function footwork({pos,range,dx=0,dy=1,vx=0,vy=0,held=0,transfer=0,plant=
   return {brace,hop,turn,setup:set-STEPS,footwork:label,style:'full',set,arm:WHIP}
 }
 
+// How soon the arm can be up at the earliest: both presses have to fit in
+// before it. Out of the crouch and round the bag there is less time to lose.
+export const QUICKEST=.52,TURNING=.44
+// What the first press does to the speed of the ball.
+export const forceOf=(power=1)=>.62+.38*clamp(power??1)
 // How many seconds either side of the moment still make a good throw. Better
-// hands leave more room; a throw off balance or from far away leaves less.
-export function aimZone({steady=1,strain=0,set=.5}={}) {
-  const good=clamp((.06+.035*set)*steady*(1-.22*strain),.04,.2)
+// hands leave more room; a hard throw, one off balance or from far away less.
+export function aimZone({steady=1,strain=0,set=.5,power=1}={}) {
+  const good=clamp((.06+.035*set)*steady*(1-.22*strain)*(1.3-.4*clamp(power??1)),.04,.2)
   return {good,perfect:.4*good}
 }
 export const strainOf=({brace=0},range)=>clamp(.7*brace+.3*clamp((range-30)/40))
@@ -102,12 +137,14 @@ export function stray(far,early,roll=.5) {
   const a=((early?42:222)+(roll-.5)*100)*PI/180
   return {side:far*cos(a),up:far*sin(a)}
 }
-// The second press against the moment asked for.
-export function judge({offset,good,perfect,range,steady=1,roll=.5}) {
+// The second press against the moment asked for. Outside the zone it goes by
+// how far off the mark that is on the bar, as everybody can see.
+export function judge({offset,good,perfect,range,sweep=.75,steady=1,roll=.5}) {
   const off=abs(offset)
   if(off<=perfect)return {verdict:'perfect',side:0,up:0,boost:.05}
   if(off<=good)return {verdict:'good',...stray(.24*(off-perfect)/(good-perfect),offset<0,roll),boost:0}
-  return {verdict:offset<0?'early':'late',...stray((.01+.55*(off-good)/sqrt(steady))*range,offset<0,roll),boost:0}
+  const over=(off-good)/(sweep*(1-PEAK))
+  return {verdict:offset<0?'early':'late',...stray((.01+.22*over/sqrt(steady))*range,offset<0,roll),boost:0}
 }
 // Nobody is perfect. The computer's fielders, and throws the player leaves to
 // the game, go astray now and then: past everybody, or off the bag.

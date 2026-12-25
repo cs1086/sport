@@ -1,8 +1,8 @@
-import { sendFrames, receiveFrames, streamVersion } from './stream.js?v=sport44';
-import { lengthOf, cleanBuild } from './career.mjs?v=sport44';
-import { Game, START, POS } from './game.mjs?v=sport44';
-import { isVenue } from './venues.mjs?v=sport44';
-import { listenTabs, connectTab } from './tab-link.js?v=sport44';
+import { sendFrames, receiveFrames, roomVersion, streamVersion } from './stream.js?v=sport45';
+import { lengthOf, cleanBuild } from './career.mjs?v=sport45';
+import { Game, START, POS } from './game.mjs?v=sport45';
+import { isVenue } from './venues.mjs?v=sport45';
+import { listenTabs, connectTab } from './tab-link.js?v=sport45';
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => alphabet[b % 32]).join('');
@@ -20,6 +20,7 @@ const cleanLook = look => {
 };
 const unavailable = '無法建立連線，請檢查網路或改用單人練賽';
 const lost = '房主已離開或連線中斷，比賽已結束';
+const outdated = '你和房主的遊戲版本不同，請兩邊都重新整理頁面，再開一次房間';
 
 // PeerJS brokers the connection. Only the host owns the simulation, roster
 // and chat routing. Guests never supply their own player ID.
@@ -117,7 +118,7 @@ export function peerGameSocket() {
       joined = true;
       clearTimeout(timeout);
     }
-    send(link, { type: 'hello', id, positions: START });
+    send(link, { type: 'hello', id, positions: START, rules: roomVersion });
     lobby();
   }
 
@@ -193,6 +194,7 @@ export function peerGameSocket() {
       const player = members.get(link);
       if (player) handle(player, m, link);
       else if (m.type === 'join' && m.code === code) {
+        if (m.rules !== roomVersion) return send(link, { type: 'error', text: outdated });
         if(m.stream===streamVersion)writers.set(link,sendFrames());
         enter(link, m);
         if (members.has(link)) clearTimeout(deadline);
@@ -215,6 +217,7 @@ export function peerGameSocket() {
       if (!joined && data.type === 'error') return exit(clean(data.text, 90) || unavailable);
       if (data.type === 'hello') {
         if (userId || typeof data.id !== 'string' || !data.id) return;
+        if (data.rules !== roomVersion) return exit(outdated);
         userId = data.id;
         return emit({ type: 'hello', id: userId, positions: START });
       }
@@ -227,7 +230,7 @@ export function peerGameSocket() {
       if (data.type === 'frame' && (!Array.isArray(data.s?.players) || !data.s.stats?.[userId])) return;
       emit(data);
     });
-    const request = () => send(link, { ...m, code, stream:streamVersion });
+    const request = () => send(link, { ...m, code, stream:streamVersion, rules:roomVersion });
     if (link.open) request();
     else link.on('open', request);
   }
