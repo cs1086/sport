@@ -2,7 +2,7 @@
 // 印花直接沿用 2D 紙娃娃的圖樣，球場上和商城看到的是同一塊布。
 // 'three' 由各遊戲頁面的 importmap 提供，模型和遊戲共用同一份函式庫。
 import * as T from 'three'
-import { PATTERNS } from './paint.js?v=7'
+import { PATTERNS } from './paint.js?v=8'
 
 const { PI, sin, cos, sqrt, max, min, abs } = Math
 export const TAU = PI * 2
@@ -142,6 +142,10 @@ function fabricShader(material, key, { uniforms, before, body, glow = '', weave 
       .replace('#include <color_fragment>', `
         vec3 mgView=normalize(vViewPosition),mgNormal=normalize(vNormal);
         if(dot(mgNormal,mgView)<0.)mgNormal=-mgNormal;
+        // 手臂抬高時腋下的布被拉得很斜，跟著骨頭轉的法線和布面真正的朝向差太多，
+        // 正對鏡頭的布會被當成輪廓而發白。差太多的地方改用布面自己的朝向。
+        vec3 mgFace=cross(dFdx(vViewPosition),dFdy(vViewPosition));mgFace*=(dot(mgFace,mgView)<0.?-1.:1.)/max(length(mgFace),1e-12);
+        float mgTrue=smoothstep(.15,.6,dot(mgNormal,mgFace));mgNormal=normalize(mix(mgFace,mgNormal,mgTrue));
         float mgAo;mgNormal=mgCrease(mgNormal,mgAo);
         float ndv=saturate(dot(mgNormal,mgView));
         vec3 refl=reflect(-mgView,mgNormal),q=vRest,base=vec3(1.),lit=vec3(0.);
@@ -149,11 +153,13 @@ function fabricShader(material, key, { uniforms, before, body, glow = '', weave 
         // 近看有織紋，拉遠就淡掉。
         vec2 mgWeave=vCloth*3600.;float mgNear=1.-smoothstep(.5,1.7,max(fwidth(mgWeave.x),fwidth(mgWeave.y)));
         diffuseColor.rgb*=base*vColor.rgb*mgAo*(1.+${weave}*mgNear*sin(mgWeave.x)*sin(mgWeave.y));${inside}`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(vFold.z>.01)normal=mgNormal;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(vFold.z>.01||mgTrue<1.)normal=mgNormal;')
       .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\nclearcoatNormal=normal;\n#endif')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=lit*vColor.rgb;')
       .replace('#include <opaque_fragment>', `
-        float mgEdge=smoothstep(.5,1.,1.-ndv);
+        // 霧面布的輪廓光只給布面真的側對鏡頭的地方，皺褶推斜的法線、被拉歪的布不算。
+        // 亮面布的邊緣反射偏黑，要靠輪廓光蓋過去，照舊。
+        float mgEdge=smoothstep(.5,1.,1.-ndv)${material.clearcoat ? '' : '*smoothstep(.5,.2,abs(dot(mgFace,mgView)))*mgTrue'};
         float mgBack=saturate(dot(mgNormal,normalize(vec3(.34,.46,-1.)))*.75+.25);
         outgoingLight+=mgRim*mix(vec3(1.),diffuseColor.rgb,.5)*mgEdge*mgEdge*mgBack${inside ? '*(gl_FrontFacing?1.:.12)' : ''}; // 袖子裡面照不到背光
         ${glow}

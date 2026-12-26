@@ -15,6 +15,27 @@
   border-color: currentColor;
 }
 .sport-home svg { width: 23px; height: 23px }
+@media (pointer: coarse) and (orientation: landscape) {
+  #scene, #lobby, #hud, #load, #match, #fight, #select { height: var(--sport-height, 100dvh) }
+  #menu { min-height: var(--sport-height, 100dvh) }
+  button.sport-full {
+    display: grid; place-items: center; flex: none; padding: 0;
+    width: 44px; height: 44px; border: 1px solid #ffffff50; border-radius: 9px;
+    color: white; background: #0c1421de; touch-action: manipulation;
+  }
+  .sport-full svg { width: 23px; height: 23px }
+  #brand .sport-full + img { display: none }
+  button.sport-full[aria-pressed=true] { color: #ffcf38; border-color: currentColor }
+  #match .sport-full {
+    position: absolute; z-index: 1;
+    top: calc(max(15px, 3dvh, env(safe-area-inset-top)) + 50px);
+    right: max(9px, env(safe-area-inset-right));
+  }
+  #overlay .sport-full { top: calc(var(--top) + max(44px, 3em) + 6px); right: var(--right) }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-width: 720px) {
+  #brand .sport-full ~ div { display: none }
+}
 @media (max-width: 400px) {
   .sport-home + img { display: none }
   .sport-home { margin-right: 2px }

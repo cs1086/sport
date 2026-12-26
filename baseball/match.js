@@ -1,8 +1,8 @@
-import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport50';
-import {beginSwing,holdMitt,pictureTime,pitchMark,trackPitch,switchCamera,movement,reversed,stuck,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport50';
-import {barShown,barWaits,pressNow,resetBar,startBar} from './meter.js?v=sport50';
-import {CLUBS} from './career.mjs?v=sport50';
-import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport50';
+import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport51';
+import {beginSwing,holdMitt,pictureTime,pitchMark,trackPitch,switchCamera,movement,reversed,stuck,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport51';
+import {barShown,barWaits,pressNow,resetBar,startBar} from './meter.js?v=sport51';
+import {CLUBS} from './career.mjs?v=sport51';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport51';
 // A throw has a bar like a pitch: pick a bag, then the strength, then let go.
 // Whoever would rather leave it to the fielder can switch it off.
 export let twoStep=true;
@@ -14,10 +14,10 @@ export function setTwoStep(value){
 const aiming=()=>!!g?.throwMeter&&g.throwMeter.pressed==null;
 // A bag asked for just before the ball is there.
 let early=null;
-import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport50';
-import {insidePitch,limitAim,MITT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius,offTarget} from './game.mjs?v=sport50';
-import {createAim} from './aim.js?v=sport50';
-import {updateAudio,resetAudio} from './audio.js?v=sport50';
+import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport51';
+import {insidePitch,limitAim,MITT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius,offTarget} from './game.mjs?v=sport51';
+import {createAim} from './aim.js?v=sport51';
+import {updateAudio,resetAudio} from './audio.js?v=sport51';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;
@@ -82,8 +82,16 @@ function syncBunt(){
 function releaseBunt(){
   buntKey=false;buntPointer=null;syncBunt();
 }
+// Metres to the bag a runner gets to next.
+const toBag=r=>Math.abs((r.target>r.progress?Math.min(r.target,Math.floor(r.progress)+1):r.target)-r.progress)*Math.hypot(19.4,19.4);
+const controlled=()=>g.runners.find(r=>r.id===(g.runControl?.id||me));
 function action(act,base){
   if(!g||g.phase==='over')return;
+  // Whoever goes down stops at that bag. Further takes another press.
+  if((act==='slide'||act==='dive')&&mode==='run'){
+    const r=controlled();
+    if(r&&toBag(r)<7)heldForward=null;
+  }
   const more={};
   if(act==='pitch'){
     more.meter=true;
@@ -122,7 +130,8 @@ function runCommand(forward,held=null){
   }
   if(mode!=='run')return;
   if(forward&&g.phase!=='pickoff'){
-    const r=g.runners.find(r=>r.id===(g.runControl?.id||me));
+    const r=controlled();
+    if(r?.sliding||r?.diving)return;
     heldForward=held;
     extendAt=r.target+1;
   }
@@ -732,6 +741,7 @@ export function paint(state,id,race=null){
   }
   // Holding W or the touch button queues exactly one more bag on approach.
   // A short press still advances once, independent of OS key repeat.
+  if(runner?.sliding||runner?.diving)heldForward=null;
   if(heldForward!==null&&runner&&runner.target===extendAt&&extendAt<4&&runner.progress>=extendAt-.12){
     extendAt++;
     action('advance');
@@ -880,7 +890,7 @@ export function paint(state,id,race=null){
   const seconds=Math.max(0,Math.ceil(g.duration-g.elapsed));
   if((mode==='pitch'||mode==='call')&&g.phase==='ready'&&!g.winding)attr($('#act'),'data-seconds',seconds+' 秒');
   else $('#act').removeAttribute('data-seconds');
-  const gap=runner&&Math.abs((runner.target>runner.progress?Math.min(runner.target,Math.floor(runner.progress)+1):runner.target)-runner.progress)*Math.hypot(19.4,19.4);
+  const gap=runner&&toBag(runner);
   const runTip=g.tagUp?'接殺後可進壘':g.flyHold&&runner&&runner.progress>=1?'等接殺後起跑':runner&&gap<7&&gap>.05?(isTouch?'可滑壘或撲壘':'R 滑壘　G 撲壘'):'按住'+(isTouch?'進壘':' W ')+'連續推進';
   const warning=insideAim()&&insidePitch(aim[0],g.batHand)&&g.phase==='ready'&&!g.winding;
   const throwPrep=g.phase==='throw'&&g.thrower===player.id&&g.ballPath?.footwork&&g.elapsed<(g.ballPath.recovery||0)+(g.ballPath.setup||0)

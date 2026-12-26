@@ -1,7 +1,7 @@
 // 3D 紙娃娃的身體、臉和髮型。骨架以棒球員為準（公尺），其他球類裝上時再縮放。
 import * as T from 'three'
-import { SKINS, HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=7'
-import { Shape, V, TAU, clamp, lerp, ease, shade, blend, basics, stage, PI, sin, cos, abs, max, min } from './cloth3d.js?v=7'
+import { SKINS, HAIR_COLORS, EYE_COLORS } from './wardrobe.js?v=8'
+import { Shape, V, TAU, clamp, lerp, ease, shade, blend, basics, stage, PI, sin, cos, abs, max, min } from './cloth3d.js?v=8'
 
 export const BONE = { upper: .326, fore: .326, thigh: .438, shin: .438, shoulder: { m: .204, f: .154 }, hip: .093, head: .749 }
 // 站直時每個骨頭在身體座標裡的位置，讓印花和漸層跨過關節也接得上。

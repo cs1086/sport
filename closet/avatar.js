@@ -2,19 +2,21 @@
 // 身體、臉和頭髮來自 human.js，衣服由 tailor.js 裁成貼合真人的版型，
 // pose.js 把每種球類的動作轉成真人骨架。裙襬、披風、髮尾跟著移動擺動。
 import * as T from 'three'
-import { THEMES, wornItems, outfitValue, rankFor } from './wardrobe.js?v=7'
-import { Shape, V, TAU, clamp, lerp, ease, shade, themed, basics, decal, printed, stage, starPath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=7'
-import { BONE, REST, scalp } from './body3d.js?v=7'
-import { WEAR, Piece, coverage, both, steps, RAISE, SHAFT, OPEN_SHOES } from './wear3d.js?v=7'
-import { GEAR, OPEN_HATS, ironHand, hatPress } from './gear3d.js?v=7'
-import { GUARD } from './guard3d.js?v=7'
-import { Fit, GRID, ORIGIN } from './fit.js?v=7'
-import { Batch, pattern, cut, sew, hemTube, refit, pipe, pressOn, smoothNormals, mixWeights } from './tailor.js?v=7'
-import { region, foldAt, loadFolds } from './folds.js?v=7'
-import { Rigging, Pose } from './pose.js?v=7'
-import * as human from './human.js?v=7'
+import { THEMES, wornItems, outfitValue, rankFor } from './wardrobe.js?v=8'
+import { Shape, V, TAU, clamp, lerp, ease, shade, themed, basics, decal, printed, stage, starPath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=8'
+import { BONE, REST, scalp } from './body3d.js?v=8'
+import { WEAR, Piece, coverage, both, steps, RAISE, SHAFT, OPEN_SHOES } from './wear3d.js?v=8'
+import { GEAR, OPEN_HATS, ironHand, hatPress } from './gear3d.js?v=8'
+import { GUARD } from './guard3d.js?v=8'
+import { Fit, GRID, ORIGIN } from './fit.js?v=8'
+import { Batch, pattern, cut, sew, hemTube, refit, pipe, pressOn, smoothNormals, mixWeights } from './tailor.js?v=8'
+import { region, foldAt, loadFolds } from './folds.js?v=8'
+import { Rigging, Pose } from './pose.js?v=8'
+import * as human from './human.js?v=8'
 
 export { printed, stage }
+// 看得到底下的布，皮膚不能藏。
+const SHEER = ['veil', 'gauze', 'lens']
 // 穿在外面、下襬蓋住皮帶的上衣。
 const LOOSE = ['tee', 'hoodie', 'varsity', 'aloha', 'suit', 'leather', 'track', 'sweater', 'cardigan', 'bolero', 'armor']
 // 腰上有裙子或護甲的下身：T 恤要紮進去。
@@ -24,6 +26,9 @@ const plain = { m: { top: 'tee', bottom: 'shorts' }, f: { top: 'tee', bottom: 's
 
 // 球帽和頭盔要合頭，不像草帽、巫師帽那樣寬鬆：左右、高度、前後各縮多少，再往後移一點。
 const SNUG = { cap: [.87, .885, .915, -.005], backcap: [.87, .885, .915, -.005], visor: [.88, .92, .9, 0], helmet: [.93, .93, .95, -.002], catcher: [.93, .93, .95, -.002] }
+// 男生的毛帽和頭巾再收緊，才不會懸在頭的四周。
+const SNUG_M = { ...SNUG, beanie: [.87, .98, .89, 0], catbeanie: [.87, .98, .89, 0], headband: [.92, 1, .87, .002], ninja: [.92, 1, .87, .002] }
+const SNUG_BUZZ = { ...SNUG_M, horns: [.8, .97, .92, 0], headband: [.88, 1, .87, .002], ninja: [.88, 1, .87, .002], panda: [.84, .96, 1, 0] } // 小平頭沒有髮量可以墊
 // 只算玩家自己買來穿上的單品，新手基本款視為沒有另外穿。
 export const boughtItems = look => Object.fromEntries(Object.entries(wornItems(look)).filter(([, item]) => !item.starter))
 
@@ -637,7 +642,7 @@ function ninjaMask(P, fit) {
   } })
   S.sheet('main', 44, 5, (u, v) => { const a = -PI + TAU * u, q = scalp(a, lerp(1.14, 1.42, v), .017); return q }, { wrap: true })
   S.at(0, .084, .13, -.16); S.prism('metal', [[-.044, -.018], [.044, -.018], [.044, .018], [-.044, .018]], .006, { tint: '#cfd4dc', bevel: .002 }); S.prism('cloth', starPath(.012, .36, 4), .009, { tint: '#2b2430' }); S.free()
-  both(s => S.tube('main', [[0, .06, -.135], [s * .03, .03, -.17], [s * .055, -.05, -.18], [s * .06, -.14, -.165]], [.01, .017, .02, .022], { flat: .22, n: 7 }))
+  both(s => S.tube('main', [[0, .086, -.132], [s * .03, .045, -.16], [s * .055, -.05, -.18], [s * .06, -.14, -.165]], [.01, .017, .02, .022], { flat: .22, n: 7 }))
 }
 const frillBand = P => { const S = P.on('head'); S.sheet('cloth', 50, 3, (u, v) => { const p = lerp(-1.45, 1.45, u), q = scalp(p < 0 ? -PI / 2 : PI / 2, abs(p), .016 + .03 * v + .006 * sin(u * 75) * v); return [q[0], q[1], q[2] + .02 + .01 * v] }, { tint: '#fbfaf6' }); S.tube('cloth', steps(-1.5, 1.5, 13).map(p => { const q = scalp(p < 0 ? -PI / 2 : PI / 2, abs(p), .017); return [q[0], q[1], q[2] + .02] }), .006, { tint: P.c[4] === '#ffffff' ? '#d9536a' : P.c[4], n: 6, up: [0, 0, 1] }) }
 const bridalVeil = P => { const S = P.on('head'); S.sheet('veil', 26, 18, (u, v) => { const a = lerp(PI * .55, PI * 1.45, u), q = scalp(a, lerp(.5, 1.5, min(1, v * 4)), .02), k = max(0, v - .25) / .75; return [q[0] * (1 + k * .9) + .012 * sin(u * 24) * k, q[1] - k * .86, q[2] - k * .12 + .014 * sin(u * 24 + 1) * k] }, { tint: '#ffffff' }); for (let i = -3; i <= 3; i++) { const q = scalp(i * .42, .84, .02); S.ball('gloss', q, .015 - abs(i) * .0012, { tint: '#ffffff', n: 9, m: 6 }); S.ball('cloth', scalp(i * .42 + .2, .9, .019), .0105, { tint: P.c[1], n: 8, m: 5 }) } }
@@ -709,12 +714,20 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
     const joint = new Map()
     for (const { c, piece } of made) if (c.arms !== false && !c.strip) piece.src.forEach((s, k) => { if (!piece.seam[k] || s.length !== 2) return; const key = s[0][0] * 65536 + s[1][0], v = joint.get(key) ?? [0, 0, 0]; for (let i = 0; i < 3; i++) v[i] += piece.normal[k * 3 + i]; joint.set(key, v); (v.uses ??= []).push([piece.normal, k * 3]) })
     for (const v of joint.values()) { const l = Math.hypot(v[0], v[1], v[2]) || 1; for (const [N, k] of v.uses) for (let i = 0; i < 3; i++) N[k + i] = v[i] / l }
+    // 袖子和衣身在袖孔縫在一起，那條縫不是布的邊緣，兩側的皮膚一樣蓋住，手抬高才不會從縫旁邊穿出來。
+    const joined = made.filter(({ c }) => ['torso', 'arm'].includes(c.part) && !c.strip && c.arms !== false && !c.from && !SHEER.includes(c.bucket))
+    const depth = (c, p, i) => {
+      const onArm = A.hole[i] >= 0, sewn = c.part === (onArm ? 'arm' : 'torso') && joined.some(m => m.c === c)
+      const mate = sewn && joined.find(m => m.c.part !== c.part && (!m.c.side || m.c.side === A.side[i]))
+      if (!mate) return p.value(i)
+      return onArm && A.hole[i] < .05 ? min(p.value(i, true), mate.p.value(i, true)) : p.value(i, true)
+    }
     for (const { c, p, trims, piece } of made) {
       const rim = list => list.filter(o => o[3] !== 'off' && !(c.arms !== false && o[3] === 'arm') && !(c.free && o[3] === 'hem'))
       sew(into(set, materialFor(c.bucket)), { ...piece, open: rim(piece.open) }, tone.set(c.tint), p.look)
       trims.forEach((t, k) => { const { tri, open } = piece.inlays[k]; if (tri.length) sew(into(set, materialFor(t.bucket)), { ...piece, tri, open: rim(open) }, tone.set(t.tint), p.look) })
       for (const [name, o] of Object.entries(c.piping ?? {})) pipe(into(set, solids.cloth), { ...piece, open: piece.edges }, tone.set(o.tint), o, tag => tag === name)
-      if (!c.strip && !['veil', 'gauze', 'lens'].includes(c.bucket)) for (let i = 0; i < n; i++) { const v = p.value(fit.weld[i]); hide[i] = max(hide[i], c.part === 'torso' && v > .006 ? v + .024 : v); if (v > 0) tuck[i] = max(tuck[i], 255 * ease(v, 0, .014)) } // 衣身貼著領口，底下的皮膚早一點收掉
+      if (!c.strip && !SHEER.includes(c.bucket)) for (let i = 0; i < n; i++) { const v = depth(c, p, fit.weld[i]); hide[i] = max(hide[i], c.part === 'torso' && v > .006 ? v + .024 : v); if (v > 0) tuck[i] = max(tuck[i], 255 * ease(v, 0, .014)) } // 衣身貼著領口，底下的皮膚早一點收掉
     }
     return made
   }
@@ -723,7 +736,8 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
   const old = { f: (x, y) => .112 * cos(Math.asin(clamp(x / .119, -1, 1))) ** .82 }
   // 帽子照真人的頭型縮放，留一公分多給頭髮，戴到額頭中間。
   const hat = (() => { const sx = (H.x + .0135) / .1195, sy = (H.top - H.eye + .02) / .1865, sz = ((H.front - H.back) / 2 + .0125) / .118; return ([kx, ky, kz, dz] = [1, 1, 1, 0]) => (x, y, z) => [x * sx * kx, H.eye - .011 + y * sy * ky, H.z - .003 + dz + (z + .006) * sz * kz] })()
-  const faceMap = (() => { const sx = eyeX / .052, dz = body.eye[2] + .0135 - .121 * .95; return (x, y, z) => [x * sx, H.eye + y * .62, dz + z * .95] })()
+  // 男生的眉骨比較突出，眼鏡往前戴一點，鏡片才不會被眉尾戳穿。
+  const faceMap = (() => { const sx = eyeX / .052, dz = body.eye[2] + (g === 'm' ? .0175 : .0135) - .121 * .95; return (x, y, z) => [x * sx, H.eye + y * .62, dz + z * .95] })()
   const hug = (x, y, z) => { const X = x * eyeX / .052, Y = H.eye + y * .62; return [X, Y, human.faceDepth(fit, X, Y) + (z - old.f(x, y)) * .7] }
   // 鞋子縮放到真腳的長寬（鞋尖多留一公分），再轉到腳掌的方向。
   const size = g === 'f' ? .92 : 1.04, kx = (F.hi[0] - F.lo[0] + .012) / (.108 * size), kz = (F.hi[1] - F.lo[1] + .02) / (.242 * size), mid = (F.hi[0] + F.lo[0]) / 2
@@ -735,7 +749,7 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
   function attach(shape, bone, s, set, materialFor, P, slot) {
     const own = P.layers, loose = !own.torso && !own.arm && !own.leg && !own.hips
     const mapper = layers => {
-      if (bone === 'head') return slot === 'face' ? P.hug ? hug : faceMap : hat(SNUG[P.item.tpl])
+      if (bone === 'head') return slot === 'face' ? P.hug ? hug : faceMap : hat((g === 'f' ? SNUG : look.h === 3 ? SNUG_BUZZ : SNUG_M)[P.item.tpl])
       if (bone === 'foot') return footAt(s)
       if (bone === 'hand') return handAt(s)
       if (bone === 'cap') return capAt(s)
@@ -884,7 +898,7 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
   }
   const skin = skinned(human.skinGeometry(body, index, tuck), human.skinMaterial(look), 'skin')
   if (index.length) unhand(skin, index, (v, s) => fit.part[2][v] > .55 && A.side[v] === (s ? -1 : 1))
-  human.dressHead(look, { body, fit, parts, root, hold, skinned, hatted, press: cap ? hatPress(cap.tpl) : null, extras })
+  human.dressHead(look, { body, fit, parts, root, hold, skinned, hatted, press: cap ? hatPress(cap.tpl) : masked ? hatPress('ninja') : null, extras })
   for (const x of [...extras.skirts, ...extras.drapes]) if (!x.spec.form) root.add(x.mesh)
   for (const mesh of extras.decals) root.add(mesh)
   for (const [key, group] of groups) if (key !== 'bat' && key !== 'mitt') { group.matrixAutoUpdate = false; root.add(group) }
@@ -932,7 +946,7 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
     trail: bought.bat ? THEMES[bought.bat.theme].glow ?? THEMES[bought.bat.theme].c[3] : null,
     // 掛到遊戲的骨架上。骨頭的位置和角度都以 root 為準，四肢沿 -Y 往下。
     // rig: { root, world, torso, hips, head, sides: [{ s, upper, fore, thigh, shin, foot }], bat, mitt,
-    //        lengths 四肢長度, hold(s) 手上棍棒的角度 }
+    //        lengths 四肢長度, hold(s) 手上棍棒的角度, reach(m, { leg, spine }) 掛上時告知手臂和腿的長度、骨盆到脖子的天生傾角 }
     // 可以重新掛到另一副骨架，例如上場亮相結束後換回比賽用的。
     mount(next) {
       for (const cape of extras.capes) cape.live = false
@@ -941,6 +955,9 @@ export function createAvatar(look, { uniform = {}, glow = .35, print, without = 
       lastTurn = null
       rig.lengths = { ...BONE, ...rig.lengths }
       pose.mount(rig)
+      // 遊戲想知道這個人的手臂有多長（肩膀中間到手腕，公尺）、腿有多長（髖到腳踝），以及站直時脖子比骨盆前面多少（弧度）。
+      const { limb: { arml, legl }, pelvis, point, id } = pose.rigging, neck = point[id.neck_01]
+      rig.reach?.(arml.A.x + arml.L[0] + arml.L[1], { leg: legl.L[0] + legl.L[1], spine: Math.atan2(neck.z - pelvis.z, neck.y - pelvis.y) })
       rig.root.add(root, aura)
       if (rig.bat && groups.get('bat')) rig.bat.add(groups.get('bat'))
       if (rig.mitt && groups.get('mitt')) rig.mitt.add(groups.get('mitt'))

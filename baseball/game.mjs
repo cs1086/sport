@@ -1,13 +1,13 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport50'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport51'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport50'
-import {OUTFIELD, MARK, PEAK, STEPS, CHEST, CARRY, GETAWAY, QUICKEST, TURNING, barTime, pressBar, forceOf, coast, drift, hopped, footwork, aimZone, strainOf, judge, hurried, luckOf, landing, catchable} from './throwing.mjs?v=sport50'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport51'
+import {OUTFIELD, MARK, PEAK, STEPS, CHEST, CARRY, GETAWAY, QUICKEST, TURNING, barTime, pressBar, forceOf, coast, drift, hopped, footwork, aimZone, strainOf, judge, hurried, luckOf, landing, catchable} from './throwing.mjs?v=sport51'
 
-import {computerBuild, effortOf, ratingsFor, spinFor} from './abilities.mjs?v=sport50'
-import {BETA, ACTIVE_SEASON, GAME_LEVEL} from './economy.mjs?v=sport50'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, inUniform } from './career.mjs?v=sport50'
-import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,sweepOf,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport50'
+import {computerBuild, effortOf, ratingsFor, spinFor} from './abilities.mjs?v=sport51'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL} from './economy.mjs?v=sport51'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, inUniform } from './career.mjs?v=sport51'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,sweepOf,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport51'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],
@@ -363,7 +363,7 @@ const emptyBases = () => [null, null, null]
 const runner = (id, start, credit = id) => ({
   id, credit, start, progress: start, target: start, lead: 0, returnAt: null,
   armed: false, stealing: false, direction: 0, turnedAt: 0,
-  sliding: false, diving: false, ...bag(start),
+  sliding: false, diving: false, downAt: null, ...bag(start),
 })
 
 function placeRunner(r, progress = r.progress) {
@@ -379,6 +379,9 @@ function atRest(r) {
   return next
 }
 
+// Off the ground at a bag before they can run on. Back or off the field they
+// may go at once.
+const GET_UP = .45
 const advancing = r => r.target > r.progress
 const movingTo = r => advancing(r) ? Math.floor(r.progress) + 1 : Math.ceil(r.progress) - 1
 // The defense sees the runner braking, not the key that was pressed.
@@ -789,6 +792,11 @@ export class Game {
     return rating * stride / BASE_LENGTH * (r.diving ? 1.3 : r.sliding ? 1.23 : 1)
   }
 
+  // Seconds until somebody who slid in is on their feet for the next bag.
+  risingFor(r) {
+    return r.downAt == null || !advancing(r) ? 0 : Math.max(0, r.downAt + GET_UP - this.time)
+  }
+
   canSteal(r) {
     return r.start > 0 && r.start < 4 && !this.runners.some(other => other.start === r.start + 1)
   }
@@ -812,6 +820,8 @@ export class Game {
       return
     }
     if (!this.play || playExpired(this.play)) return
+    // On the ground there is no going any further than the bag ahead.
+    if (act === 'advance' && (r.sliding || r.diving)) return
     if(this.play.air && r.start>0 && this.outs<2 && (act==='advance'||act==='retreat')) {
       // An early advance queues the break after the catch, not two bases.
       r.tagOrder = act === 'advance'
@@ -834,6 +844,7 @@ export class Game {
       Math.abs(movingTo(r) - r.progress) < 7 / BASE_LENGTH && r.target !== r.progress && !Number.isInteger(r.progress)) {
       r.diving = act === 'dive'
       r.sliding = act === 'slide'
+      if (advancing(r)) r.target = movingTo(r)
     }
   }
 
@@ -1574,7 +1585,10 @@ export class Game {
       // A hit-and-run keeps its head start, without awarding a second advance.
       if (r.start) r.returnAt = null
       r.stealing = r.armed = false
-      if (this.bunted || this.forced(r) || range >= 42) r.target = r.start + 1
+      if (this.bunted || this.forced(r) || range >= 42) {
+        r.target = r.start + 1
+        r.diving = false
+      }
     }
   }
 
@@ -1604,6 +1618,11 @@ export class Game {
       r.pushAt = this.time
     }
     r.pivotAt = null
+    if (intended && r.downAt != null) {
+      if (this.risingFor(r)) return
+      if (intended > 0) r.pushAt = this.time
+      r.downAt = null
+    }
     const speed = this.runnerSpeed(r) * (r.pushAt != null
       ? Math.min(1, (r.stealing ? .46 : .25) + (this.time - r.pushAt) * 3) : 1)
     if (r.returnAt === null || this.time >= r.returnAt) {
@@ -1615,7 +1634,10 @@ export class Game {
       r.direction = direction
       r.turnedAt = this.time
     }
-    if (Math.floor(r.progress) !== Math.floor(prev) || r.progress === r.target) r.sliding = r.diving = false
+    if (Math.floor(r.progress) !== Math.floor(prev) || r.progress === r.target) {
+      if ((r.sliding || r.diving) && r.progress > prev && Number.isInteger(r.progress)) r.downAt = this.time
+      r.sliding = r.diving = false
+    }
     placeRunner(r)
   }
 
@@ -1678,7 +1700,7 @@ export class Game {
       // Read the outfield again at every bag. A deep drive can buy three
       // bases, but a ball already relayed to the infield closes that window.
       if (!this.play.air && !this.play.steal && this.phase === 'play' &&
-        r.target>r.start && r.target<ceiling && r.progress>r.target-(r.target>r.start+1?.64:.17) && this.byId.get(r.id).bot) {
+        !r.sliding && !r.diving && r.downAt==null && r.target>r.start && r.target<ceiling && r.progress>r.target-(r.target>r.start+1?.64:.17) && this.byId.get(r.id).bot) {
         const next=r.target+1
         let pickup=Infinity, relay=Infinity
         for(const p of this.defense){
@@ -1695,6 +1717,8 @@ export class Game {
         if(pickup+relay>sprint+cushion)r.target=next
       }
       r.target = Math.min(r.target, ceiling)
+      // Sent back by whoever is ahead of them, on their feet.
+      if (r.direction > 0 && r.target < r.progress) r.sliding = r.diving = false
       ceiling = r.target < 4 ? r.target - 1 : 4
       if (this.phase === 'pickoff' && r.start === this.play.pickoff && r.lead > 0 &&
         this.time >= r.returnAt && this.byId.get(r.id).bot) r.diving = true
@@ -2304,7 +2328,7 @@ export class Game {
     const end = bag(n)
     const d = distance(f, end)
     const remaining = Math.abs(n - r.progress)
-    const eta = remaining / this.runnerSpeed(r)
+    const eta = remaining / this.runnerSpeed(r) + this.risingFor(r)
     const duration = throwTiming(f, end, this.readyToThrow(f))
     const cover = this.receiverAt(end, f)
     const pace = this.chaseSpeed(cover)

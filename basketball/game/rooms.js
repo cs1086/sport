@@ -1,5 +1,5 @@
-import {createGame, step} from './sim.js?v=sport11'
-import {cleanName, lineup} from './roster.js?v=sport11'
+import {createGame, step} from './sim.js?v=sport12'
+import {cleanName, lineup} from './roster.js?v=sport12'
 
 // 商城造型只檢查格式；有哪些商品、能不能穿，由各玩家的瀏覽器再判斷。
 const LOOK_ID = /^[mf]-[a-z]{2,8}-[a-z]{2,14}-[a-z]{2,12}$/

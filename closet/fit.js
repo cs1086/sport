@@ -67,7 +67,8 @@ export class Fit {
     const A = J.foot_l, yaw = atan2(J.ball_l[0] - A[0], J.ball_l[2] - A[2]), c0 = cos(yaw), s0 = sin(yaw), lo = [9, 9], hi = [-9, -9]
     for (let i = 0; i < n; i++) if (part[4][i] > .7 && P[i * 3] > 0) { const x = P[i * 3] - A[0], z = P[i * 3 + 2] - A[2], q = [x * c0 - z * s0, x * s0 + z * c0]; for (const c of [0, 1]) { lo[c] = min(lo[c], q[c]); hi[c] = max(hi[c], q[c]) } }
     this.foot = { yaw, lo, hi, at: A }
-    const eye = this.body.eye[1], skull = box(i => part[5][i] > .9 && P[i * 3 + 1] > eye + .02 && P[i * 3 + 1] < eye + .075), all = box(i => part[5][i] > .9)
+    // 耳尖比眼睛高，不能算進頭寬，帽子才不會大一圈。
+    const eye = this.body.eye[1], ear = this.body.ear, skull = box(i => part[5][i] > .9 && !(ear?.[i] > 0) && P[i * 3 + 1] > eye + .02 && P[i * 3 + 1] < eye + .075), all = box(i => part[5][i] > .9)
     this.head = { x: skull.hi[0], front: skull.hi[2], back: skull.lo[2], top: all.hi[1], z: (skull.hi[2] + skull.lo[2]) / 2, eye }
   }
   // 貼圖接縫把同一點拆成好幾個頂點，先找出彼此的對應和鄰居。

@@ -1,8 +1,8 @@
 // 攝影棚：把穿著造型的真人角色放在打好燈的小舞台上。商城試穿和炫耀卡共用。
 import * as T from 'three'
-import { prepare, isReady, createAvatar, printed } from './avatar.js?v=7'
-import { createWalker } from './opening.js?v=7'
-import { wornItems } from './wardrobe.js?v=7'
+import { prepare, isReady, createAvatar, printed } from './avatar.js?v=8'
+import { createWalker } from './opening.js?v=8'
+import { wornItems } from './wardrobe.js?v=8'
 
 const { sin, cos, min, max, PI } = Math
 const lerp = (a, b, t) => a + (b - a) * t
@@ -28,7 +28,7 @@ export function createStudio(canvas, { phone = false, still = false, onframe } =
   floor.receiveShadow = true
   scene.add(key, key.target, rim, side, new T.HemisphereLight('#e6e9ff', '#8a7280', 1.75), floor)
 
-  let walker = null, avatar = null, wearing = '', wanted = 0, raf = 0, last = 0, clock = 1.4, born = -9, flair = 3, spin = 0, turn = -.32, goal = null, close = 0, zoom = 0, visible = true, dead = false, seen = '', carry = null, slow = 0, level = 0, skip = false
+  let walker = null, avatar = null, wearing = '', wanted = 0, raf = 0, last = 0, clock = 1.4, born = -9, flair = 3, spin = 0, turn = -.32, goal = null, close = 0, zoom = 0, visible = true, dead = false, seen = '', carry = null, crown = 1.86, slow = 0, level = 0, skip = false
   function stand(look) {
     const female = look.g === 'f'
     if (walker?.female !== female) { walker?.dispose(); walker = Object.assign(createWalker(scene, female), { female }) }
@@ -39,6 +39,7 @@ export function createStudio(canvas, { phone = false, still = false, onframe } =
     stand(look)
     avatar = createAvatar(look, { glow: .42 })
     carry = { bat: worn.bat && !worn.bat.starter, mitt: worn.gloves && !worn.gloves.starter, girth: avatar.girth, flare: avatar.flare }
+    crown = peak(avatar.root)
     avatar.mount(walker.rig)
     if (!carry.bat) avatar.groups.get('bat')?.removeFromParent()
     if (!carry.mitt) avatar.groups.get('mitt')?.removeFromParent()
@@ -51,9 +52,15 @@ export function createStudio(canvas, { phone = false, still = false, onframe } =
     avatar.hands(...(up && !carry.bat ? [['relaxed', 'open'], ['open', 'open'], ['relaxed', 'relaxed'], ['relaxed', 'victory']][flair] : ['relaxed']))
     avatar.update(time, dt, { height })
   }
-  // 全身入鏡；近看時推到臉和胸口。
+  // 頭頂有多高，連頭髮和帽子一起算；離頭太遠的翅膀、披風不算。
+  function peak(root) {
+    let top = 1.82
+    root.traverse(o => { const P = o.isMesh && o.geometry.attributes.position; if (P) for (let i = 0; i < P.count; i++) if (P.getY(i) > top && Math.hypot(P.getX(i), P.getZ(i) - .04) < .17) top = P.getY(i) })
+    return min(top, 2.12)
+  }
+  // 全身入鏡；近看時從頭髮或帽子的最高點取到上胸，臉是主角。
   function frame(aspect, k) {
-    const tall = max(2.1, 1.14 / aspect), at = lerp(.93, 1.53, k), span = lerp(tall, .62, k), fov = 24
+    const tall = max(2.1, 1.14 / aspect), near = max(crown + .05 - 1.4, .28 / aspect), at = lerp(.93, crown + .05 - near / 2, k), span = lerp(tall, near, k), fov = lerp(24, walker?.female === false ? 9 : 24, k) // 男生近看用長焦段：貼近拍會把臉拉長、下巴縮窄
     camera.fov = fov; camera.aspect = aspect
     const far = span / 2 / Math.tan(fov * PI / 360)
     camera.position.set(0, at + lerp(.16, .03, k), far); camera.lookAt(0, at, 0); camera.updateProjectionMatrix()

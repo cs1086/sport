@@ -1,7 +1,7 @@
-import { roster } from './roster.js?v=11'
-import {unlock,play,setSound} from './sound.js?v=11'
-import {$,square,icon,toast} from './ui.js?v=11'
-import {connectRoom,roomCode} from './online.js?v=11'
+import { roster } from './roster.js?v=12'
+import {unlock,play,setSound} from './sound.js?v=12'
+import {$,square,icon,toast} from './ui.js?v=12'
+import {connectRoom,roomCode} from './online.js?v=12'
 
 let mode='cpu',side=0,level=1,sound=true
 let connection,room,session
@@ -15,9 +15,9 @@ if(invited && roomCode.test(invited)){
   joinCode.value=invited
 }
 // Keep the menu responsive while the browser downloads the WebGL engine.
-const arenaModule=import('./play.js?v=11').catch(error=>({error}))
+const arenaModule=import('./play.js?v=12').catch(error=>({error}))
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時照常對戰。
-const closet=import('../closet/reward.js?v=8').catch(()=>null)
+const closet=import('../closet/reward.js?v=9').catch(()=>null)
 let matchKey='',shop=null,chip=null
 const guest='guest' in document.documentElement.dataset
 // 房間裡的對手看得到的造型，沒登入的人多一個訪客標籤。

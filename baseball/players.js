@@ -1,13 +1,14 @@
 import * as THREE from 'three'
-import {rosters} from './rosters.js?v=sport50'
-import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport50'
-import {armAt,gaitAt,roof,sampleStride,trunkAt} from './stride.js?v=sport50'
-import {diveAge,diveAt} from './dive.js?v=sport50'
-import {enterThrow,stageAt,stillStep,throwLift,throwPose,throwStep} from './footwork.js?v=sport50'
-import {scoopPose,scoopStance,scoopStep} from './scoop.js?v=sport50'
-import {riseAt} from './outs.js?v=sport50'
-import {REST,strut,thumbOf} from './twirl.js?v=sport50'
-import {FINISH,lastTouch,swagger} from './swagger.js?v=sport50'
+import {rosters} from './rosters.js?v=sport51'
+import {createDelivery,PITCH_RELEASE,PITCHER_SHOULDER} from './delivery.mjs?v=sport51'
+import {armAt,gaitAt,roof,sampleStride,trunkAt} from './stride.js?v=sport51'
+import {diveAge,diveAt} from './dive.js?v=sport51'
+import {enterThrow,stageAt,stillStep,throwLift,throwPose,throwStep} from './footwork.js?v=sport51'
+import {scoopPose,scoopStance,scoopStep} from './scoop.js?v=sport51'
+import {riseAt} from './outs.js?v=sport51'
+import {EDGE,slideAt,TOP} from './slide.js?v=sport51'
+import {REST,strut,thumbOf} from './twirl.js?v=sport51'
+import {FINISH,lastTouch,swagger} from './swagger.js?v=sport51'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const { sin, cos, sqrt, PI, abs, max, min, exp } = Math
@@ -781,6 +782,8 @@ const axis = new V(), bend = new V(), joint = new V(), delta = new V()
 const wrapAngle = a => Math.atan2(sin(a), cos(a))
 // The run a body falls into when nobody measures its speed, as in a still.
 const jog = gaitAt(6.5)
+// How much further than in full stride the first step leans, in radians.
+const FALL = .6
 
 function aim(mesh, start, end, length) {
   delta.subVectors(end, start)
@@ -858,7 +861,7 @@ export function stealPlant(from,runner,decision,time) {
 const impactRate=2.58
 export function swingPhase(load,elapsed,plateTime) {
   // A 170 km/h pitch has just 37 ms left at the centre of the timing window.
-  const contact=max(plateTime,(.43-load)*.30)
+  const contact=swingContact(load,plateTime)
   if(elapsed<contact) {
     const t=max(0,elapsed/contact)
     return load+t*t*((.43-load)*(3-2*t)-impactRate*contact*(1-t))
@@ -869,12 +872,28 @@ export function swingPhase(load,elapsed,plateTime) {
 // After a confirmed touch use the age of the batted ball, including when
 // the first frame another player receives is already past the plate.
 export function swingFinish(follow) {
-  if(follow<.24) {
-    const t=follow/.24
-    return .43+.39*t*t*(3-2*t)+impactRate*.24*t*(1-t)**2
+  const wrapped=.27, settle=.39
+  if(follow<wrapped) {
+    // Slows into the finish without ever standing still there.
+    const t=follow/wrapped
+    return .43+.39*t*t*(3-2*t)+wrapped*t*(1-t)*(impactRate*(1-t)-settle*t)
   }
-  return .82+.18*min(1,max(0,(follow-.28)/.39))
+  return min(1,.82+settle*(follow-wrapped))
 }
+
+// Nothing in the way: the bat pulls them off balance, a step round and ahead.
+// They catch themselves on that leg, gather, and walk back into the stance. The
+// phases run on past the finish, faster where there is more to do.
+export const SETTLED=1.7
+const SETTLING=[[.27,.82],[.33,.8415],[.4,.8655],[.47,.876],[.65,.8885],[.82,.898],[1.05,.912],[1.2,.9235],[1.35,.9435],[1.5,.9655],[1.6,.978],[SETTLED,1],[1.9,1.045]]
+let settling
+export function swingSettle(follow) {
+  return follow<.27?swingFinish(follow):min(1,(settling??=keyed(SETTLING,[0,.39]))(follow)[1])
+}
+// Strike three swinging: they catch themselves and gather, and stay there.
+export const swingBeaten=follow=>swingSettle(follow<.95?follow:1.1-.15*exp(-(follow-.95)/.15))
+// Seconds from the start of a swing to where it meets the plate.
+export const swingContact=(load,plateTime)=>max(plateTime,(.43-load)*.30)
 
 // The wrist bends behind the ball. Two fingertips roll off the leather,
 // then splay as the forearm pronates. The grip origin is the ball centre.
@@ -923,59 +942,335 @@ function pitchingGrip(root,skin,wrist){
   return {hand,show}
 }
 
-// One swing phase fully determines the body and the club. The pose and the
-// swept barrel trail both sample it, so the trail never depends on frame rate.
-const swingState={yaw:0,hipYaw:0,look:0,nod:0,lean:0,roll:0,x:0,y:0,z:0}, swingShape={}, lane=new V()
-function swingFrame(swing,shape,out,pos,dir) {
-  const {id,time,pulse,mirror,batAim,compact,flared,kick,style,motion,avoid,withdraw}=shape
-  let yaw,hipYaw,look,nod,lean,roll,x,y,z
-  // Shift over the trailing leg, stride and open the pelvis before
-  // turning the shoulders. Lead with the hands through the hitting zone.
-  // Vary the ready stance by hitter. Settle the waggle during the
-  // stride so the barrel still crosses the exact aimed point at impact.
-  const ready=1-smooth(swing,0,.18)+smooth(swing,.86,1)
-  const gather=1-smooth(swing,.105,.285)+smooth(swing,compact?.918:.85,1)
-  const waggle=(compact?.42:1)*ready*(.076*sin(time*4.21+id)+.029*sin(time*6.78+id*.5))
-  const open=style?0:ready*((id%3)-1)
-  const flare=flared?gather:0
-  const turn=smooth(swing,.19,.52)
-  const touch=smooth(swing,.213,.441)
-  const follow=smooth(swing,.43,.8)
-  // As the back heel pivots, finish through the front shoulder. Wind
-  // down the torso and the rigid bat together before returning to set.
-  const wrap=smooth(swing,.53,.785)-smooth(swing,.82,1)
-  const load=sin(PI*smooth(swing,0,.37))
-  const legs=smooth(swing,.132,.435)
-  const reset=smooth(swing,.82,1)
-  const plane=smooth(swing,.31,.43)-smooth(swing,.43,.681)
-  const across=mirror*plane*min(1,max(-1,batAim?.[0]||0))
-  const high=plane*min(1,max(-1,batAim?.[1]||0))
-  const low=max(0,-high)
-  yaw=1.61-.203*load+.77*turn+.99*follow+.34*wrap-1.76*reset+.012*pulse-.085*open+.12*waggle+.145*flare
-  hipYaw=1.74+.97*legs+.316*follow+.23*wrap-1.286*reset-.12*open+.009*ready*pulse+.193*flare
-  look=2.91-.215*touch+.41*follow-.195*reset-.16*across
-  nod=.09+.23*touch-.26*follow+.03*reset-.142*high-.055*(motion?.trackY||0)*(1-touch)
-  lean=.183+.018*load-.044*touch-.015*follow+.045*wrap+.059*reset+.065*across+.103*low
-  roll=-.063-.064*load+.142*touch+.024*follow+.068*wrap-.166*reset-.09*across-.20*low
-  y=.827+.003*pulse-.035*load+.009*touch-.012*follow+.003*reset-.11*low-(compact?.046:0)*gather
-  z=.032+.073*load-.114*legs-.017*follow+.131*reset+.022*across
-  x=.119*across+.008*pulse*ready-.043*flare
+// What a hitter does while waiting: the weight goes from foot to foot (towards
+// the catcher when positive), they breathe and the bat rolls in the hands.
+// Only the clock and the shirt number decide, so a replay shows the same.
+// All of it is gone at the release, and back once a missed swing is over.
+const waits=(swing,still=0)=>1-smooth(swing,0,.045)+smooth(swing,swingSettle(1.4),1)*(1-still)
+const waiting={sway:0,breath:0,roll:0,tip:0,tap:0}
+function fidget(id,time) {
+  const own=(id*.618)%1, t=time*(.9+.22*own), at=6.3*own
+  // Never at an even pace: they get going, slow down and hold quite still for
+  // a moment with their eyes on the pitcher, and start again.
+  const pace=1.42+.3*own, go=t-.93*sin(pace*t+at+1)/pace
+  waiting.sway=.86*sin(2.3*go+at)+.14*sin(4.1*go+2*at)
+  waiting.breath=sin(1.9*t+at)
+  // Every few seconds the front heel taps twice and the bat winds up wider.
+  const beat=(go/3.1+own)%1/.24
+  waiting.tap=beat>0&&beat<1?sin(2*PI*beat)**2*(1-.35*beat):0
+  // The barrel draws a circle, wider for a moment and then calmer.
+  const wide=.85+.27*sin(.9*t+at)+.3*waiting.tap
+  waiting.roll=wide*(.2*sin(4.21*go+id)+.04*sin(6.78*go+id*.5))
+  waiting.tip=wide*.27*cos(4.21*go+id)
+  return waiting
+}
 
-  // The handle and barrel share a single rigid frame. For an outside
-  // pitch reach across the plate; on a low pitch bend at the hips too.
-  const side=-.234-.023*touch+.484*follow+.078*wrap-.461*reset+(flared?.047:kick?-.036:0)*gather
+// Where a hitter's trunk is through one swing: how far the hips and then the
+// chest have turned (90 degrees faces the plate, 180 the pitcher), the middle
+// of the hips, and how far they lean towards the plate and the catcher.
+// Taken from footage of big league hitters. The hips coil and open first, the
+// chest coils further and only catches up with them at contact, at .43.
+const TRUNK=[
+  //      hips chest    x    y    z  plate catcher brace
+  [.000,  100,  88, -.050, .815,  .032,  16.3,  -3.1, .00],
+  [.045,  100,  87, -.050, .811,  .046,  16.5,  -3.2, .00],
+  [.115,   72,  64, -.050, .792,  .100,  17.5,   1.0, .00],
+  [.178,   73,  56, -.050, .784,  .125,  18.0,   3.0, .00],
+  [.216,   83,  61, -.049, .780,  .100,  17.5,   3.6, .00],
+  [.245,   94,  70, -.047, .776,  .066,  17.0,   3.4, .00],
+  [.296,  114,  89, -.060, .770, -.016,  18.0,   3.0, .05],
+  [.310,  132, 106, -.068, .767, -.033,  18.4,   5.2, .08],
+  [.340,  147, 122, -.077, .765, -.050,  19.0,   7.3, .22],
+  [.370,  155, 133, -.073, .748, -.049,  20.4,   8.2, .63],
+  [.430,  169, 152, -.050, .743, -.043,  21.1,   8.8, .89],
+  // Nobody gets here: it only says where they are heading at contact.
+  [.503,  176, 166, -.056, .746, -.064,  19.6,   6.4, .86]
+]
+// From contact on. The front leg stays straight and the head down where the
+// ball was: the trunk comes up no faster than the hips give way.
+const THROUGH=[
+  [.430,  169, 152, -.050, .743, -.043,  21.1,   8.8, .89],
+  [.503,  176, 166, -.049, .750, -.025,  21.3,   8.6, .96],
+  [.548,  179, 174, -.082, .751, -.047,  20.4,   7.5, .85],
+  [.608,  181, 187, -.136, .741, -.085,  19.4,   7.5, .89],
+  [.677,  183, 200, -.176, .738, -.062,  15.5,   7.9, .77],
+  [.719,  184, 210, -.173, .738, -.043,  12.9,   8.1, .68],
+  [.775,  186, 220, -.144, .728, -.033,   9.6,   7.0, .81],
+  [.820,  187, 223, -.125, .710, -.036,   8.1,   6.0, .89],
+  // As far as this table goes. The last row only says where they are heading.
+  [.865,  182, 200, -.020, .755, -.150,  12.0,   0.0, .70]
+]
+// After a miss, in seconds from where the ball would have been. The bat takes
+// the weight on over the front leg and out towards the plate, bent forwards.
+// They sink on to the leg that catches them, come up off it and go back.
+const MISSED=[
+  //    hips chest    x    y    z  plate catcher brace
+  [.27],
+  [.37,  195, 232, -.075, .728, -.095,  15.0,  -8.0, .55],
+  [.47,  205, 236,  .015, .748, -.160,  17.0, -22.0, .20],
+  [.57,  209, 232,  .110, .742, -.195,  15.0, -32.0, .00],
+  [.67,  207, 223,  .155, .730, -.200,  11.0, -34.0, .00],
+  [.82,  197, 208,  .130, .780, -.205,   7.0, -23.0, .00],
+  [.97,  184, 189,  .080, .828, -.215,   5.0, -10.0, .00],
+  [1.12, 169, 170,  .055, .838, -.205,   6.0,  -3.0, .00],
+  [1.26, 141, 144,  .020, .815, -.110,   8.0,   0.0, .00],
+  [1.40, 114, 113, -.030, .812, -.010,  12.0,  -1.0, .00],
+  [1.55, 102,  92, -.048, .815,  .036,  15.3,  -3.0, .00],
+  [SETTLED,  100,  88, -.050, .815,  .032,  16.3,  -3.1, .00]
+]
+// A smooth curve through the rows that never swings past them. It may set off
+// at the pace another one arrives with.
+function keyed(rows,from) {
+  const slopes=[],now=[]
+  rows.forEach((row,i)=>slopes[i]=row.map((v,k)=>{
+    const a=rows[i-1],b=rows[i+1]
+    if(!a||!b)return !a&&from?from[k]:0
+    const h=row[0]-a[0],g=b[0]-row[0],p=(v-a[k])/h,q=(b[k]-v)/g
+    return p*q<=0?0:3*(h+g)/((2*g+h)/p+(g+2*h)/q)
+  }))
+  return u=>{
+    let i=rows.length-2
+    while(i&&rows[i][0]>u)i--
+    const a=rows[i],b=rows[i+1],h=b[0]-a[0],t=min(1,max(0,(u-a[0])/h)),r=1-t
+    for(let k=1;k<a.length;k++)now[k]=r*r*((1+2*t)*a[k]+t*h*slopes[i][k])+t*t*((1+2*r)*b[k]-r*h*slopes[i+1][k])
+    return now
+  }
+}
+const upToContact=keyed(TRUNK),atContact=[...upToContact(.43)],justBefore=[...upToContact(.43-1e-5)]
+const fromContact=keyed(THROUGH,atContact.map((v,k)=>(v-justBefore[k])/1e-5))
+// A swing that hit something never gets past the finish.
+const FINISHED=.82
+const atFinish=[...fromContact(FINISHED)],beforeFinish=[...fromContact(FINISHED-1e-5)]
+const inPhase=rows=>rows.map(([at,...row])=>[swingSettle(at),...row])
+MISSED[0]=[.27,...atFinish.slice(1)]
+const fromFinish=keyed(inPhase(MISSED),atFinish.map((v,k)=>(v-beforeFinish[k])/1e-5))
+const hitterTrunk=swing=>swing<.43?upToContact(swing):swing>FINISHED?fromFinish(swing):fromContact(swing)
+// How far the hands stay from the arc of the barrel once the ball is gone:
+// both elbows give a little instead of locking, and the finish is up beside
+// the helmet, clear of the front shoulder.
+const GRIP=[
+  //      x    y    z
+  [.430,  .000,  .000,  .000],
+  [.480, -.142, -.042,  .003],
+  [.526, -.257, -.037,  .076],
+  [.569, -.248, -.033,  .157],
+  [.608, -.178, -.018,  .207],
+  [.677, -.095,  .029,  .169],
+  [.775, -.040,  .062,  .118],
+  [.820, -.022,  .069,  .119]
+]
+const hitterGrip=keyed(GRIP)
+
+// The handle and barrel share a single rigid frame, from the stance to the
+// finish at .82. It has a turn and a height of its own: the trunk moves under
+// it, and the barrel still crosses the exact aimed point at impact.
+function clubFrame(swing,shape,pos,dir) {
+  const {id,time,mirror,batAim,compact,flared,kick,style,motion,short}=shape
+  // Vary the ready stance by hitter. Settle the waggle during the stride.
+  const ready=1-smooth(swing,0,.18), gather=1-smooth(swing,.105,.285), calm=1-smooth(swing,0,.045)
+  const {sway,breath,roll:bat,tip}=fidget(id,time)
+  const loose=(compact?.35:1)*calm, waggle=loose*bat
+  const pulse=shape.pulse*max(calm,smooth(swing,.2,.31))
+  const open=style?0:ready*((id%3)-1), flare=flared?gather:0
+  const turn=smooth(swing,.19,.52), touch=smooth(swing,.213,.441), follow=smooth(swing,.43,.8)
+  const wrap=smooth(swing,.53,.785), load=sin(PI*smooth(swing,0,.37)), legs=smooth(swing,.132,.435)
+  const plane=smooth(swing,.31,.43)-smooth(swing,.43,.681)
+  const across=mirror*plane*min(1,max(-1,batAim?.[0]||0)), high=plane*min(1,max(-1,batAim?.[1]||0)), low=max(0,-high)
+  const yaw=1.61-.203*load+.77*turn+.99*follow+.34*wrap+.012*pulse-.085*open+.12*waggle+.145*flare
+  const y=.827+.003*pulse-.035*load+.009*touch-.012*follow-.11*low-(compact?.046:0)*gather
+  const z=.032+.073*load-.114*legs-.017*follow+.022*across
+  // For an outside pitch reach across the plate.
+  const side=-.234-.023*touch+.484*follow+.078*wrap+(flared?.047:kick?.012:0)*gather
   const extend=smooth(swing,.43,.53)-smooth(swing,.53,.704)
-  const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.025*wrap+.226*reset*(1-reset)+.044*reset+.15*waggle+(compact?.013*gather:0)
+  const front=.378+.039*load-.044*touch+.126*sin(PI*follow)+.025*wrap+.05*waggle+(compact?.013*gather:0)
     +extend*(.222-.162*low-.081*max(0,high))
   pos.set(cos(yaw)*side+sin(yaw)*front+.165*across,
-    y+.56-.403*touch+.418*follow+.038*wrap-.015*reset+.28*high+.156*low+(compact?-.074:kick?.036:0)*gather,
+    y+.56-.403*touch+.418*follow+.038*wrap+.28*high+.156*low+(compact?-.074:kick?.055:0)*gather,
     z-sin(yaw)*side+cos(yaw)*front-.022*across)
-  const sweep=smooth(swing,.2,.66)
-  const a=PI/2-.104+.098*open+waggle+.024*across+4.95*(sweep-.5)+1.03*follow+1.06*wrap+(2*PI-5.98)*reset
-  const level=1.13+.018*pulse-.062*open+waggle*.62-1.226*touch+1.07*follow-.42*wrap+.156*reset+.44*sin(PI*reset)+(compact?-.34:kick?.255:flared?-.16:0)*gather
+  // Right behind the ball both arms go out towards the pitcher with the barrel.
+  // Only then do the hands come up and around the front shoulder.
+  const swell=smooth(swing,.69,.81)*(1-(motion?.proud||0))
+  const through=smooth(swing,.44,.57)-smooth(swing,.6,.74), inside=smooth(swing,.43,.53)-smooth(swing,.6,.74)
+  const sweep=smooth(swing,.2,.66), over=smooth(swing,.54,.8)
+  const a=PI/2-.104+.098*open+waggle+.024*across+4.95*(sweep-.5)+1.03*follow+1.06*wrap-.5*through+.3*swell
+  const level=1.13-.42*swell+.018*pulse-.062*open+loose*tip-1.226*touch+1.07*follow-.42*wrap+(compact?-.34:kick?.255:flared?-.16:0)*gather
   const rise=-.052+.14*high-.046*low, run=.518+.135*across
   const elevation=level+Math.atan2(rise,run)-Math.atan2(-.052,.518)
   dir.set(sin(a)*cos(elevation),sin(elevation),cos(a)*cos(elevation))
+  // Hands in by the back shoulder, so that the front elbow stays bent. Past
+  // the hitting zone they go along with the body, up beside the helmet.
+  pos.x-=.03*swell+.05*inside+.01*gather+.026*over-.006*breath*calm
+  pos.y-=.05*swell-.02*breath*calm
+  pos.z+=.056*gather-.092*inside-.125*over+.02*sway*calm
+  if(swing>.43){
+    const off=hitterGrip(swing)
+    pos.x+=off[1];pos.y+=off[2];pos.z+=off[3]
+    if(short)pos.lerp(lane.set(0,1.3,-.08),short*smooth(swing,.43,.5))
+  }
+}
+// A missed swing carries on past the finish. The hands come down to the front
+// hip with the barrel up and outside the body and rest there while the feet are
+// busy. On the way back they set off first, low across the belt, and the barrel
+// comes after them up to the rear shoulder. The hands and the way the barrel
+// points, in the frame of the chest, by the second.
+const AFTER=inPhase([
+  [.27],
+  [.42,  .20, .47, .40,   .72, .67,-.15],
+  [.57,  .19, .31, .35,   .48, .87, .10],
+  [.72,  .19, .19, .34,   .57, .74, .36],
+  [.92,  .12, .21, .31,   .62, .56, .55],
+  [1.12, .05, .15, .33,   .60, .45, .66],
+  [1.27,-.09, .25, .33,   .34, .54, .77],
+  [1.38,-.18, .36, .33,   .02, .76, .65],
+  [1.51,-.23, .50, .30,  -.24, .90, .35],
+  [SETTLED]
+])
+// Through a list of hands and barrels without stopping at any of them.
+const passing=[]
+function glide(rows,u) {
+  let i=rows.length-2
+  while(i&&rows[i][0]>u)i--
+  const a=rows[i],b=rows[i+1],c=rows[i-1],d=rows[i+2],h=b[0]-a[0],t=(u-a[0])/h,r=1-t
+  for(let k=1;k<7;k++)passing[k]=r*r*((1+2*t)*a[k]+(c?t*h*(b[k]-c[k])/(b[0]-c[0]):0))+t*t*((1+2*r)*b[k]-(d?r*h*(d[k]-a[k])/(d[0]-a[0]):0))
+  return passing
+}
+// Off to first base the top hand lets go and the bat comes along: it finishes
+// its way round, hangs behind the shoulder for a moment, and only then does the
+// other hand let the barrel down outside the front hip and open. After a bunt
+// the barrel is still out in front and simply sinks. Seconds from the first
+// step, which is .19 after contact.
+export const dropAt=bunted=>bunted?.21:.3
+const LEAVING=.19, HELD=.08
+const wrapped=drop=>swingFinish(LEAVING+.08*(1-(1-min(1,drop/.16))**2))
+const LOWER=[
+  [HELD],
+  [.165,  .29, .51, .38,   .89, .24,-.40],
+  [.236,  .42, .25, .23,   .77,-.60,-.17],
+  [.3,    .46, .06, .13,   .46,-.88, .05]
+]
+const SINK=[
+  [0,     .08, .32, .34,  -.88, .15, .44],
+  [.07,   .23, .30, .33,  -.50,-.22, .80],
+  [.14,   .39, .22, .24,   .06,-.62, .74],
+  [.21,   .48, .15, .13,   .38,-.80, .42]
+]
+function clubAfter(swing,shape,pos,dir) {
+  const ends=(row,at,phase)=>{
+    clubFrame(at,shape,pos,dir)
+    const [,,chest,x,y,z,plate,catcher]=hitterTrunk(phase),c=cos(chest/57.3),n=sin(chest/57.3),up=pos.y-y
+    const dx=pos.x-x-up*sin(plate/57.3),dz=pos.z-z-up*sin(catcher/57.3)
+    row.splice(1,6,dx*c-dz*n,up,dx*n+dz*c,dir.x*c-dir.z*n,dir.y,dir.x*n+dir.z*c)
+  }
+  ends(AFTER[0],FINISHED,FINISHED);ends(AFTER.at(-1),.045*(shape.motion?.still||0),1)
+  const mix=glide(AFTER,swing), near=1-(shape.short||0)*(smooth(swing,.82,.84)-smooth(swing,.95,1))
+  const [,,chest,atX,y,atZ,plate,catcher]=hitterTrunk(swing),e=cos(chest/57.3),n=sin(chest/57.3)
+  const x=atX+mix[2]*sin(plate/57.3),z=atZ+mix[2]*sin(catcher/57.3)
+  const side=mix[1]*near, up=.49+(mix[2]-.49)*near, front=mix[3]*near
+  pos.set(x+side*e+front*n,y+up,z-side*n+front*e)
+  dir.set(mix[4]*e+mix[6]*n,mix[5],mix[6]*e-mix[4]*n).normalize()
+}
+
+
+// One swing phase fully determines the body and the club. The pose and the
+// swept barrel trail both sample it, so the trail never depends on frame rate.
+const swingState={yaw:0,hipYaw:0,look:0,nod:0,lean:0,roll:0,x:0,y:0,z:0}, swingShape={}, lane=new V()
+// Where the rear shoe goes after a miss: up, down, x, z, the way it points and
+// how high. It catches them in front of the plate, wide of the other one, comes
+// in under them and takes them back into the box. The front one follows it.
+const STEPS=inPhase([
+  [.27,   .52,  .430, -.225, 2.80, .09],
+  [.80,   .97,  .245, -.110, 2.40, .045],
+  [1.13, 1.38, -.055,  .385, 1.412, .07]
+]).map(([up,down,...row])=>[up,swingSettle(down),...row])
+const RETURNING=[1.16,1.4].map(swingSettle), HOMEWARD=[1.44,1.62].map(swingSettle)
+// When the elbows come down to the ribs and leave them, and the eyes come up.
+const TUCKING=[.28,1].map(swingSettle), LOOKING=[.5,1.2].map(swingSettle), RAISING=[1.15,1.7].map(swingSettle)
+// Where one of the hitter's shoes is: s is 1 for the front foot.
+function battingShoe(s,swing,{compact,flared,kick},idling,out) {
+  if(s>0) {
+    // Up while they coil, and down well before the hips open. From then on
+    // this shoe does not move, and the leg behind it straightens.
+    const back=smooth(swing,...HOMEWARD), step=smooth(swing,.13,.235)-back, gather=1-step
+    const lift=smooth(swing,.03,.15)*(1-smooth(swing,.16,.24))
+    out.x=.032-(flared?.156:0)*gather
+    out.y=.083+(compact?.042:kick?.29:.133)*lift+.055*sin(PI*back)
+    out.z=-.385-.09*step+.05*lift+(kick?.12*lift:compact?-.05*gather:0)
+    // It opens on its heel under hips that go on round after a miss.
+    out.yaw=2.018+.3*step+(flared?.24:0)*gather+.46*(smooth(swing,.82,.862)-smooth(swing,...RETURNING))
+    // The heel comes up a little whenever the weight is on the back leg, and
+    // the toes hang down from a leg in the air.
+    out.pitch=.34*lift+idling*min(.65,.4*smooth(waiting.sway,.1,.9)+.42*waiting.tap)
+    return
+  }
+  // The rear heel turns about the planted ball of the foot, on until the sole
+  // faces the catcher, and comes down slowly.
+  const pivot=smooth(swing,.225,.45), reach=pitch=>.127*cos(pitch), idle=idling*.42*smooth(-waiting.sway,.15,.95)
+  out.pitch=.8*pivot+.3*(smooth(swing,.43,.6)-smooth(swing,.7,.86))+idle
+  out.yaw=1.412+1.21*pivot
+  out.x=-.055+.127*sin(1.412)-reach(out.pitch)*sin(out.yaw)
+  out.y=.083
+  out.z=.385+.127*cos(1.412)-reach(out.pitch)*cos(out.yaw)-.04*smooth(swing,.45,.7)
+  // With nothing in the way it follows the bat round.
+  for(const [up,down,x,z,yaw,lift] of STEPS)if(swing>up) {
+    const u=min(1,(swing-up)/(down-up)),t=smooth(u,0,1)
+    out.x+=(x-out.x)*t;out.z+=(z-out.z)*t;out.yaw+=(yaw-out.yaw)*t
+    // Off the toes, over the ground and down on the whole sole.
+    out.pitch=out.pitch*(1-smooth(u,.2,.9))+.34*sin(PI*min(1,1.25*u))*(1-u)
+    out.y=.083+lift*sin(PI*u)
+  }
+  if(swing>FINISHED&&idle) {
+    const back=.127-reach(idle)
+    out.pitch+=idle;out.x+=back*sin(out.yaw);out.z+=back*cos(out.yaw)
+  }
+}
+const settledState={},readyClub=new V(),readyDir=new V()
+function swingFrame(swing,shape,out,pos,dir) {
+  const rest=shape.motion?.rest||0
+  if(rest>0&&swing>0){
+    // Out of the stride without a swing they come back up into the stance.
+    trunkFrame(swing,shape,out,pos,dir)
+    trunkFrame(0,shape,settledState,readyClub,readyDir)
+    for(const key in settledState)out[key]+=(settledState[key]-out[key])*rest
+    pos.lerp(readyClub,rest);dir.lerp(readyDir,rest).normalize()
+  }else trunkFrame(swing,shape,out,pos,dir)
+}
+function trunkFrame(swing,shape,out,pos,dir) {
+  const {id,time,mirror,batAim,compact,flared,kick,style,motion,avoid,withdraw}=shape
+  if(swing>FINISHED)clubAfter(swing,shape,pos,dir)
+  else clubFrame(swing,shape,pos,dir)
+  const ready=1-smooth(swing,0,.18)+smooth(swing,...RAISING)
+  const gather=1-smooth(swing,.105,.285)+smooth(swing,...RAISING)
+  // Between pitches they breathe, rock from foot to foot and roll the bat,
+  // each in a rhythm of their own.
+  const calm=waits(swing,motion?.still)
+  const {sway,breath,roll:bat,tap}=fidget(id,time)
+  const pulse=shape.pulse*max(calm,smooth(swing,.2,.31)-smooth(swing,.82,.9))
+  const open=style?0:ready*((id%3)-1), flare=flared?gather:0
+  const touch=smooth(swing,.213,.441)-smooth(swing,...LOOKING)
+  // The eyes go with the pitch to the bat and only then out to the field.
+  const seen=smooth(swing,.3,.43)-smooth(swing,...LOOKING), away=smooth(swing,.53,.82)-smooth(swing,...LOOKING)
+  const plane=smooth(swing,.31,.43)-smooth(swing,.43,.681)
+  const across=mirror*plane*min(1,max(-1,batAim?.[0]||0)), high=plane*min(1,max(-1,batAim?.[1]||0)), low=max(0,-high)
+  // Some coil more than others.
+  const coil=(smooth(swing,.045,.13)-smooth(swing,.24,.33))*(kick?6:compact?-5:flared?2:style?0:3*((id%3)-1))
+  const [,hips,chest,atX,atY,atZ,plate,catcher,brace]=hitterTrunk(swing)
+  let hipYaw=(hips-coil)/57.3-.12*open+.193*flare+.009*calm*pulse+(.1*sway+.07*tap)*calm
+  let yaw=(chest-coil)/57.3+.012*pulse-.085*open+.145*flare+.12*(compact?.35:1)*calm*bat
+  let look=2.91-1.02*seen+1.21*away-.16*across
+  let nod=.09+.12*touch+.22*seen-.37*away-.142*high-.055*(motion?.trackY||0)*(1-touch)
+  let x=atX+.119*across-.043*flare+(.008*pulse+.006*breath-.036*sway)*calm
+  let y=atY-.12*low-(compact?.046:0)*gather+(.003*pulse+.009*breath-.017*(sway<0?sway*sway:0)-.004-.008*tap)*calm
+  // Shorter legs sit as deep into the stride, to push up as far at contact.
+  if(shape.short)y-=.3*shape.short*smooth(swing,.12,.25)*(1-smooth(swing,.31,.43))
+  let z=atZ+.022*across+.06*sway*calm
+  // The spine leans the same way whatever the chest is turned to.
+  const toPlate=sin((plate+4*across+5*low)/57.3), toCatcher=sin(catcher/57.3)
+  let roll=-Math.asin(toPlate*cos(yaw)-toCatcher*sin(yaw))
+  let lean=Math.atan2(toPlate*sin(yaw)+toCatcher*cos(yaw),sqrt(1-toPlate*toPlate-toCatcher*toCatcher))
+  lean+=(.055*sway-.018*breath)*calm
+  roll-=.06*sway*calm
+  // The neck only goes so far, the eyes do the rest.
+  look=min(look,yaw+1.53)
   if(motion?.lowerBat){
     const u=motion.lowerBat
     y+=.052*u
@@ -986,6 +1281,17 @@ function swingFrame(swing,shape,out,pos,dir) {
     if(motion.retired)dir.lerp(lane.set(-.56,-.817,.126),u).normalize()
     else dir.lerp(lane.set(-.71,.12,.704),u).normalize()
   }
+  if(motion?.beaten>.6){
+    // The barrel sinks outside the front leg, the head goes down and the
+    // shoulders heave.
+    const u=smooth(motion.beaten,.6,1.35),heave=u*sin(2.6*(motion.beaten-.6)),rock=u*sin(1.4*(motion.beaten-.6))
+    y+=.009*heave-.02*u;x+=.012*rock;z-=.016*rock
+    lean+=.07*u-.02*heave
+    nod+=.3*u-.03*heave
+    const e=cos(yaw),n=sin(yaw),near=1-.7*(shape.short||0),side=.13*near,front=.3*near
+    pos.lerp(lane.set(x+side*e+front*n,y+.09+.012*heave,z-side*n+front*e),u)
+    dir.lerp(lane.set(.66*e+.4*n,-.63,.4*e-.66*n),u).normalize()
+  }
   if(avoid){
     // Get the hands, knob and chin out of the lane as one motion.
     // The lead shoulder turns toward the pitch while the hips pull back.
@@ -993,8 +1299,8 @@ function swingFrame(swing,shape,out,pos,dir) {
     y-=.086*avoid
     z+=.066*avoid
     lean+=.18*avoid
-    yaw-=.99*avoid
-    hipYaw-=.52*avoid
+    yaw-=.62*avoid
+    hipYaw-=.1*avoid
     roll+=.11*avoid
     look-=1.31*avoid
     nod+=.39*avoid
@@ -1003,7 +1309,7 @@ function swingFrame(swing,shape,out,pos,dir) {
     dir.lerp(lane.set(-.58,.787,.21),avoid).normalize()
   }
   out.yaw=yaw;out.hipYaw=hipYaw;out.look=look;out.nod=nod;out.lean=lean;out.roll=roll
-  out.x=x;out.y=y;out.z=z
+  out.x=x;out.y=y;out.z=z;out.brace=brace
 }
 
 // A short additive ribbon swept by the barrel through the hitting zone.
@@ -1099,13 +1405,13 @@ export function makePlayer(team,number) {
     side.shin.scale.set(build,1,build)
   }
   const twist=new THREE.Quaternion()
-  const origin=new V(),pole=new V(),barrel=new V(),elbowTuck=new V()
+  const origin=new V(),origin2=new V(),pole=new V(),barrel=new V(),elbowTuck=new V()
   // The walk to the box: what the bat is up to, and how the hand lies on it.
   const flair={},clasp=new THREE.Quaternion(),pinch=new THREE.Quaternion(),wrist=[0,0,0]
   // And after a home run: where the swing left it, in the chest's frame.
   const swung={hand:[0,0,0],barrel:[0,1,0]},clutch=new THREE.Quaternion()
   // Running: the trunk of this moment, each arm's bones and the leather's turn.
-  const trunk={},laid={},risen={},fold=new V(),seen=new V(),tilt=new THREE.Quaternion(),basis=new THREE.Matrix4()
+  const trunk={},laid={},risen={},away={x:0,z:0,side:1,yaw:0},skid={side:1,x:0,z:0,far:0,foot:0,s:3},fold=new V(),seen=new V(),tilt=new THREE.Quaternion(),basis=new THREE.Matrix4()
   for(const side of sides)Object.assign(side,{swing:0,elbow:new V(),fore:new V(),want:{x:0,y:0,z:0,yaw:0,pitch:0},shoe:{}})
   let clock=0,glance=0,nodding=0,over=0,sag=0
   // Which way round the body on show was drawn: -1 for a left-hander.
@@ -1130,6 +1436,12 @@ export function makePlayer(team,number) {
   }
   // A point on the chest, in the frame of the whole player.
   const chest=(x,y,z)=>origin.set(x,y,z).applyQuaternion(body.quaternion).add(body.position)
+  // How high the bag is under a shoe. Its sides run along the base paths.
+  const ledgeAt=(shoe,bag)=>{
+    const c=cos(root.rotation.y),n=sin(root.rotation.y),k=root.scale.y,flip=Math.sign(root.scale.x)*k
+    const x=root.position.x+c*flip*shoe.x+n*k*shoe.z-bag.x,z=root.position.z-n*flip*shoe.x+c*k*shoe.z-bag.z
+    return TOP/k*(1-smooth(max(abs(x+z),abs(x-z))*Math.SQRT1_2,EDGE-.05,EDGE+.05))
+  }
   // The camera can use this endpoint to keep the ball in hand until release.
   const releasePoint=new THREE.Object3D()
   const delivery=createDelivery()
@@ -1163,14 +1475,16 @@ export function makePlayer(team,number) {
     face.scale.set(mirror*headScale,headScale,headScale)
     // Off with the bat after a home run: it starts from where the swing left it.
     const strolling=pose==='swagger'
-    if(strolling&&previousPose!=='swagger'){
-      if(motion&&!motion.reset&&previousPose==='batter'){
+    const lowering=motion?.drop!=null&&!strolling&&!!motion.steps, holding=lowering&&motion.drop<dropAt(motion.bunted)
+    if(strolling&&previousPose!=='swagger'||lowering&&(previousPose==='batter'||previousPose==='bunt')){
+      if(motion&&!motion.reset&&(previousPose==='batter'||previousPose==='bunt')){
         undo.copy(body.quaternion).invert()
         clutch.copy(undo).multiply(club.quaternion)
         origin.subVectors(club.position,body.position).applyQuaternion(undo).toArray(swung.hand)
         origin.copy(up).applyQuaternion(clutch).toArray(swung.barrel)
       }else{
-        for(let i=0;i<3;i++){swung.hand[i]=FINISH.hand[i];swung.barrel[i]=FINISH.barrel[i]}
+        const [,...from]=lowering&&motion.bunted?SINK[0]:[0,...FINISH.hand,...FINISH.barrel]
+        for(let i=0;i<3;i++){swung.hand[i]=from[i];swung.barrel[i]=from[i+3]}
         clutch.setFromUnitVectors(up,origin.fromArray(swung.barrel).normalize())
       }
     }
@@ -1192,16 +1506,28 @@ export function makePlayer(team,number) {
         // Out of the follow-through, upright and hands to the front.
         previousPose==='throw'&&roaming?.3:
         pose==='jump'||pose==='dive'?.055:pose==='leap'?.08:
-        pose==='slide'?.17:group==='scoop'?.12:previousPose==='scoop'?.14:pose==='catch'?.085:pose==='act'?.11:pose==='getup'?.06:.145
+        pose==='slide'?.12:group==='scoop'?.12:previousPose==='scoop'?.14:pose==='catch'?.085:pose==='act'?.11:pose==='getup'?.06:.145
       transition={
         at:time,duration,hip:hips.position.clone(),body:body.quaternion.clone(),
         facing:face.quaternion.clone(),pelvis:hips.quaternion.clone(),glove:glove.quaternion.clone(),
         ends:sides.map(s=>({palm:s.palm.clone(),foot:s.foot.position.clone(),sole:s.foot.quaternion.clone()})),
+        // The feet turn to the bag at once. The hips and then the chest come
+        // round after them, once the bat has stopped.
+        unwinds:lowering&&!motion.bunted&&(!previousPose||previousPose==='batter'),heading:root.rotation.y,
       }
+    }
+    if(pose==='slide'&&previousPose!=='slide') {
+      // They go down off the shoe that is on the ground, or about to be, and
+      // shoot out the other one.
+      const [a,b]=steps?.feet??[],down=f=>f.mode==='down'
+      const push=!a||motion.reset?null:down(a)!==down(b)?down(a)?a:b:a.at.z>b.at.z?a:b
+      Object.assign(skid,{side:push?-push.side:motion?.slide?.side??1,x:root.position.x,z:root.position.z,foot:push?.at.z??-.1,far:0})
     }
     previousPose=group
     const weight=transition?1-smooth(time,transition.at,transition.at+transition.duration):0
-    if(!weight)transition=null
+    const since=transition?time-transition.at:0
+    const chestTurn=transition?.unwinds?1-smooth(since,.08,.36):weight, hipTurn=transition?.unwinds?1-smooth(since,.02,.28):weight
+    if(!weight&&!chestTurn)transition=null
     const bunting=pose==='bunt'
     const batting=pose==='batter'||pose==='swing'||bunting
     // Strolling to the plate with the bat on the shoulder, then showing off.
@@ -1221,8 +1547,17 @@ export function makePlayer(team,number) {
     // With both shoes off the ground the pose has those as well.
     const leaping=pose==='leap', acting=pose==='act'||leaping, act=acting?motion.act:null
     const rising=pose==='getup'
+    if(sliding) {
+      // Where the bag is from here, whatever the way the body follows its mark.
+      const {end,s=3,pop=0,flat=false}=motion?.slide??{},c=cos(root.rotation.y),n=sin(root.rotation.y),k=1/root.scale.y
+      const left=end?(n*(end.x-root.position.x)+c*(end.z-root.position.z))*k:0
+      skid.far=max(skid.far,left)
+      skid.s=s
+      slideAt({s,left,far:skid.far||4.5,bag:!flat,pop},risen)
+    }
     const attack=offense||batting||entering||sliding||rising||pose==='dive'
-    club.visible=batting||entering&&!gone
+    club.visible=batting||entering&&!gone||holding
+    api.loose=holding
     helmet.visible=attack&&!motion?.cap||catcher||!!motion?.mask
     hat.visible=!helmet.visible
     cage.visible=chestPad.visible=catcher||!!motion?.mask
@@ -1240,6 +1575,7 @@ export function makePlayer(team,number) {
     const jump=jumping?p:0, reachUp=smooth(jump,0,.48)
     const swing=pose==='swing'?p:0
     const avoid=batting&&!bunting?motion?.avoid||0:0
+    const rest=swing?motion?.rest||0:0, armed=swing*(1-rest)
     const withdraw=avoid?motion.withdraw||0:0
     const style=motion?.stance
     const compact=style==='compact',flared=style==='open',kick=style==='kick'
@@ -1273,13 +1609,13 @@ export function makePlayer(team,number) {
       l.copy(club.position).addScaledVector(barrel,-.046)
       r.copy(club.position).addScaledVector(barrel,.251)
     } else if(batting) {
-      Object.assign(swingShape,{id,time,pulse,mirror,batAim,compact,flared,kick,style,motion,avoid,withdraw})
+      Object.assign(swingShape,{id,time,pulse,mirror,batAim,compact,flared,kick,style,motion,avoid,withdraw,short:api.short})
       swingFrame(swing,swingShape,swingState,club.position,barrel)
       ;({yaw,hipYaw,look,nod,lean,roll,x,y,z}=swingState)
       if(motion?.proud){
         // They stay in the finish and watch it go: tall, over the front leg.
         const u=motion.proud
-        y+=.038*u;z-=.062*u;lean-=.125*u;roll*=1-.5*u
+        y+=.093*u;z-=.062*u;lean-=.225*u;roll*=1-.5*u
         club.position.y+=.012*u;club.position.z-=.062*u
       }
       club.quaternion.setFromUnitVectors(up,barrel)
@@ -1351,10 +1687,11 @@ export function makePlayer(team,number) {
       yaw=act.yaw;hipYaw=act.hip;lean=act.lean;roll=act.roll
       nod=act.nod;look=act.look;stance=act.stance
     } else if(rising) {
+      const {side:d}=skid
       riseAt(p,risen)
-      y=risen.y;z=risen.z;lean=risen.lean;yaw=risen.yaw;hipYaw=.5*risen.yaw;roll=risen.roll;nod=risen.nod
-      l.set(risen.lx,risen.ly,risen.lz)
-      r.set(risen.rx,risen.ry,risen.rz)
+      y=risen.y;z=risen.z;lean=risen.lean;yaw=d*risen.yaw;hipYaw=.5*yaw;roll=d*risen.roll;nod=risen.nod
+      ;(d>0?l:r).set(d*risen.lx,risen.ly,risen.lz)
+      ;(d>0?r:l).set(d*risen.rx,risen.ry,risen.rz)
     } else if(diving) {
       // A runner reaches the bag with both hands.
       y=.881-.69*dive
@@ -1366,14 +1703,10 @@ export function makePlayer(team,number) {
       l.set(.239,height,forward)
       r.set(-.235,height+.019,forward-.068)
     } else if(sliding) {
-      // The sole of the lead shoe comes to rest against the bag.
-      y=.149
-      lean=-1.047
-      roll=-.184
-      z=-.72
-      l.set(.421,.101,-1.235)
-      r.set(-.482,.534,-.773)
-      nod=-.108
+      const {side:d}=skid
+      y=risen.y;z=risen.z;lean=risen.lean;yaw=d*risen.yaw;hipYaw=d*risen.hip;roll=d*risen.roll;nod=risen.nod
+      ;(d>0?l:r).set(d*risen.lx,risen.ly,risen.lz)
+      ;(d>0?r:l).set(d*risen.rx,risen.ry,risen.rz)
     } else if(catcher) {
       const rise=motion?.rise||0
       stance=.341
@@ -1487,6 +1820,8 @@ export function makePlayer(team,number) {
     const near=(acting?act.near:motion?.near)||0
     const w=steps?(roaming?path.weight:0):throwing?0:gait
     const g=steps?path.gait:jog, phase=steps?path.phase:stride/(2*PI)
+    // Out of a start the whole body falls forward and they run to catch it.
+    const flat=roaming&&steps?path.dash*w:0, forward=roaming&&steps?FALL*path.low+api.bow*flat:0
     let list=0
     if(w) {
       trunkAt(g,phase,trunk)
@@ -1495,6 +1830,7 @@ export function makePlayer(team,number) {
       x+=(trunk.x-x)*k
       z*=1-k
       lean+=(trunk.lean-lean)*k
+      y-=api.squat*flat
       yaw+=(trunk.yaw-yaw)*k
       hipYaw+=(trunk.hipYaw-hipYaw)*w
       list=trunk.list*w
@@ -1508,12 +1844,39 @@ export function makePlayer(team,number) {
     if(planted&&!throwing) {
       // Lean into a start, sit back to stop and bank through a turn. The
       // pelvis opens towards the run before the shoulders do.
-      const sit=max(0,-path.push),loose=scoop?1-.75*near:1
-      lean+=(.22*max(0,path.push)-.3*sit)*loose
+      const sit=max(0,-path.push),loose=(scoop?1-.75*near:1)*(1+.7*path.cut)
+      lean+=(.22*max(0,path.push)*(1-path.dash)-.3*sit)*loose
       roll-=.21*path.bank*loose
       hipYaw+=path.turn*loose
       yaw+=.3*path.turn*loose
-      y-=.075*sit*loose
+      if(path.chest){
+        // Half open to the ball, and the hands go where the chest goes.
+        const c=cos(path.chest),n=sin(path.chest)
+        yaw+=path.chest;glove.rotation.y+=path.chest
+        for(const palm of [l,r])palm.set(x+(palm.x-x)*c+(palm.z-z)*n,palm.y,z+(palm.z-z)*c-(palm.x-x)*n)
+      }
+      y-=.075*sit*loose+.1*path.cut
+    }
+    // Off the bag they sit down low between two wide shoes along the base line,
+    // with the chest to the mound and the hands loose ahead of the knees.
+    const off=pose==='idle'&&motion?.lead||null,low=off?.w||0
+    if(off) {
+      const c=cos(root.rotation.y),n=sin(root.rotation.y),{dx,dz}=off
+      away.x=mirror*(c*dx-n*dz);away.z=n*dx+c*dz
+      away.side=away.x<0?-1:1
+      away.yaw=Math.atan2(-away.z*away.side,abs(away.x))
+      // The weight goes from one leg to the other, for everybody at their own pace.
+      const beat=2.6+.23*(id%5),shift=.03*sin(beat*time+id)+.012*sin(1.7*beat*time+2*id),dip=.008*sin(2*beat*time+id)
+      const along=(.14*(1-low)+low*(shift+.045*off.armed))*(1-w)
+      const chest=wrapAngle(Math.atan2(mirror*(c*off.mx-n*off.mz),n*off.mx+c*off.mz))
+      y+=(.796-.036*off.armed+dip-y)*low
+      z+=(-.17-z)*low
+      x+=away.x*along;z+=away.z*along
+      lean+=(max(.2,.8+.14*(path?.low||0)-forward)-lean)*low
+      yaw+=(max(-.7,min(.7,chest))-yaw)*off.still
+      hipYaw+=(.6*away.yaw+.25*max(-.7,min(.7,chest))-hipYaw)*off.still*(1-w)
+      roll*=1-low;list*=1-low
+      l.lerp(origin.set(.23,y-.2,z+.47),low);r.lerp(origin2.set(-.23,y-.2,z+.47),low)
     }
     if(entering) {
       // The bat pulls at whoever swings it, in mid-stride too.
@@ -1563,6 +1926,11 @@ export function makePlayer(team,number) {
         want.z=acting?(s>0?act.ahead:-.7*act.ahead):0
         want.pitch=0
         want.yaw=s*(.18+(acting&&s<0?1.2*act.ahead:0))
+        if(off) {
+          // One shoe on the bag to begin with, and both of them clear of it later.
+          const far=s===away.side?.385:-.385*low
+          want.x=away.x*far;want.z=away.z*far;want.yaw=away.yaw+s*(.18+.12*low)
+        }
         if(scoop) {
           // With the ball out of the dirt the shoes are free to follow the body.
           const down=bent.down*(1-smooth(scoop.t,.12,.3))
@@ -1582,6 +1950,7 @@ export function makePlayer(team,number) {
         if(gait>.99&&shoe.down)roofed=min(roofed,roof(shoe,s,x,z,hipYaw))
       }
     }
+    if(motion?.bag&&planted&&!throwing){const up=min(...sides.map(({shoe})=>ledgeAt(shoe,motion.bag)));y+=up;roofed+=up}
     // They sink with a shoe that stays behind, and take a push to rise again.
     const sink=v=>{
       const low=min(.17,max(0,v-roofed))
@@ -1589,7 +1958,7 @@ export function makePlayer(team,number) {
     }
     if(!transition||throwing)y=sink(y)
     hips.position.set(x,y,z)
-    hips.rotation.set(fieldDive?laid.tilt:lean*(.31+.69*dive)+tuck,hipYaw,roll*.26+list+tilted,'YXZ')
+    hips.rotation.set(fieldDive?laid.tilt:lean*(.31+.69*dive+(sliding?.42*smooth(skid.s,1,2.6)*(1-smooth(motion?.slide?.pop||0,0,.3)):rising?.42*(1-smooth(p,0,.3)):0))+tuck,hipYaw,roll*.26+list+tilted,'YXZ')
     body.position.copy(hips.position)
     body.rotation.set(lean,yaw,roll,'YXZ')
     // In the air the chest opens towards home, where the ball comes from.
@@ -1600,8 +1969,16 @@ export function makePlayer(team,number) {
       body.position.lerp(transition.hip,weight)
       body.position.y=sink(body.position.y)
       hips.position.copy(body.position)
-      body.quaternion.slerp(transition.body,weight)
-      hips.quaternion.slerp(transition.pelvis,weight)
+      if(transition.unwinds)tilt.setFromAxisAngle(up,reflected*wrapAngle(transition.heading-root.rotation.y))
+      else tilt.identity()
+      body.quaternion.slerp(undo.copy(tilt).multiply(transition.body),chestTurn)
+      hips.quaternion.slerp(undo.copy(tilt).multiply(transition.pelvis),hipTurn)
+    }
+    if(forward) {
+      // The way they run, wherever the chest still points.
+      body.quaternion.premultiply(tilt.setFromAxisAngle(crossAxis,forward))
+      hips.quaternion.premultiply(tilt.setFromAxisAngle(crossAxis,.6*forward))
+      nod+=.6*forward
     }
     if(throwing)sides.forEach(({side:s,palm,elbow,fore},i)=>{
       elbow.copy(sling.arms[i][0]).applyQuaternion(body.quaternion)
@@ -1612,15 +1989,17 @@ export function makePlayer(team,number) {
       l.fromArray(act.l).applyQuaternion(body.quaternion).add(body.position)
       r.fromArray(act.r).applyQuaternion(body.quaternion).add(body.position)
     }
+    // Shorter arms swing a smaller circle, or the elbows open out.
+    const bone=.326*(1-api.short*flat)
     for(const side of sides) {
       const {side:s,palm,elbow,fore}=side
-      const free=side.swing=entering&&s<0?strolling?w*(.2+.8*g.straight)*flair.loose:0:w*(.2+.8*g.straight)*(1-(s>0||scoop?near:acting?act.both:.7*near))*(1-(s===slapping?1:.35)*raised)
+      const free=side.swing=entering&&s<0?strolling?w*(.2+.8*g.straight)*flair.loose:0:w*(1-.85*low*(off?.still??0))*(.2+.8*g.straight)*(1-(s>0||scoop?near:acting?act.both:.7*near))*(1-(s===slapping?1:.35)*raised)
       if(!free)continue
-      armAt(g,s,trunk.arm,s>0&&!attack,lean,elbow,fore)
+      armAt(g,s,trunk.arm,s>0&&!attack,lean+forward,elbow,fore)
       elbow.applyQuaternion(body.quaternion)
       fore.applyQuaternion(body.quaternion)
       palm.lerp(origin.set(s*shoulder,.49,0).applyQuaternion(body.quaternion).add(body.position)
-        .addScaledVector(elbow,.326).addScaledVector(fore,.326),free)
+        .addScaledVector(elbow,bone).addScaledVector(fore,bone),free)
     }
     if(entering) {
       // The bat goes where the chest goes. The hand holds on to it, except
@@ -1672,8 +2051,25 @@ export function makePlayer(team,number) {
       ;(slapping<0?r:l).lerp(seen.set(mirror*(c*dx-n*dz)*k,(five.z-root.position.y)*k,(n*dx+c*dz)*k),raised)
     }
     if(transition&&!batting&&!throwing) {
-      if(!strolling)r.lerp(transition.ends[0].palm,weight)
+      if(!strolling&&!transition.unwinds)r.lerp(transition.ends[0].palm,weight)
       l.lerp(transition.ends[1].palm,weight)
+    }
+    if(lowering) {
+      const {bunted}=motion,end=dropAt(bunted),drop=min(end,max(0,motion.drop)),own=smooth(motion.drop,end,end+.16)
+      if(bunted)letDown(SINK,swung.hand,swung.barrel,drop)
+      else{
+        Object.assign(swingShape,{id,time,pulse,mirror,batAim:null,motion,avoid:0,withdraw:0,short:api.short})
+        swingFrame(wrapped(drop),swingShape,swingState,club.position,barrel)
+        undo.setFromEuler(angle.set(swingState.lean,swingState.yaw,swingState.roll,'YXZ')).invert()
+        club.position.sub(origin.set(swingState.x,swingState.y,swingState.z)).applyQuaternion(undo)
+        barrel.applyQuaternion(undo)
+        if(drop>HELD)letDown(LOWER,club.position.toArray(),barrel.toArray(),drop)
+      }
+      club.position.applyQuaternion(body.quaternion).add(body.position)
+      barrel.normalize().applyQuaternion(body.quaternion)
+      club.quaternion.setFromUnitVectors(up,barrel)
+      l.lerp(origin.copy(club.position).addScaledVector(barrel,-.046),1-own)
+      if(transition?.unwinds)r.lerp(origin.copy(club.position).addScaledVector(barrel,.046),1-smooth(drop,.04,.2))
     }
     if(pitching){
       const {arm,glove:mitt,phase}=action
@@ -1711,7 +2107,7 @@ export function makePlayer(team,number) {
     face.position.set(0,.749,.037).applyQuaternion(body.quaternion).add(body.position)
     // Fielders, runners and the catcher track the ball within the neck's range.
     const gaze=motion?.gaze
-    const watch=!gaze?0:pose==='ready'||catching||catcher?1:acting?act.eyes:strolling?1:batting?motion?.proud||0:pose==='idle'?(1-(offense?.65:0)*w)*(1-plant)*(1-(dodge?.down||0)):0
+    const watch=!gaze?0:pose==='ready'||catching||catcher?1:acting?act.eyes:strolling?1:batting?motion?.proud||0:pose==='idle'?(1-(offense?.65+.3*(path?.dash||0):0)*w)*(1-plant)*(1-(dodge?.down||0)):0
     if(watch) {
       const c=cos(root.rotation.y),n=sin(root.rotation.y),k=1/root.scale.y
       const wx=gaze.x-root.position.x,wz=gaze.z-root.position.z
@@ -1740,6 +2136,10 @@ export function makePlayer(team,number) {
     shade.position.z=pitching?z:-.62*dive
     for(const {side:s,upper,lower,palm,hand,battingGlove,thigh,shin,foot,underfoot,shoe,swing:free,elbow} of sides) {
       origin.set(s*shoulder,.49,0).applyQuaternion(body.quaternion).add(body.position)
+      // Both arms stay the way the swing left them until the hand lets go of
+      // the bat, or lets it down.
+      const held=!transition?.unwinds||!lowering?0:1-(s>0?smooth(motion.drop,.1,.25):smooth(motion.drop,.04,.28))
+      if(held)reachOut(origin,palm,s,held)
       if(!batting && !(pitching&&s<0) && !(entering&&s<0&&!gone) && origin.distanceTo(palm)>.649)palm.sub(origin).setLength(.649).add(origin)
       if(hand){
         hand.visible=!attack&&!pitching
@@ -1759,8 +2159,11 @@ export function makePlayer(team,number) {
         else pole.set(.57+.05*u,-1.23+.42*u,1.25-1.98*u)
         pole.applyQuaternion(body.quaternion)
       }
+      if(held)pole.lerp((s>0?elbowTuck.set(.53,-1.29,1.25):elbowTuck.set(-.2,.59,.85)).applyQuaternion(body.quaternion),held)
       if(free)pole.lerp(elbow,free)
       if(diving)pole.lerp(elbowTuck.set(s,.114,-.41),fieldDive?dive:1)
+      // The elbow of the hand on the dirt stays clear of it.
+      if((sliding||rising)&&s!==skid.side)pole.lerp(elbowTuck.set(s*.55,.25,-.75),sliding?smooth(skid.s,1.2,2.3)*(1-smooth(motion?.slide?.pop||0,.1,.5)):1-smooth(p,.1,.5))
       // Two fingers to the brim with the elbow in front, not a salute.
       const brim=s<0?tip:0
       if(brim)pole.lerp(elbowTuck.set(s*.46,-.82,.62).applyQuaternion(body.quaternion),brim)
@@ -1768,16 +2171,17 @@ export function makePlayer(team,number) {
         if(!bunting){
           // The reaching shoulder blade slides around the ribs. Leaving
           // the shoulder fixed would lock the elbow on a low away pitch.
-          const reach=smooth(origin.distanceTo(palm),.48,.71)
-          origin.addScaledVector(pole.set(-s*.042,-.007,.084).applyQuaternion(body.quaternion),reach)
+          reachOut(origin,palm,s,1)
         }
         // Elbow bend planes travel with the chest. Opening them outward
         // prevents an elbow flipping inside the jersey as the bat passes.
-        const finish=smooth(swing,.40,.56)-smooth(swing,.78,.974)
-        const lead=smooth(swing,.06,.29)-smooth(swing,.379,.49)
-        const cock=bunting?0:1-smooth(swing,.18,.362)+smooth(swing,.86,1)
+        const finish=smooth(armed,.40,.56)-smooth(armed,.78,.974)
+        const lead=smooth(armed,.06,.29)-smooth(armed,.379,.49)
+        const cock=bunting?0:1-smooth(armed,.18,.362)+smooth(armed,...RAISING), low=smooth(armed,...TUCKING)-smooth(armed,...RAISING)
         if(s>0)pole.set(.84-.31*finish,-.79+1.07*lead-.5*finish,1.25)
-        else pole.set(-.84+.64*finish,-.64+1.23*finish+.58*cock,.43+.42*finish)
+        else pole.set(-.84+.64*finish,-.64+1.23*finish+.95*cock,.43+.42*finish)
+        // Hands low after a miss: the elbows hang by the ribs.
+        if(low>0)pole.lerp(elbowTuck.set(.75*s,-1,s>0?.5:.12),low)
         if(avoid)pole.lerp(elbowTuck.set(.72*s,-1,.23),avoid)
         pole.applyQuaternion(body.quaternion)
       }
@@ -1792,6 +2196,12 @@ export function makePlayer(team,number) {
           pole.lerp(elbowTuck.set(1,-.72,-.39).applyQuaternion(body.quaternion),smooth(action.phase,.55,.718))
         }
         limb(upper,lower,origin,palm,pole,.326)
+        if(sliding||rising){
+          // The fingers reach past the palm the way the forearm points. They
+          // brush the dirt, they do not dig into it.
+          const deep=.05-palm.y+.14*max(0,lower.position.y-palm.y)/.326
+          if(deep>0){palm.y+=deep;limb(upper,lower,origin,palm,pole,.326)}
+        }
       }
       if(s>0&&api.pinch){
         // Palm to the chest for the sleeve, whichever way the forearm comes.
@@ -1807,33 +2217,22 @@ export function makePlayer(team,number) {
         battingGlove.quaternion.copy(club.quaternion).multiply(twist.setFromAxisAngle(up,turn))
       }
 
-      let footYaw=s*.18,toe=0
+      let footYaw=s*.18,toe=0,stay=0,over=0
       foot.position.set(s*stance,.083,0)
       if(bunting) {
         foot.position.set(s>0?.074:-.102,.083,-s*.333)
         footYaw=s>0?2.79:2.04
       } else if(batting) {
-        const reset=smooth(swing,.82,1)
-        const step=smooth(swing,.082,.316)-reset
-        const pivot=smooth(swing,.203,.62)-reset
-        if(s>0) {
-          // Plant the lead foot before contact and lift it again to reset.
-          const strideLift=sin(PI*smooth(swing,0,.317))
-          const gather=1-step
-          const height=compact?.042:kick?.312:.133
-          foot.position.set(.032-(flared?.156:0)*gather,
-            .083+height*strideLift+.047*sin(PI*reset),
-            -.358-.105*step+(kick?.155*strideLift:compact?-.065*gather:0))
-          footYaw=2.018+.49*step+(flared?.24:0)*gather
-          if(kick)toe=.31*strideLift
-        } else {
-          // The rear heel turns about the planted ball of the foot.
-          toe=.58*pivot
-          footYaw=1.412+1.21*pivot
-          const reach=.127*cos(toe)
-          foot.position.set(-.055+.127*sin(1.412)-reach*sin(footYaw),.083,
-            .358+.127*cos(1.412)-reach*cos(footYaw))
+        battingShoe(s,swing,swingShape,avoid?0:waits(swing,motion?.still),plan)
+        if(rest){
+          // Nothing to swing at. The front foot is down already and goes back.
+          const {x,y,z,yaw,pitch}=plan,back=s>0?smooth(rest,.05,.75):smooth(rest,.35,1)
+          battingShoe(s,0,swingShape,0,plan)
+          for(const [key,from] of [['x',x],['y',y],['z',z],['yaw',yaw],['pitch',pitch]])plan[key]=from+(plan[key]-from)*back
+          if(s>0)plan.y+=.05*sin(PI*back)
         }
+        foot.position.set(plan.x,plan.y,plan.z)
+        footYaw=plan.yaw;toe=plan.pitch
         if(avoid){
           // Plant the back foot first, then pick up the exposed front leg.
           const stepBack=s>0?smooth(avoid,.08,.96):smooth(avoid,0,.73)
@@ -1860,8 +2259,17 @@ export function makePlayer(team,number) {
         foot.position.z=(s*.177-.098)*reachUp
         toe=.38*reachUp
       } else if(sliding) {
-        foot.position.set(s*.141,.112,s>0?.127:-.317)
-        toe=-1.24
+        const {side:d}=skid,front=s===d
+        if(front){foot.position.set(d*risen.fx,risen.fy,risen.fz);toe=risen.fp;footYaw=s*.05}
+        else {
+          foot.position.set(d*risen.bx,risen.by,risen.bz);toe=risen.bp;footYaw=d*risen.by_;over=d*risen.br
+          // It stays where it came down until the body has gone past it.
+          stay=steps?1-smooth(skid.s,.55,1):0
+          if(stay) {
+            const gone=Math.hypot(root.position.x-skid.x,root.position.z-skid.z)/root.scale.y,back=max(-.72,skid.foot-gone)
+            foot.position.z+=(back-foot.position.z)*stay
+          }
+        }
       } else if(pitching){
         const shoe=s>0?action.front:action.back
         foot.position.set(shoe[0],.083+shoe[1],shoe[2])
@@ -1871,13 +2279,14 @@ export function makePlayer(team,number) {
         foot.position.set(plan.x,plan.y,plan.z)
         toe=plan.pitch;footYaw=plan.yaw
       } else if(rising) {
-        if(s>0)foot.position.set(risen.fx,risen.fy,risen.fz)
-        else foot.position.set(risen.bx,risen.by,risen.bz)
-        toe=s>0?risen.fp:risen.bp
+        const {side:d}=skid
+        if(s===d)foot.position.set(d*risen.fx,risen.fy,risen.fz)
+        else{foot.position.set(d*risen.bx,risen.by,risen.bz);footYaw=d*risen.by_;over=d*risen.br}
+        toe=s===d?risen.fp:risen.bp
       }
       // Shoes that remember their place know how far they are off the
       // ground. For the others the heel or the toes lift the ankle.
-      let raise=fieldDive||leaping||throwing?0:1
+      let raise=fieldDive||leaping||throwing||sliding||rising?0:1
       if(planted) {
         foot.position.copy(shoe)
         toe=shoe.pitch
@@ -1897,28 +2306,43 @@ export function makePlayer(team,number) {
         raise+=(1-raise)*plant
       }
       foot.position.y+=raise*sin(abs(toe))*(toe>0?.152:.039)
-      foot.rotation.set(toe,footYaw,0,'YXZ')
+      foot.rotation.set(toe,footYaw,over,'YXZ')
       if(transition&&!planted){
         const prior=transition.ends[s>0?1:0]
+        // Only how far back it is belongs to the ground, it still has to come down.
+        const {z}=foot.position
         foot.position.lerp(prior.foot,weight)
+        if(stay)foot.position.z+=(z-foot.position.z)*stay
         foot.quaternion.slerp(prior.sole,weight)
       }
       if(steps&&!planted)steps.place(s,Object.assign(shoe,{x:foot.position.x,y:foot.position.y,z:foot.position.z,yaw:footYaw,pitch:toe}),y,true)
-      const contactWeight=max(0,1-3.7*(foot.position.y-.084))
+      // The bag is there to be stood on.
+      const ledge=motion?.bag&&!diving?ledgeAt(foot.position,motion.bag):0
+      if(ledge)foot.position.y=max(foot.position.y,ledge+(foot.position.y-.083)*.5+.083)
+      const contactWeight=max(0,1-3.7*(foot.position.y-ledge-.084))
       underfoot.visible=contactWeight>.04
-      underfoot.position.set(foot.position.x+sin(footYaw)*.066,.019,foot.position.z+cos(footYaw)*.066)
+      underfoot.position.set(foot.position.x+sin(footYaw)*.066,.019+ledge,foot.position.z+cos(footYaw)*.066)
       underfoot.rotation.y=footYaw
       underfoot.scale.set(.186*contactWeight,1,.317*contactWeight)
       origin.set(s*.093,-.004,0).applyQuaternion(hips.quaternion).add(hips.position)
       // Never stretch a leg for a shoe that has been left behind.
       if((planted||gait||throwing)&&origin.distanceTo(foot.position)>.8755)foot.position.sub(origin).setLength(.8755).add(origin)
-      // Knees point where the hips do, and barely apart on the run.
+      // Knees point where the hips do, and barely apart on the run. Into a slide
+      // they only come up once the shoe behind them has swung through.
       const apart=s*(catcher?.98:.19-.13*w+(scoop?.42*bent.down:0))
-      pole.set(sin(hipYaw)+apart*(w?cos(hipYaw):1),sliding?1:rising?1-smooth(p,.1,.6):0,cos(hipYaw)-(w?apart*sin(hipYaw):0))
+      // Off the run they go with the toes of a shoe that is turned in or out.
+      const along=planted&&!throwing?hipYaw+.65*(1-path.dash)*wrapAngle(footYaw-s*(.18-.11*w)-hipYaw):hipYaw
+      pole.set(sin(along)+apart*(w?cos(along):1),0,cos(along)-(w?apart*sin(along):0))
       if(pitching){
         const angle=(s>0?action.front:action.back)[5]
         const down=smooth(action.phase,.56,.78)*(1-smooth(action.phase,.88,1))
         pole.set(sin(angle),s>0?action.front[1]*1.77:-.86*down,cos(angle))
+      }
+      if(sliding||rising) {
+        // The front knee points up, the other one lies out to the side.
+        const open=rising?1-smooth(p,.1,.5):risen.out
+        if(s===skid.side)pole.set(s*.12,1,.35).lerp(origin2.set(s*.12,.15,1),sliding?1-smooth(skid.s,.6,1.8):smooth(p,.3,.7))
+        else pole.set(s*(.12+.85*open),.05*(1-open),1-.25*open)
       }
       if(throwing){
         // Half way between the hips and the toes.
@@ -1927,7 +2351,7 @@ export function makePlayer(team,number) {
       }
       if(fieldDive)pole.set(s*.2,-laid.prone,1.05-laid.prone)
       else if(diving)pole.set(s*(.19+.62*dive),-.75*dive,1-dive)
-      limb(thigh,shin,origin,foot.position,pole,.438,fieldDive?.075:-9,s)
+      limb(thigh,shin,origin,foot.position,pole,.438,fieldDive?.075:sliding||rising?.085:-9,s)
     }
     glove.position.copy(l)
     // On the run the mitt rides the forearm with its pocket turned inwards.
@@ -1949,8 +2373,10 @@ export function makePlayer(team,number) {
     if(transition)glove.quaternion.slerp(transition.glove,weight)
     // The realistic body straightens a standing leg. Leave it alone on the
     // run and on the ground, where the knees should stay bent.
-    const settled=fieldDive||leaping?0:(1-w)*(pose==='ready'?.5:throwing?.35:scoop?1-bent.down:1)
-    api.stand=dt>0?settled+(api.stand-settled)*exp(-dt*12):settled
+    // Down on the dirt it would only lift the seat off it.
+    const prone=sliding?(1-smooth(motion?.slide?.pop||0,.45,1)):rising?1-smooth(p,.55,1):0
+    const settled=fieldDive||leaping?0:(1-prone)*(1-w)*(pose==='ready'?.5:throwing?.35:scoop?1-bent.down:batting&&!bunting?max(motion?.lowerBat||0,motion?.proud||0,swing?swingState.brace:0):1-low)
+    api.stand=dt>0&&!swing&&!prone?settled+(api.stand-settled)*exp(-dt*12):settled
     api.inward=w
     api.pelvis=treading?hipYaw:null
     releasePoint.position.copy(fieldDive?l:r)
@@ -2004,9 +2430,18 @@ export function makePlayer(team,number) {
     for(const point of [hips.position,body.position,club.position,...sides.flatMap(s=>[s.palm,s.foot.position,s.upper.position,s.lower.position])])point.applyQuaternion(tilt).add(origin)
     for(const part of [hips,body,face,glove,club,...sides.map(s=>s.foot)])part.quaternion.premultiply(tilt)
   }
+  // The bat on its way down, seen from the chest.
+  function letDown(rows,hand,to,drop) {
+    const at=glide([[rows[0][0],...hand,...to],...rows.slice(1)],drop)
+    club.position.set(at[1],at[2],at[3]);barrel.set(at[4],at[5],at[6])
+  }
+  const lastOfDrop=bunted=>{
+    const [from,to]=[1/60,0].map(u=>{const at=glide(bunted?SINK:LOWER,dropAt(bunted)-u);return {hand:at.slice(1,4),barrel:at.slice(4,7)}})
+    return {span:1/60,from,to}
+  }
   // The bat on the field as it leaves the hand, and how it is moving by then.
-  function release(kind) {
-    const {span,from,to}=lastTouch(kind)
+  function release(kind,bunted) {
+    const {span,from,to}=kind==null?lastOfDrop(bunted):lastTouch(kind)
     root.updateWorldMatrix(true,false)
     const out=([x,y,z])=>root.localToWorld(new V(x,y,z).applyQuaternion(body.quaternion).add(body.position))
     const at=out(to.hand),v=at.clone().sub(out(from.hand)).divideScalar(span)
@@ -2018,7 +2453,11 @@ export function makePlayer(team,number) {
     club.matrixWorld.decompose(origin,q,pole)
     return {at:at.toArray(),v:v.toArray(),w:w.toArray(),q:q.toArray()}
   }
-  const api={root,update,rest:REST,clasp:null,stance,reseat,uniformFor,stand:1,inward:0,pelvis:null,releasePoint,release,body,hips,face,helmet,club,glove,sides,build,shoulder,hollow,trail:0,streak:[1,.9,.7],detail,get grip(){return grip?.hand},get guarded(){return cage.visible}}
+  function reachOut(origin,palm,s,amount) {
+    const reach=amount*smooth(origin.distanceTo(palm),.48,.71)
+    origin.addScaledVector(pole.set(-s*.042,-.007,.084).applyQuaternion(body.quaternion),reach)
+  }
+  const api={root,update,rest:REST,clasp:null,stance,reseat,uniformFor,stand:1,inward:0,short:0,squat:0,bow:0,loose:false,pelvis:null,releasePoint,release,body,hips,face,helmet,club,glove,sides,build,shoulder,hollow,trail:0,streak:[1,.9,.7],detail,get grip(){return grip?.hand},get guarded(){return cage.visible}}
   update()
   return api
 }
@@ -2194,13 +2633,15 @@ export function makeUmpire(base){
     }
     const lean=.07+crouch*.37+(gait?(trunk.lean-.07)*gait+.15*path.push:0)
     body.position.set(0,y,z)
-    body.rotation.set(lean,trunk.yaw*gait-(kind==='strike'?.38:0)*call,0,'YXZ')
+    const open=path?.chest||0
+    body.rotation.set(lean,trunk.yaw*gait+open-(kind==='strike'?.38:0)*call,0,'YXZ')
     face.position.set(0,.751,.034).applyQuaternion(body.quaternion).add(body.position)
     face.rotation.set(.041+crouch*(plate?-.07:.12),turn,0,'YXZ')
     shade.scale.set(.55,1,.37)
     if(cage)cage.visible=plate
     for(const {side:s,palm,upper,lower,hand,thigh,shin,foot} of sides){
       palm.set(s*(.308+.02*crouch),y-.113-.022*crouch,.104+.24*crouch)
+      if(open)palm.applyAxisAngle(up,open)
       origin.set(s*.186,.486,0).applyQuaternion(body.quaternion).add(body.position)
       if(gait) {
         armAt(path.gait,s,trunk.arm,false,lean,elbow,forearm)
@@ -2245,7 +2686,7 @@ export function makeUmpire(base){
       else{foot.position.set(s*spread,.084,.057*s);foot.rotation.set(0,s*.21,0)}
       origin.set(s*.094,y,z)
       if(origin.distanceTo(foot.position)>.8795)foot.position.sub(origin).setLength(.8795).add(origin)
-      const facing=path?path.turn:0
+      const facing=path?path.turn+.65*wrapAngle(shoe.yaw-s*.21-path.turn):0
       pole.set(s*(.24+.46*crouch)*(1-.6*gait)+sin(facing),0,cos(facing))
       limb(thigh,shin,origin,foot.position,pole,.44)
     }

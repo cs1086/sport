@@ -1,7 +1,7 @@
 // 裁縫：把真人的體表裁成衣服，再把鈕扣、口袋、衣領這些零件縫到布料表面上。
-import { torsoAt, armAt, legAt, legDepth, BONE } from './body3d.js?v=7'
-import { GRID, ORIGIN, lerp, clamp, ease } from './fit.js?v=7'
-import { region, foldAt, relief } from './folds.js?v=7'
+import { torsoAt, armAt, legAt, legDepth, BONE } from './body3d.js?v=8'
+import { GRID, ORIGIN, lerp, clamp, ease } from './fit.js?v=8'
+import { region, foldAt, relief } from './folds.js?v=8'
 
 const { sin, cos, abs, max, min, hypot, atan2, exp, round, floor, PI } = Math
 const { Y0, DY, NA, T0, DT, NB } = GRID, TAU = PI * 2
@@ -298,7 +298,8 @@ export function pattern(fit, c) {
     look = (s, p) => ({ uv: [p[0], p[1], 9], rest: p })
   }
   // 被布蓋住多深，用來決定底下的皮膚要不要畫。
-  const value = i => { let v = 9; for (const f of fields) v = min(v, f.v[i]); return v }
+  // joined 表示袖孔縫著另一片布，不算邊緣。
+  const value = (i, joined) => { let v = 9; for (const f of fields) if (!joined || f.name !== 'arm') v = min(v, f.v[i]); return v }
   return { fields, place, look, value, tris: fit.tris[c.part] }
 }
 // 0 是背面、1 是正面，肩線上漸變，前後領口才會接成一條。

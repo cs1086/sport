@@ -1,7 +1,7 @@
 // 遊戲結算的貓幣面板與選單上的角色小卡，五款遊戲共用。
-import * as closet from './closet.js?v=7'
-import { rankFor, outfitValue, cleanLook } from './wardrobe.js?v=7'
-import { renderDoll } from './doll.js?v=7'
+import * as closet from './closet.js?v=8'
+import { rankFor, outfitValue, cleanLook } from './wardrobe.js?v=8'
+import { renderDoll } from './doll.js?v=8'
 
 // 訪客在登入頁選了訪客試玩：不計貓幣和紀錄，也不能進商城。scripts/login-gate.mjs 會先在網頁上標記。
 export const guest = typeof document !== 'undefined' && 'guest' in document.documentElement.dataset

@@ -237,6 +237,8 @@ nav,#view{position:absolute;top:var(--top);right:var(--right);gap:8px}
 
 /* Broadcast graphics */
 #hud{
+  --radar-top:calc(var(--top) + 112px);--radar:clamp(130px,13vw,196px);
+  --runner:clamp(180px,17.2vw,250px);--runner-name:25px;--runner-shape:4/3;
   color:var(--paper);pointer-events:none;
   background:linear-gradient(0deg,#0d10188c,transparent 24%,transparent 80%,#0d10184d)
 }
@@ -290,9 +292,23 @@ nav,#view{position:absolute;top:var(--top);right:var(--right);gap:8px}
 #gameLog:empty{display:none}
 #view{top:calc(var(--top) + 54px)}
 #radar{
-  position:absolute;right:var(--right);top:calc(var(--top) + 112px);width:clamp(130px,13vw,196px);
+  position:absolute;right:var(--right);top:var(--radar-top);width:var(--radar);
   background:linear-gradient(156deg,#161a26cc,#0d1018b8);border-radius:14px
 }
+/* A second lens on a runner, right below the map. The canvas shows through the
+   lower part. It comes first in the HUD: buttons and arrows lie on top. */
+#runnerView{
+  position:absolute;right:var(--right);top:calc(var(--radar-top) + var(--radar)*.75 + 9px);width:var(--runner);
+  pointer-events:none;opacity:0;border-radius:14px;border:1px solid var(--line);overflow:hidden;box-shadow:0 8px 24px #0000004d
+}
+#runnerView p{
+  display:flex;align-items:center;gap:6px;margin:0;height:var(--runner-name);padding:0 9px;color:#fff;white-space:nowrap;
+  font:700 13px/1 var(--display);background:#0d1018e6;border-left:5px solid var(--kit)
+}
+#runnerView.rival p{background:linear-gradient(#0000004d,#0000004d),var(--kit);border-left:0}
+#runnerView strong{overflow:hidden;text-overflow:ellipsis}
+#runnerView span{margin-left:auto;flex:none}
+#runnerShot{aspect-ratio:var(--runner-shape)}
 #bottom{position:absolute;left:var(--left);right:var(--right);bottom:var(--bottom);gap:12px}
 #identity{gap:14px;margin-right:auto;height:66px;padding:0 15px 0 0;text-align:left;overflow:hidden;justify-content:start}
 #identity b{
@@ -615,7 +631,8 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
   #seat-1B{margin-left:7px}
   #view{top:calc(var(--top) + 48px)}
   #gameLog{max-width:60vw;line-height:1.2;font-size:12px}
-  #radar{top:calc(var(--top) + 98px);width:100px}
+  #hud{--radar-top:calc(var(--top) + 98px);--radar:100px;--runner:138px;--runner-name:20px;--runner-shape:6/5}
+  #runnerView p{font-size:12px;padding:0 7px;gap:4px}
   #identity{
     position:absolute;bottom:calc(100dvh - var(--bottom) - var(--top) - 84*var(--u) - 76px);
     left:0;height:44px;font-size:12px;gap:7px
@@ -644,7 +661,7 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
 @media (max-width:430px) and (orientation:portrait){
   #hud:not([hidden])~nav{display:grid;grid-template-columns:repeat(2,44px)}
   #view{top:calc(var(--top) + 96px)}
-  #radar{top:calc(var(--top) + 144px);width:92px}
+  #hud{--radar-top:calc(var(--top) + 144px);--radar:92px}
 }
 @media (max-height:744px) and (orientation:portrait){
   #art{height:66px}
@@ -720,7 +737,12 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
   .seat{font-size:11px;height:23px;padding:0 6px}
   #view{top:calc(var(--top) + 47px)}
   #gameLog{font-size:12px;max-width:34vw}
-  #radar{top:calc(var(--top) + 96px);width:92px}
+  /* As tall as the room between the map and the buttons allows. */
+  #hud{
+    --radar-top:calc(var(--top) + 96px);--radar:92px;--runner-name:20px;--runner-shape:6/5;
+    --runner:min(138px,(100dvh - var(--bottom) - var(--radar-top) - 158px)*1.2)
+  }
+  #runnerView p{font-size:12px;padding:0 7px;gap:4px}
   #identity{position:absolute;left:0;bottom:calc(100dvh - var(--top) - var(--bottom) - 84*var(--u) - 76px);height:44px;gap:5px}
   #identity b{font-size:20px;min-width:39px}
   #identity strong{max-width:12vw;font-size:12px}
@@ -754,6 +776,7 @@ dialog[data-result=win] #content h2{color:var(--gold);text-shadow:0 0 28px #ffce
 }
 @media (max-height:354px) and (orientation:landscape){
   #art{height:53px}
+  #runnerView{display:none}
   .paper{gap:2px}
   .teams button,#multi button,#roomInfo button{height:32px}
   #short{font-size:28px}

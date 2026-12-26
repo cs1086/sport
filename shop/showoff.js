@@ -1,5 +1,5 @@
 // 炫耀卡：把目前的穿搭、稱號與身價畫成一張 1080 × 1350 的圖片，可以下載或分享。
-import { TIERS } from '../closet/wardrobe.js?v=7'
+import { TIERS } from '../closet/wardrobe.js?v=8'
 
 const W = 1080, H = 1350
 const HEAVY = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'

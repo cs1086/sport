@@ -1,16 +1,16 @@
 // 3D 配件：帽子、飾品、手套和球棒。頭部座標以兩眼中間為原點，球棒沿 +Y 從握把到棒頭。
-import { Shape, TAU, clamp, lerp, ease, shade, blend, starPath, heartPath, circlePath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=7'
+import { Shape, TAU, clamp, lerp, ease, shade, blend, starPath, heartPath, circlePath, PI, sin, cos, abs, max, min } from './cloth3d.js?v=8'
 import * as T from 'three'
-import { scalp, armAt, torsoAt, BONE, REST } from './body3d.js?v=7'
-import { refit, shellAt } from './tailor.js?v=7'
-import { surface, panel, bow, ribbonBow, around, both, steps, grow, GOLD, INK, W } from './wear3d.js?v=7'
+import { scalp, armAt, torsoAt, BONE, REST } from './body3d.js?v=8'
+import { refit, shellAt } from './tailor.js?v=8'
+import { surface, panel, bow, ribbonBow, around, both, steps, grow, GOLD, INK, W } from './wear3d.js?v=8'
 
 // 這些帽子不壓住頭髮，髮量照常顯示。
 export const OPEN_HATS = ['headband', 'hairband', 'catears', 'bunny', 'bow', 'tiara', 'flowercrown', 'horns', 'visor', 'crown', 'minitop']
 // 帽緣高度 [正面, 側面, 背面]，以上的頭髮收進帽子裡。
 const LINES = { cap: [.06, .043, .028], backcap: [.052, .046, .04], beanie: [.074, .062, .05], catbeanie: [.074, .062, .05], bucket: [.094, .094, .094], cowboy: [.093, .093, .093], fedora: [.093, .093, .093], tophat: [.093, .093, .093], straw: [.095, .095, .095], sunhat: [.096, .096, .096],
   helmet: [.07, .012, 0], pirate: [.088, .088, .088], wizard: [.094, .094, .094], witch: [.094, .094, .094], kabuto: [.09, .088, .06], crown: [.12, .12, .12], beret: [.106, .1, .098] }
-const BANDS = { headband: [.082, .126, .01], hairband: [.095, .133, .012], visor: [.081, .119, .011], tiara: [.108, .13, .012], flowercrown: [.106, .128, .012] }
+const BANDS = { crown: [.12, .3, 0], headband: [.082, .126, .01], ninja: [.068, .112, 0], hairband: [.095, .133, .012], visor: [.081, .119, .011], tiara: [.108, .13, .012], flowercrown: [.106, .128, .012] }
 export function hatPress(tpl) {
   const line = LINES[tpl], flat = BANDS[tpl]
   return { deep: ['cap', 'backcap', 'helmet'].includes(tpl) ? -.004 : .002, line: line && (a => { const c = cos(a); return c > 0 ? lerp(line[1], line[0], c * c) : lerp(line[1], line[2], c * c) }), bands: flat ? [flat] : [] }

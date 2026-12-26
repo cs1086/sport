@@ -1,5 +1,14 @@
 import * as T from 'three'
 
+// Gentle broadcast grade in linear light: cool shadows, warm mids and a touch
+// of saturation. The runner's window wears it as well.
+export const grade=`
+  vec3 broadcastGrade(vec3 rgb){
+    float luma=dot(rgb,vec3(.2126,.7152,.0722));
+    rgb=mix(vec3(luma),rgb,1.06);
+    return rgb*mix(vec3(.94,.98,1.05),vec3(1.02,1.,.975),smoothstep(.02,.4,luma));
+  }`
+
 // One linear-light pass ending in the renderer's tone curve. Keep the ball
 // lane, mound and batter in focus and soften the distant terraces, including
 // the high frequency crowd sprites. In-focus pixels get a clamped sharpen.
@@ -34,6 +43,7 @@ export function createBroadcast(renderer) {
       uniform vec2 nearFar, pixel, focusRange;
       uniform float opticalScale, sharpen;
       uniform sampler2D colorFrame, depthFrame;
+      ${grade}
       float depthAt(vec2 uv){
         float z=texture2D(depthFrame,uv).r;
         return nearFar.x*nearFar.y/mix(nearFar.y,nearFar.x,z);
@@ -84,11 +94,8 @@ export function createBroadcast(renderer) {
             rgb*=1.-.11*shade*(1.-smoothstep(15.,25.,z));
           }
         }
-        // Gentle broadcast grade in linear light: cool shadows, warm mids,
-        // a touch of saturation and a soft vignette. The tone curve follows.
-        float luma=dot(rgb,vec3(.2126,.7152,.0722));
-        rgb=mix(vec3(luma),rgb,1.06);
-        rgb*=mix(vec3(.94,.98,1.05),vec3(1.02,1.,.975),smoothstep(.02,.4,luma));
+        // The grade and a soft vignette. The tone curve follows.
+        rgb=broadcastGrade(rgb);
         rgb*=1.-.15*smoothstep(.14,.52,dot(st-.5,st-.5));
         gl_FragColor=vec4(max(rgb,vec3(0.)),1.);
         #include <tonemapping_fragment>

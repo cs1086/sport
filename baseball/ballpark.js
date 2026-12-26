@@ -1,29 +1,32 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport50';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport50';
-import {jerseyFor} from './career.mjs?v=sport50';
-import {drawBar,shiftBar} from './meter.js?v=sport50';
-import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport50';
-import {stayInside} from './physics.mjs?v=sport50';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport50';
-import {createBroadcast} from './broadcast.js?v=sport50';
-import {createLights} from './lighting.js?v=sport50';
-import {createGrounds} from './grounds.js?v=sport50';
-import {BATTER_DEPTH,battingLoad,clubKit,evasivePose,stealPlant,makePlayer,loadPlayerMaps,playerLook,setAnisotropy,swingFinish,swingPhase,THROW_RELEASE} from './players.js?v=sport50';
-import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport50';
-import {createCast,entrancePose} from './walkup.js?v=sport50';
-import {createClubhouse} from './clubhouse.js?v=sport50';
-import {createMover} from './stride.js?v=sport50';
-import {diveAge,diveAt,diveLead,downClock,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport50';
-import {arrival,meeting} from './glovework.js?v=sport50';
-import {createMitt} from './mitt.js?v=sport50';
-import {AWAY,LOW,lowered} from './scoop.js?v=sport50';
-import {createLane} from './basepath.js?v=sport50';
-import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport50';
-import {strollAt,tumble,walkOff} from './swagger.js?v=sport50';
-import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport50';
-import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport50';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, MITT, offTarget, pitchFlight, deflectedPitch, RELEASE_DISTANCE, seeming, SWING_POINT} from './game.mjs?v=sport50';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport51';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport51';
+import {CLUBS,jerseyFor} from './career.mjs?v=sport51';
+import {drawBar,shiftBar} from './meter.js?v=sport51';
+import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport51';
+import {stayInside} from './physics.mjs?v=sport51';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport51';
+import {createBroadcast} from './broadcast.js?v=sport51';
+import {createInset} from './inset.js?v=sport51';
+import {createBudget,createChase,createRunnerView,touches,VIEW_KEY} from './runner-view.js?v=sport51';
+import {createLights} from './lighting.js?v=sport51';
+import {createGrounds} from './grounds.js?v=sport51';
+import {BATTER_DEPTH,battingLoad,clubKit,evasivePose,stealPlant,makePlayer,dropAt,SETTLED,loadPlayerMaps,playerLook,setAnisotropy,swingBeaten,swingContact,swingFinish,swingPhase,swingSettle,THROW_RELEASE} from './players.js?v=sport51';
+import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport51';
+import {createCast,entrancePose} from './walkup.js?v=sport51';
+import {createClubhouse} from './clubhouse.js?v=sport51';
+import {createMover} from './stride.js?v=sport51';
+import {diveAge,diveAt,diveLead,downClock,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport51';
+import {arrival,meeting} from './glovework.js?v=sport51';
+import {createMitt} from './mitt.js?v=sport51';
+import {AWAY,LOW,lowered} from './scoop.js?v=sport51';
+import {createLane} from './basepath.js?v=sport51';
+import {newLead,takeLead} from './leadoff.js?v=sport51';
+import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport51';
+import {strollAt,tumble,walkOff} from './swagger.js?v=sport51';
+import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport51';
+import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport51';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, MITT, offTarget, pitchFlight, deflectedPitch, RELEASE_DISTANCE, seeming, SWING_POINT} from './game.mjs?v=sport51';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -219,7 +222,7 @@ setCurrentVenue(stadium);
 export let timeOfDay=['day','sunset','night'].find(x=>x===storage('maogeTime','day'))||'day';
 const defaultQuality=matchMedia('(pointer:coarse)').matches?'lite':'high';
 export let quality=storage('maogeQuality',defaultQuality)==='lite'?'lite':'high';
-let lights,broadcast;
+let lights,broadcast,inset;
 const coarse=matchMedia('(pointer:coarse)').matches;
 // Pixel budget for high quality. Desktop starts Retina-sharp; if play keeps
 // missing 60 Hz frames on this GPU it steps down, never below the old budget.
@@ -233,6 +236,10 @@ function applyRatio(){
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
 }
 function pace(ms){
+  // The runner's window gives way first. The sharpness of the main picture is
+  // not judged by frames that had to draw both.
+  spare.frame(ms,!!shownRunner);
+  if(shownRunner){paced=late=0;return}
   // Tab switches and stalls longer than a quarter second are not GPU load.
   if(quality!=='high'||budget<=floorBudget||ms>250)return;
   paced++;if(ms>20)late++;
@@ -533,6 +540,19 @@ function passedAge(g){
   if(g.loose&&(passed.pitch!==g.sequence||g.time<passed.at))Object.assign(passed,{pitch:g.sequence,at:g.time-g.elapsed,left:false});
   return passed.pitch===g.sequence&&g.time>=passed.at&&g.phase!=='pitch'&&g.phase!=='ready'?g.time-passed.at:null;
 }
+// When the last swing went through with nothing in its way. They take their
+// time to get back into the stance, and hurry once the pitcher winds up.
+const whiff={batter:null,at:0,film:null};
+function whiffAge(g){
+  let since=g.time-whiff.at;
+  if(whiff.batter!==g.batter||whiff.film!==(reel?.frames??null)||since<0)return null;
+  const windup=g.windup||.7,wound=g.elapsed-g.duration+windup;
+  if(wound>0){
+    const before=since-wound;
+    since=before+wound*Math.max(1,(SETTLED-before)/windup);
+  }
+  return since<SETTLED?since:null;
+}
 function inPlay(g){
   return ['play','throw','pickoff','held'].includes(g.phase);
 }
@@ -724,6 +744,7 @@ const RUNNING=new Set(['play','held','throw','pickoff','result']);
 let scored=0,scorers=0;
 // Runners the picture has put on the ground. A tag goes low for them.
 const grounded=new Set();
+const boxSpot=g=>({x:-.935*handSign(g.batHand),y:-(g.bunting||g.bunted?.035:BATTER_DEPTH)});
 function basePath(g,p,model,r,{walk,onBase,decision,dt}){
   const live=!walk&&!g.homerTrot&&RUNNING.has(g.phase);
   if(!live){model.lane?.reset();return [r,null]}
@@ -735,7 +756,12 @@ function basePath(g,p,model,r,{walk,onBase,decision,dt}){
   const holder=g.holder&&g.players.find(f=>f.id===g.holder);
   const lane=model.lane??=createLane(bag);
   const at=lane.step(dt,r,{scored,time:tickTime,late:lateTime,gone:!onBase,called:onBase?null:decision,fresh:g.batter===p.id,
+    since:g.phase==='play'?g.elapsed:9,from:g.batter===p.id?boxSpot(g):null,
     deep:Math.hypot(g.ball.x,g.ball.y)>44&&g.throwBase!==1,
+    settled:n=>{
+      const call=g.umpireCalls?.find(c=>c.runner===p.id&&c.base===n&&c.kind==='safe');
+      return !!call&&g.throwBase!==n&&g.time-(call.receivedAt??call.at)>(call.receivedAt==null?.12:.34);
+    },
     contested:n=>g.throwBase===n||g.carryBase===n||!!holder&&Math.hypot(holder.x-bag(n).x,holder.y-bag(n).y)<5});
   for(let n=1;n<=4;n++){
     const far=lane.passing(n);
@@ -743,7 +769,7 @@ function basePath(g,p,model,r,{walk,onBase,decision,dt}){
   }
   if(lane.spent?.target===4)scorers++;
   const flat=at.up?null:at.down;
-  if(at.fell&&!flat)elbow[r.target]=g.time;
+  if(at.fell&&!flat&&!at.slide)elbow[r.target]=g.time;
   if(flat)grounded.add(p.id);else grounded.delete(p.id);
   return [{...r,x:at.x,y:at.y,sliding:flat==='slide',diving:flat==='dive'},at];
 }
@@ -874,32 +900,18 @@ function looseBat(club){
   droppedBat.visible=true;
   return droppedBat;
 }
-// After a hit it leaves the hands with the first step to first base, away
-// from the plate. One that is hit a long way deserves a flip.
+// Off to first base they let the bat down beside them and open the hand. One
+// that is hit a long way gets a flick to go with it.
+function letGoOf(g,model,at){
+  const from=model.release(null,g.bunted),{speed=0,loft=0}=g.ballPath?.launch??{},{dx=0,dz=0,speed:pace=0}=model.mover.steps.motion;
+  from.v[0]+=.9*dx*pace;from.v[2]+=.9*dz*pace;
+  if(!g.bunted&&loft>18&&speed>39){from.v[1]+=1.5;from.v[0]-=1.3*handSign(g.batHand)}
+  return {fall:tumble(from),club:model.club,turn:g.turn,at};
+}
 function tossBat(g){
   if(!tossed||tossed.turn!==g.turn||g.time<tossed.at-1e-6)return;
-  if(tossed.fall){
-    const {at,q}=tossed.fall(g.time-tossed.at,strewn),bat=looseBat(tossed.club);
-    bat.position.fromArray(at);bat.quaternion.fromArray(q);
-    return;
-  }
-  const {club,from,facing,side,high}=tossed,age=g.time-tossed.at,up=high?4.3:1.2;
-  const fall=(up+Math.sqrt(up*up+19.62*Math.max(.1,from.y-.1)))/9.81,t=Math.min(age,fall),after=Math.max(0,age-fall);
-  const bat=looseBat(club),slid=.24*(1-Math.exp(-after*5));
-  const vx=(high?1.5:1.75)*side,vz=.8;
-  bat.position.set(from.x+vx*t+slid*side,from.y+up*t-4.905*t*t,from.z+vz*t+.4*slid);
-  // It tumbles end over end and slaps down flat.
-  clubAxis.set(vz,0,-vx).normalize();
-  bat.quaternion.setFromAxisAngle(clubAxis,(high?10.5:5)*t).multiply(facing);
-  clubAxis.set(0,1,0).applyQuaternion(bat.quaternion);
-  const flat=ease(after/.13);
-  if(flat){
-    spot.copy(clubAxis).setY(0);
-    if(spot.lengthSq()<.02)spot.set(side,0,.4);
-    bat.quaternion.slerp(level.setFromUnitVectors(clubAxis,spot.normalize()).multiply(bat.quaternion),flat);
-    clubAxis.set(0,1,0).applyQuaternion(bat.quaternion);
-  }
-  bat.position.y=Math.max(bat.position.y,.042+Math.max(0,-.76*clubAxis.y,.1*clubAxis.y))+.05*Math.sin(Math.PI*clamp((after-.05)/.2,0,1));
+  const {at,q}=tossed.fall(g.time-tossed.at,strewn),bat=looseBat(tossed.club);
+  bat.position.fromArray(at);bat.quaternion.fromArray(q);
 }
 function dropBat(club,age,side){
   looseBat(club);
@@ -1065,8 +1077,128 @@ function coverOffset(g,p,now) {
 }
 // Height of a head on screen in pixels. Full face detail needs about 24.
 function headSize(obj){
-  const d=Math.max(.1,camera.position.distanceTo(obj.position));
-  return .25*obj.scale.y*height/(2*d*Math.tan(camera.fov*Math.PI/360));
+  const through=(lens,tall)=>.25*obj.scale.y*tall/(2*Math.max(.1,lens.position.distanceTo(obj.position))*Math.tan(lens.fov*Math.PI/360));
+  const seen=through(camera,height);
+  // Whichever picture shows more of the runner in the window.
+  const close=shownRunner??newcomer;
+  return close&&obj===bodies.get(close)?.root?Math.max(seen,through(inset.camera,shotRect.h)):seen;
+}
+// The runner's window: see runner-view.js for when and whom.
+export let runnerView=storage(VIEW_KEY,'on')!=='off';
+export function setRunnerView(on){
+  runnerView=on;
+  try{localStorage.setItem(VIEW_KEY,on?'on':'off')}catch{}
+}
+const director=createRunnerView(),chase=createChase(),spare=createBudget();
+const windowEl=$('#runnerView'),shotEl=$('#runnerShot'),shotRect={x:0,y:0,w:0,h:0},paneRect={x:0,y:0,w:0,h:0};
+const overlays=['#banner','#feedback','#hint','#pitchReview','#say','#chatLog','#toast'].map($);
+let shownRunner=null,newcomer=null,shotAt=0,pitchSeen=null,windowText='';
+const boxOf=(el,out)=>{
+  const {left,top,width:w,height:h}=el.getBoundingClientRect();
+  return Object.assign(out,{x:left,y:top,w,h});
+};
+const overlay={};
+// Whatever the player is busy with is not to be covered: the ball, words on the
+// screen, and in the field whoever they steer and the ring it comes down in.
+function inTheWindow(g,me){
+  const things=[],put=(x,h,y,r)=>{const [px,py,behind]=project(x,h,y);if(!behind)things.push({x:px,y:py,r})};
+  if(ball.visible)put(ball.position.x,ball.position.y,-ball.position.z,13);
+  const fielding=me.team!==g.batting;
+  if(fielding&&drop.visible){
+    const {x,y}=g.landing,[px]=project(x,.2,y),[qx]=project(x+1.2,.2,y);
+    put(x,.2,y,Math.min(60,Math.abs(qx-px)+6));
+  }
+  const model=fielding&&bodies.get(me.id)?.root;
+  if(model?.visible)for(const h of [.2,1,1.9])put(model.position.x,h,-model.position.z,16);
+  // More room before it comes back than it takes to stay.
+  return touches(paneRect,things,shownRunner?6:14)||overlays.some(el=>{
+    if(!el||el.hidden)return false;
+    const {x,y,w,h}=boxOf(el,overlay);
+    return w>0&&h>0&&x<paneRect.x+paneRect.w+4&&x+w>paneRect.x-4&&y<paneRect.y+paneRect.h+4&&y+h>paneRect.y-4;
+  });
+}
+function aim(root,{eye,at,fov}){
+  boxOf(shotEl,shotRect);
+  const lens=inset.camera,{y}=root.position;
+  lens.position.set(eye.x,eye.z+y,-eye.y);
+  lens.aspect=shotRect.w/shotRect.h||1;lens.fov=fov;
+  lens.lookAt(at.x,at.z+y,-at.y);lens.updateProjectionMatrix();lens.updateMatrixWorld();
+}
+// The first close look at somebody compiles their eyes and loads their face,
+// which is felt as a hitch. It is taken unseen while everybody waits for the
+// pitch, one person at a time and once each.
+const met=new WeakMap();
+function acquaint(g){
+  const stage=id=>{
+    const {x,z}=bodies.get(id).root.position;
+    aim(bodies.get(id).root,{eye:{x:x+2.6,y:2.6-z,z:1.4},at:{x,y:-z,z:1},fov:36});
+  };
+  if(newcomer){
+    const {avatar}=bodies.get(newcomer)??{};
+    if(avatar){
+      stage(newcomer);met.set(avatar,quality);
+      if(shotRect.w)inset.draw(scene,shotRect,{height,alpha:0,high:quality==='high'});
+    }
+    newcomer=null;
+    return;
+  }
+  if(g.phase!=='ready')return;
+  const next=[g.batter,...g.runners.map(r=>r.id)].find(id=>{
+    const m=bodies.get(id);
+    return m?.avatar&&m.root.visible&&met.get(m.avatar)!==quality;
+  });
+  // The face changes with the next picture, and is there for the one after.
+  if(next!=null){newcomer=next;stage(next)}
+}
+function showRunner(now,g,me,filmed,dt){
+  if(g&&pitchSeen!==g.sequence){pitchSeen=g.sequence;spare.fresh()}
+  // Not in films and close-ups, and not while somebody strolls after a home run.
+  const free=!!g&&!filmed&&!batMode&&!(g.phase==='play'&&walkOff(g));
+  const on=runnerView&&!!spare.rate&&free&&(inPlay(g)||!!shownRunner);
+  if(on)boxOf(windowEl,paneRect);
+  const sight=id=>{
+    const root=bodies.get(id)?.root;
+    if(!root?.visible)return null;
+    const {x,y,z}=root.position,[px,py,behind]=project(x,y+.95,-z),[,top]=project(x,y+1.85,-z),[,foot]=project(x,y,-z);
+    return {x:px,y:py,behind,tall:Math.abs(foot-top)};
+  };
+  const view=director.step(now/1000,{g,me,on:on&&paneRect.w>0,lens:lastMode,sight,screen:{width,height},reduced:reduced.matches,
+    busy:on&&paneRect.w>0&&inTheWindow(g,me)});
+  if(!view.alpha){
+    if(shownRunner||windowEl.style.opacity!=='0')windowEl.style.opacity='0';
+    shownRunner=null;
+    if(runnerView&&free&&spare.rate)acquaint(g);
+    else newcomer=null;
+    return;
+  }
+  newcomer=null;
+  const model=bodies.get(view.id),{x,z}=model.root.position,{speed,course}=model.mover.steps.motion;
+  const others=[...bodies.values()].filter(m=>m!==model&&m.root.visible).map(m=>({x:m.root.position.x,y:-m.root.position.z}));
+  for(const {root} of umpires?.crew??[])if(root.visible)others.push({x:root.position.x,y:-root.position.z});
+  aim(model.root,chase.step(dt,{x,y:-z,dx:Math.sin(course),dy:-Math.cos(course),speed,low:model.low??0},others,view.cut));
+  const text=view.name+'\n'+view.to+'\n'+(view.team!==me.team)+'\n'+(g.clubs?.[view.team]??view.team);
+  if(text!==windowText){
+    windowText=text;
+    windowEl.querySelector('strong').textContent=view.name;
+    windowEl.querySelector('span').textContent=view.to;
+    windowEl.classList.toggle('rival',view.team!==me.team);
+    windowEl.style.setProperty('--kit',CLUBS[g.clubs?.[view.team]??view.team].color);
+  }
+  windowEl.style.opacity=view.alpha.toFixed(2);
+  const paint=view.cut||now-shotAt>=1000/spare.rate-4;
+  shownRunner=view.id;
+  // The ball is enlarged for the distance of the main lens, and its trail too.
+  const scale=ball.scale.x,trail=dots.filter(m=>m.visible);
+  if(paint){
+    shotAt=now;
+    ball.scale.setScalar(Math.min(scale,Math.max(.82,inset.camera.position.distanceTo(ball.position)*.092)));ball.updateMatrixWorld();
+    for(const m of trail)m.visible=false;
+  }
+  inset.draw(scene,shotRect,{height,alpha:view.alpha,radius:13,high:quality==='high',size:spare.size,paint});
+  if(paint){
+    ball.scale.setScalar(scale);ball.updateMatrixWorld();
+    for(const m of trail)m.visible=true;
+  }
 }
 // The flight the ball is on. It is remembered for a moment past the pickup, so
 // that the ball can finish it.
@@ -1322,12 +1454,6 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
     if(planted){player.reseat(x,-y,yaw);player.astray=null}
     else{
       const at=player.stance();
-      if(attack){
-        const {club}=player;
-        club.updateWorldMatrix(true,false);
-        club.matrixWorld.decompose(spot,level,heading);
-        player.letGo={from:spot.clone(),facing:level.clone()};
-      }
       player.reseat(at.x,at.z,at.yaw);
       mover.seat(at.x,at.z,at.yaw,attack&&pose!=='swagger');
       player.astray=attack?null:{x:at.x-x,y:-at.z-y,px:x,py:y};
@@ -1369,8 +1495,8 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
   if(!attack)settleHands(player,pose,motion,reset?1e3:dt);
   mover.move(dt,x,-y,yaw,{reset:reset||still,flip:motion.left?-1:1,
     // These know which way to face. Anyone else turns into a run.
-    hold:thrown||flat||pose==='jump'||pose==='leap'||!!motion.hold||motion.scoop&&motion.near>.02,tick:motion.gliding?null:tickTime,late:motion.gliding?0:lateTime,stiff:attack?70:42,rate:flat?26:20,pelvis:thrown?player.pelvis:null,
-    top:flat?16:11.5,goal:motion.goal?{x:motion.goal.x,z:-motion.goal.y}:null,
+    hold:thrown||flat||pose==='jump'||pose==='leap'||!!motion.hold||motion.scoop&&motion.near>.02,square:pose==='catch'&&(motion.near>.02||!!motion.reach)||!!motion.lead?.square,jab:!!motion.lead&&motion.dash>.5,shuffle:!!motion.lead?.square,tick:motion.gliding?null:tickTime,late:motion.gliding?0:lateTime,stiff:attack?70:42,rate:flat?26:20,pelvis:thrown?player.pelvis:null,
+    dash:motion.dash,ran:motion.ran,top:flat?16:11.5,goal:motion.goal?{x:motion.goal.x,z:-motion.goal.y}:null,
     cap:flat?24:motion.turn??11});
   obj.position.y=fieldHeight(obj.position.x,-obj.position.z);
   obj.visible=true;
@@ -1391,8 +1517,8 @@ function person(player,x,y,t,pose,progress,yaw,attack,dt,phase='lobby',motion={}
   // Open fingers to slap a hand or to clap, a fist for the glove.
   // High fives are given with the right hand by everyone; the rest is mirrored
   // for a left-hander.
-  const {act,five}=motion,clap=motion.clap>.3,palm=five?.raise>.3||motion.greet>.3?'five':clap?'open':motion.fist>.3||motion.pound>.3?'fist':'relaxed';
-  const hands=pose==='walkup'?[player.openHand?'open':'relaxed','relaxed']:pose==='swagger'?['relaxed',player.openHand?'open':'relaxed']:act?['relaxed',act.right]:[clap?palm:'relaxed',palm];
+  const {act,five}=motion,clap=motion.clap>.3,palm=five?.raise>.3||motion.greet>.3?'five':clap?'open':motion.fist>.3||motion.pound>.3?'fist':'relaxed',free=motion.dash>.5&&pose==='idle'&&palm==='relaxed'?'loose':'relaxed';
+  const hands=pose==='walkup'?[player.openHand?'open':'relaxed','relaxed']:pose==='swagger'?['relaxed',player.openHand?'open':'relaxed']:act?['relaxed',act.right]:[clap?palm:free,palm==='relaxed'?free:palm];
   avatar.hands(...(motion.left&&!five?hands.reverse():hands));
   avatar.glow(motion.glow??.28);
   avatar.update(t,dt,{height:height*renderer.getPixelRatio()});
@@ -1410,7 +1536,7 @@ function strut(g,model,p,plan,s,t,dt,time){
   // Seen for the second time they have the bat in their hands again.
   if(s<flip&&tossed?.turn===g.turn)tossed=null;
   if(s<hold){
-    motion.proud=ease((s-.13)/.42);
+    motion.proud=ease((s-.22)/.36);
     person(model,.935*plan.side,-BATTER_DEPTH,t,'swing',Math.min(.82,swingFinish(s)),0,true,dt,g.phase,motion);
     return;
   }
@@ -1429,7 +1555,6 @@ function strut(g,model,p,plan,s,t,dt,time){
     tossed={fall:tumble(from),club:model.club,turn:g.turn,at:time-past};
     step(s,past,t);
   }else step(s,dt,t);
-  model.letGo=null;
 }
 // Dirt and dust from slides, dives, braking throws and hard running steps.
 function kickUp(g,model,pose,motion,r){
@@ -1437,7 +1562,7 @@ function kickUp(g,model,pose,motion,r){
   const {course,speed,landed,push,bank}=model.mover.steps.motion,toss=pose==='throw'?motion.throw:null;
   // Spikes digging in against the run, and the landing of a crow hop.
   const brace=toss&&(toss.at<toss.set-.2&&speed>1.4&&Math.hypot(push,bank)>.2||toss.hop>.25&&landed&&toss.at<toss.set-.1);
-  if((speed>1&&(r?.sliding||r?.diving&&model.dive>.6)||brace)&&since>(brace?.055:.035)){
+  if((speed>1&&(pose==='slide'&&motion.slide?.s>=2||r?.diving&&model.dive>.6)||brace)&&since>(brace?.055:.035)){
     model.grainAt=g.time;
     particles.emit(x,y,.065,brace?4:5,clay,brace?.68:.81);
     if(!brace)particles.puff(x,y,.03,3,clay,{dx:.2*speed*Math.sin(course),dy:-.2*speed*Math.cos(course),spread:1.2,size:.95,life:.95});
@@ -1475,10 +1600,10 @@ function cutTo(model,cut,dt,enter){
 function resetMotion(){
   cast.reset();
   umpires?.draw(null);particles.draw(null,0);
-  loose.path=tossed=null;
+  loose.path=tossed=whiff.batter=null;
   for(const m of models.values()){
     m.phase=m.cue=null;m.load=0;m.dive=0;m.jump=m.sink=0;m.plateTime=null;m.grainAt=-1;
-    m.diveYaw=0;m.lunge=m.took=m.dived=m.astray=m.toss=m.step=m.scoop=null;m.planted=false;m.rise=0;m.lane?.reset();
+    m.diveYaw=0;m.dropping=null;m.lunge=m.took=m.dived=m.astray=m.toss=m.step=m.scoop=null;m.planted=false;m.rise=0;m.lane?.reset();
   }
   corners.fill(-9);elbow.fill(-9);
 }
@@ -1503,7 +1628,7 @@ export function playback(g,angle,swingAt,seek,actor,before=()=>null,frames=null)
   if(!game&&actor){localId=actor;camera.clearViewOffset()}
   const show=g=>{
     if(reel.g?.thrower!==g.thrower)throwOffset.set(0,0,0);
-    Object.assign(reel,{g,angle,swingAt,shot:shotOf(frames)});
+    Object.assign(reel,{g,angle,swingAt,frames,shot:shotOf(frames)});
     draw(g.time*1000,true);
   };
   if(seek){
@@ -1569,6 +1694,7 @@ function renderScene(now,force,game,shot=null){
   if(droppedBat)droppedBat.visible=false;
   drop.visible=edge.visible=ball.visible=shadow.visible=meRing.visible=false;
   for(const m of dots)m.visible=false;
+  let shown=null;
   if(!game){
     umpires?.draw(null);particles.draw(null,dt);
     for(const [pos,[x,y]] of Object.entries(defaultPositions)){
@@ -1582,7 +1708,7 @@ function renderScene(now,force,game,shot=null){
       }
     }
   }else{
-    const g=presentBall(now,game,filmed),late=g.time-game.time;
+    const g=shown=presentBall(now,game,filmed),late=g.time-game.time;
     tickTime=game.time;lateTime=late;
     if(g.phase==='play'&&g.ballPath){loose.path=g.ballPath;loose.start=g.time-g.elapsed}
     else if(g.phase==='ready'||g.phase==='pitch')loose.path=null;
@@ -1703,12 +1829,11 @@ function renderScene(now,force,game,shot=null){
         };
         cutTo(model,cut,dt,enter);
         enter(0,dt);
-        model.letGo=null;
         if(!reduced.matches)kickUp(g,model,'idle',{},null);
         continue;
       }
       const location=r||((g.carryBase&&g.holder===p.id)?g.ball:p);
-      let x=batter&&!r?-.935*handSign(g.batHand):location.x,y=batter&&!r?-(g.bunting||g.bunted ? .035 : BATTER_DEPTH):location.y;
+      let {x,y}=batter&&!r?boxSpot(g):location;
       if(!attack){
         // To the edge of the bag and off it again takes a step.
         const aside=model.aside??={x:0,y:0},cover=coverOffset(g,p,aside);
@@ -1750,21 +1875,44 @@ function renderScene(now,force,game,shot=null){
         motion.sink=model.sink;
       }
       if(r){
-        pose=r.sliding?'slide':'idle';
-        if(glide?.yaw!=null)yaw=glide.yaw;
+        pose=glide?.slide&&(!glide.up||glide.slide.pop)?'slide':'idle';
+        if(pose==='slide'){
+          const {n,s,pop}=glide.slide,end=bag(n);
+          motion.slide={end:{x:end.x,z:-end.y},s,pop,flat:n===4};
+        }
+        for(let n=1;n<4;n++){const at=bag(n);if(Math.hypot(at.x-r.x,at.y-r.y)<1.8)motion.bag={x:at.x,z:-at.y}}
+        if(batter&&!walk){
+          // The bat comes along for the first step. By the clock of the match,
+          // so that everybody sees it leave the hand at the same moment.
+          if(model.planted)model.dropping=g.time-(g.phase==='play'?Math.max(0,g.elapsed-(g.bunted?.15:.19)):0);
+          if(model.dropping!=null&&g.time>=model.dropping){motion.drop=g.time-model.dropping;motion.bunted=g.bunted}
+        }
         const start=g.stealReport?.from;
         motion.plant=glide?.fell||hunted?0:stealPlant(start,r,decision,g.time);
+        // Flat out to the bag, and down in the first strides of it.
+        if(r.stealing&&start!=null){
+          motion.dash=1-motion.plant;
+          motion.ran=Math.hypot(r.x-bag(start).x,r.y-bag(start).y)-g.stealReport.lead;
+        }else if(glide&&!hunted){motion.dash=glide.dash;motion.ran=glide.ran}
+        if(motion.dash){
+          // They turn to where they are going at once, not when they get going.
+          const back=r.target<r.progress,at=Math.min(3,back?Math.ceil(r.progress)-1:Math.floor(r.progress)),a=bag(at),b=bag(at+1),way=back?-1:1;
+          yaw=Math.atan2(way*(b.x-a.x),way*(a.y-b.y));
+        }
+        if(glide?.yaw!=null)yaw=glide.yaw;
         if(motion.plant){
           const from=bag(start),end=bag(start+1);
           yaw=Math.atan2(end.x-from.x,from.y-end.y);
         }
+        if(!hunted&&!glide?.slide)motion.lead=takeLead(model.off??=newLead(),g,r,dt,bag,!model.phase||model.phase==='lobby'||model.phase!=='ready'&&model.phase!=='pitch');
+        if(motion.lead?.square)yaw=motion.lead.yaw;
         if(r.diving){
           const end=bag(Math.min(Math.ceil(r.progress),r.target));
           const remaining=Math.hypot(end.x-r.x,end.y-r.y);
           if(remaining>.05)model.diveYaw=Math.atan2(end.x-r.x,r.y-end.y);
           model.dive=Math.min(1,Math.max((model.dive||0)+dt*5,1-remaining/1.6));
           pose='dive';yaw=model.diveYaw;progress=model.dive;
-        }else if(glide?.down==='slide'&&glide.up){
+        }else if(glide?.down==='slide'&&glide.up&&!glide.slide.pop){
           pose='getup';progress=glide.up;
         }else if(glide?.down==='dive'){
           // Off the chest on a hand and a knee, and stand on the bag.
@@ -1777,6 +1925,8 @@ function renderScene(now,force,game,shot=null){
           pose='dive';yaw=model.diveYaw;progress=model.dive;
         }
       }else if(batter){
+        model.dropping=null;
+        if(tossed?.turn===g.turn)tossed=null;
         if(p.id===localId)motion.stance=g.stance;
         if(punch){
           motion.lowerBat=ease((g.elapsed-.161)/.512);
@@ -1819,17 +1969,30 @@ function renderScene(now,force,game,shot=null){
             model.plateTime=lead<.44*g.pitch.duration?Math.max(normal,lead):normal;
           }
           const age=g.batContact?Math.max(elapsed,normal+g.elapsed-g.pitch.duration):elapsed;
-          progress=touched?swingFinish(g.ballTime??g.elapsed):
-            swingPhase(model.load||0,age,model.plateTime??normal);
+          const load=model.load||0,plate=model.plateTime??normal;
+          const past=touched?g.ballTime??g.elapsed:age-swingContact(load,plate);
+          // After strike three there is no stance to go back to.
+          const beaten=past>=0&&(punch||gone!=null&&g.strikes===3);
+          if(beaten){motion.lowerBat=0;motion.beaten=past}
+          progress=past<0?swingPhase(load,age,plate):beaten?swingBeaten(past):swingSettle(past);
+          if(past>=0)Object.assign(whiff,{batter:g.batter,at:g.time-past,film:reel?.frames??null});
           if(progress<1)pose='swing';
         }else{
           if(g.phase==='pitch'){
             const u=g.pitch.progress;
             model.load=.045*(1-ease(u/.56))+battingLoad(u);
             motion.trackY=clamp(g.pitch.where[1],-1,1)*ease(u/.44);
-          }else if(result||gone!=null)model.load=Math.max(0,(model.load||0)-dt);
-          else {model.load=.045*readyLoad;model.plateTime=null}
-          if(model.load){pose='swing';progress=model.load;}
+          }else if(result||gone!=null){
+            // The stride is down whether they swing or not. They hold it, see
+            // the call and come back up.
+            const load=battingLoad(1),rest=g.pitch?ease(((gone??g.elapsed)-.2)/.62):1;
+            model.load=rest<1?load:0;motion.rest=rest;
+          }else{
+            model.load=.045*readyLoad;model.plateTime=null;
+            const since=idle?whiffAge(g):null;
+            if(since!=null){pose='swing';progress=swingSettle(since);motion.still=readyLoad}
+          }
+          if(model.load&&pose==='batter'){pose='swing';progress=model.load;}
         }
       }else if(p.id===g.pitcher&&(idle||g.phase==='pitch'||walk||result&&g.pitch&&g.pitchReview?.atPlate)){
         yaw=0;pose='pitch';
@@ -2051,16 +2214,13 @@ function renderScene(now,force,game,shot=null){
         const {x:dx,y:dy}=stepOver(model,over,p.id===g.holder&&g.time-(model.took?.at??-9)<.25||p.id===g.thrower&&g.elapsed<windup+.2,dt);
         if(dx||dy){loft.x=x+dx;loft.y=y+dy;stayInside(loft,.9);({x,y}=loft)}
       }
+      if(attack)model.low=pose==='slide'||pose==='dive'||pose==='rise'||pose==='getup'?1:0;
       person(model,x,y,t,pose,progress,yaw,attack,dt,g.phase,motion);
       // The lens goes along with whoever is introduced. Nobody stands in its way.
       if(stageCue&&Math.hypot(camera.position.x-x,camera.position.z+y)<1.35)model.root.visible=false;
       if(near&&p.id!==shot.call.fielder&&p.id!==shot.call.runner&&strays(shot,model))model.root.visible=false;
       if(batter&&walk&&walk.elapsed>=leaveBox)dropBat(model.club,walk.elapsed-leaveBox,handSign(g.batHand));
-      else if(batter&&model.letGo){
-        const {speed=0,loft=0}=g.ballPath?.launch??{};
-        tossed={...model.letGo,club:model.club,side:-handSign(g.batHand),turn:g.turn,at:g.time,high:!g.bunted&&loft>18&&speed>39};
-      }
-      model.letGo=null;
+      else if(motion.drop>=dropAt(g.bunted)&&tossed?.turn!==g.turn)tossed=letGoOf(g,model,model.dropping+dropAt(g.bunted));
       if(!reduced.matches)kickUp(g,model,pose,motion,r);
       if(idle&&p.id===g.pitcher)model.releasePoint.getWorldPosition(release);
       if(p.id===g.receiver&&!g.ballPath.wide&&Math.hypot(x-g.ballPath.to.x,y-g.ballPath.to.y)<1.52){
@@ -2218,6 +2378,7 @@ function renderScene(now,force,game,shot=null){
   }else park.userData.cheer?.(0,0,1);
   lights.follow(camera,game?lastMode:'lobby',look);
   broadcast(scene,camera,game?lastMode:'lobby',quality==='high');
+  showRunner(now,game&&shown,game?.players.find(p=>p.id===localId),filmed,dt);
 }
 // `ahead`: how far the clock of the rules has run on since. Returns how many
 // seconds the picture is behind this state.
@@ -2262,6 +2423,7 @@ export function init(positions,quiet=Promise.resolve()){
   setAnisotropy(renderer.capabilities.getMaxAnisotropy());
 
   broadcast=createBroadcast(renderer);
+  inset=createInset(renderer);
   park=createGrounds(scene,renderer.capabilities.getMaxAnisotropy(),quiet,stadium);
   cardRenderer=new T.WebGLRenderer({alpha:true,antialias:true});
   cardRenderer.setPixelRatio(Math.max(2,Math.min(devicePixelRatio,3)));
@@ -2276,6 +2438,10 @@ export function init(positions,quiet=Promise.resolve()){
   quiet.then(()=>loadPlayerMaps(refreshCard));
   resize();
   window.addEventListener('resize',resize);
+  // Mobile browser chrome can resize the visible canvas without a window resize.
+  new ResizeObserver(()=>{
+    if(dom.clientWidth!==width||dom.clientHeight!==height)resize();
+  }).observe(dom);
   function tick(now){requestAnimationFrame(tick);draw(now);}
   requestAnimationFrame(tick);
 }

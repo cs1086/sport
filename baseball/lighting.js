@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
-import {playerLook} from './players.js?v=sport50'
+import {playerLook} from './players.js?v=sport51'
 
 // All hues are specified in display sRGB. Shader math and light mixing stay
 // linear and the renderer applies one tone curve. Warm key against a cool fill at
@@ -135,10 +135,11 @@ export function createLights(scene,portrait,renderer,park,cardRenderer){
     scene.environment=next.texture
   }
 
-  // Portrait studio for the lineup card: warm 3/4 key, cool sky fill and a
-  // golden rim from behind, over a neutral room probe.
-  const studioKey=new T.DirectionalLight(0xffe1be,2.6)
-  studioKey.position.set(-1.1,1.25,1.5)
+  // Portrait studio for the lineup card: warm key well to one side, cool sky
+  // fill and a golden rim from behind. The room probe stays low, because it
+  // lights every side of the face alike and washes the features out.
+  const studioKey=new T.DirectionalLight(0xffe1be,1.8)
+  studioKey.position.set(-1.9,1.2,1)
   const studioFill=new T.HemisphereLight(0x9cc0ee,0x6d5a52,.75)
   const studioRim=new T.DirectionalLight(0xffcc82,3.4)
   studioRim.position.set(1.3,.9,-1.2)
@@ -149,7 +150,7 @@ export function createLights(scene,portrait,renderer,park,cardRenderer){
     const cardProbe=new T.PMREMGenerator(cardRenderer)
     const room=new RoomEnvironment()
     portrait.environment=cardProbe.fromScene(room,.04).texture
-    portrait.environmentIntensity=.55
+    portrait.environmentIntensity=.25
     room.dispose?.()
     cardProbe.dispose()
   }

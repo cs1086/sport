@@ -1255,4 +1255,4 @@
   #content .result-footer .primary{font-size:16px}
 }
 /* The picture has gone back a moment for an out. Nothing in it can be pressed. */
-#hud.closeup :is(#act,#jump,#fieldDive,#fieldActions,#baseActions,#stick,#throwKeys,#radar,#hint,#floatNames,#ballEdge){display:none}
+#hud.closeup :is(#act,#jump,#fieldDive,#fieldActions,#baseActions,#stick,#throwKeys,#radar,#hint,#floatNames,#ballEdge,#runnerView){display:none}

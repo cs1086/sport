@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport11'
-import { SHOOT_HOLD, FAKE_DURATION } from './sim.js?v=sport11'
+import { buildAthlete, buildBall, materials, radius } from './athletes.js?v=sport12'
+import { SHOOT_HOLD, FAKE_DURATION } from './sim.js?v=sport12'
 
 const { sin, cos, PI, min, max, abs, sqrt, atan2, exp } = Math
 const vec=(x,y,z)=>new T.Vector3(x,y,z)

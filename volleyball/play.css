@@ -173,8 +173,8 @@ dialog[data-outcome=lose] .kicker{color:var(--dim)}
   .stats{gap:.4em}
 }
 @media(max-height:570px) and (orientation:landscape){
-  :root{--edge:3vw}
-  #menu{padding-block:9px}
+  :root{--edge:max(3vw,env(safe-area-inset-left),env(safe-area-inset-right))}
+  #menu{padding-block:max(9px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-bottom))}
   header{height:44px}
   button.square{width:44px;height:44px}
   main{width:min(66vw,560px);margin:8px 0}

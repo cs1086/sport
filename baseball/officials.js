@@ -1,5 +1,5 @@
-import {makeUmpire} from './players.js?v=sport50'
-import {createMover} from './stride.js?v=sport50'
+import {makeUmpire} from './players.js?v=sport51'
+import {createMover} from './stride.js?v=sport51'
 
 // Strike three can also start a live steal, or get away from the catcher. Only
 // leave the wide shot when the pitch ended the play here, including a
@@ -86,7 +86,7 @@ export function makeCrew(scene,bag,{robe,size=()=>99}={}) {
       }
       const seen=call?.x!=null?call:target
       const watch=Math.atan2(seen.x-root.position.x,-root.position.z-seen.y)
-      mover.move(dt,spot.x,-spot.y,watch,{reset:cut,rate:14,cap:9})
+      mover.move(dt,spot.x,-spot.y,watch,{reset:cut,rate:14,cap:9,square:!!call})
       const px=root.position.x,py=-root.position.z
       // The eyes stay on the play while the body runs to its mark.
       const turn=Math.atan2(Math.sin(watch-root.rotation.y),Math.cos(watch-root.rotation.y))

@@ -2,13 +2,13 @@
 // paper-doll outfit on the baseball skeleton and stages the walk to the
 // plate or the run out to a position.
 import * as T from 'three'
-import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport50'
-import {handSign} from './delivery.mjs?v=sport50'
-import {START} from './game.mjs?v=sport50'
-import {uniform} from './kit.js?v=sport50'
-import {rigOf} from './clubhouse.js?v=sport50'
-import {gesture} from './celebrate.js?v=sport50'
-import {restFor} from './twirl.js?v=sport50'
+import {BATTER_DEPTH,makePlayer,clubKit} from './players.js?v=sport51'
+import {handSign} from './delivery.mjs?v=sport51'
+import {START} from './game.mjs?v=sport51'
+import {uniform} from './kit.js?v=sport51'
+import {rigOf} from './clubhouse.js?v=sport51'
+import {gesture} from './celebrate.js?v=sport51'
+import {restFor} from './twirl.js?v=sport51'
 
 const LAST_STEPS=.3                // seconds it takes to set down both shoes
 const ghost=new T.MeshBasicMaterial({visible:false})
@@ -107,7 +107,8 @@ export function entrancePose(g,act,player,early=0){
   const spin=Math.atan2(Math.sin(home-going),Math.cos(home-going))
   // Once they are there: a fist in the glove, a touch of the cap, or a hand up
   // to the stands. Then down for the first pitch.
-  const since=t-run-.2,rest=length-.12-run-.2
+  // The last of the steps that bring them round comes before that.
+  const since=t-run-.36,rest=length-.12-run-.36
   return {x:hx+ux*remaining,y:hy+uy*remaining,yaw:going+spin*turn,facing:going+spin*turn,walk:run,t,length,
     pose:t<length-.12?'idle':'ready',motion:since>0?gesture(flairOf(g,player.id),since,rest):{}}
 }

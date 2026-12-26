@@ -10,7 +10,7 @@ export function createFittingRoom({ figure, canvas, zoom }) {
 
   const can3d = () => { try { return !navigator.connection?.saveData && !!document.createElement('canvas').getContext('webgl2') } catch { return false } }
   function look3d() {
-    return loading ??= import('../closet/studio.js?v=7').then(module => {
+    return loading ??= import('../closet/studio.js?v=8').then(module => {
       studio = module.createStudio(canvas, { phone, still: calm, onframe: () => figure.classList.add('live') })
       if (document.hidden) studio.show(false)
       return studio

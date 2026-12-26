@@ -1,21 +1,21 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,POINTS_FOR_SALE,spendable} from './economy.mjs?v=sport50';
-import * as field from './ballpark.js?v=sport50';
-import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport50';
-import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport50';
-import { isVenue, venue, VENUES } from './venues.mjs?v=sport50';
-import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport50';
-import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport50';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport50';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport50';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport50';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport50';
-import {leaderboard} from './rankings.js?v=sport50';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport50';
-import { receiveFrames, streamVersion } from './stream.js?v=sport50';
-import { installReplay } from './replay.js?v=sport50';
-import { createHighlights } from './highlights.js?v=sport50';
-import { gameSlots } from './season-game.mjs?v=sport50';
-import { localGameSocket } from './local-game.js?v=sport50';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,POINTS_FOR_SALE,spendable} from './economy.mjs?v=sport51';
+import * as field from './ballpark.js?v=sport51';
+import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport51';
+import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport51';
+import { isVenue, venue, VENUES } from './venues.mjs?v=sport51';
+import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport51';
+import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport51';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport51';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport51';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport51';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport51';
+import {leaderboard} from './rankings.js?v=sport51';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport51';
+import { receiveFrames, streamVersion } from './stream.js?v=sport51';
+import { installReplay } from './replay.js?v=sport51';
+import { createHighlights } from './highlights.js?v=sport51';
+import { gameSlots } from './season-game.mjs?v=sport51';
+import { localGameSocket } from './local-game.js?v=sport51';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -83,11 +83,11 @@ const setTempo=v=>{
 $('#tempo').onclick=()=>setTempo(!pace);
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
 const platform=!!document.querySelector('link[href*=home-link]');
-const closet=platform?import('../closet/reward.js?v=8').catch(()=>null):Promise.resolve(null);
+const closet=platform?import('../closet/reward.js?v=9').catch(()=>null):Promise.resolve(null);
 let shop=null;
 const myLook=()=>shop?.look();
 // 商城買的造型穿上場：3D 紙娃娃和上場動畫，載入前先用原本的球員。
-const wardrobe=platform?Promise.all([import('../closet/avatar.js?v=7'),import('../closet/entrance.js?v=7'),import('../closet/wardrobe.js?v=7')]).catch(()=>null):Promise.resolve(null);
+const wardrobe=platform?Promise.all([import('../closet/avatar.js?v=8'),import('../closet/entrance.js?v=8'),import('../closet/wardrobe.js?v=8')]).catch(()=>null):Promise.resolve(null);
 let staging=null,stage=null;
 const dressUp=()=>field.dressPlayers({
   me:shop?{look:shop.look(),name:playerName(),number:career.current.number}:null,
@@ -109,7 +109,7 @@ const asked=Promise.all([closet,wardrobe]).then(([m,parts])=>{
   dressUp();
   m.subscribe(dressUp);
   outfit=avatar.prepare(m.look()).catch(()=>{});
-  outfit.then(()=>import('../closet/squad.js?v=7')).then(field.dressClubs).catch(()=>{});
+  outfit.then(()=>import('../closet/squad.js?v=8')).then(field.dressClubs).catch(()=>{});
 });
 // A walk-up shows off the outfit, so the first match waits for it. `warming`
 // is null once there is nothing to wait for, also after a failed download.
@@ -268,6 +268,11 @@ function refreshControls(){
     el.classList.toggle('on',active);
     el.setAttribute('aria-pressed',active);
   }
+  for(const el of all('[data-runner]')){
+    const active=(el.dataset.runner==='on')===field.runnerView;
+    el.classList.toggle('on',active);
+    el.setAttribute('aria-pressed',active);
+  }
   for(const el of all('[data-entrance]')){
     const active=el.dataset.entrance===staging?.entranceMode();
     el.classList.toggle('on',active);
@@ -332,6 +337,8 @@ $('#visuals').onclick=()=>{
     '<h3>球場時段</h3>'+(VENUES[venue()].indoors?'<p>大巨蛋在室內，全天開燈。換到港灣球場就能選日場、夕照或夜場。</p>':choices('time',periods))+
     '<h3>畫質</h3>'+choices('quality',settings)+
     '<p>高畫質提供即時陰影。流暢模式降低解析度並保留球路和落點提示。</p>'+
+    '<h3>跑者小視窗</h3>'+choices('runner',{on:'開',off:'關'})+
+    '<p>球打進場內後，跑者離開主畫面或太小時，在小地圖下方另外顯示。守備時顯示對方跑者。</p>'+
     '<h3>守備傳球方式</h3>'+choices('throwing',{meter:'傳球讀條',direct:'直接傳球'})+
     '<p>傳球讀條和投球一樣：選壘包後讀條就開始跑，往上時按第一下定力道，不按就是全力；折返進黃色區時按第二下出手。力道越大球越快，準的範圍越窄。太早會傳高，太晚會傳低，差太多就是暴傳。直接傳球由球員自己出手，偶爾會傳偏。</p>'+
     (staging?'<h3>上場動畫</h3>'+choices('entrance',staging.MODES)+
@@ -346,6 +353,7 @@ $('#visuals').onclick=()=>{
     if(room?.solo)send({type:'entrances',mode:opening()});
     refreshControls();
   };
+  for(const el of all('[data-runner]'))el.onclick=()=>{field.setRunnerView(el.dataset.runner==='on');refreshControls()};
   for(const el of all('[data-throwing]'))el.onclick=()=>{setTwoStep(el.dataset.throwing==='meter');refreshControls()};
   for(const el of all('[data-stadium]'))el.onclick=()=>{
     const key=el.dataset.stadium;
@@ -666,7 +674,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport50');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport51');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;

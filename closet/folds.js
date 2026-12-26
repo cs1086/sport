@@ -1,7 +1,7 @@
 // 布料皺褶。scripts/human/drape.mjs 在離線用布料模擬把衣服垂在真人身上，
 // 皺褶的明暗存成一張共用的法線圖，起伏高度存成小表格，執行時不必再模擬。
 // 四種版型：男合身、男寬鬆、女合身、女寬鬆。
-import { unpack } from './unpack.js?v=7'
+import { unpack } from './unpack.js?v=8'
 
 const TAU = Math.PI * 2
 export const SHEET = { w: 2048, h: 1024 }

@@ -1,7 +1,7 @@
 // Pointing at a pitch in a match. The ring follows the mouse, a finger or the
 // arrow keys. A mark inside it pulls the ring along until the ball is there.
 // Behind the plate the same hand moves the mitt, and nothing pulls that.
-import {limitAim,lockRadius,MITT,offTarget} from './game.mjs?v=sport50';
+import {limitAim,lockRadius,MITT,offTarget} from './game.mjs?v=sport51';
 const EDGE=1.43;
 // A fingertip is coarser than a mouse on a zone two centimetres wide.
 const FINGER=1.35;

@@ -1,8 +1,8 @@
 // 電腦球員自己的臉：真的眼窩和眼球、睫毛、會眨眼和看人的神情，加上皮膚材質。
 // 共用一顆頭（human/face/head.json），每個人只存臉型的差異和兩張貼圖，由 scripts/human/face 製作。
 import * as T from 'three'
-import { unpack, sparse } from './unpack.js?v=7'
-import { BODY, createMood, dryEye, eyeMaterial, file, gazing, light, skinLights, texture } from './human.js?v=7'
+import { unpack, sparse } from './unpack.js?v=8'
+import { BODY, createMood, dryEye, file, gazing, light, skinLights, texture } from './human.js?v=8'
 
 const buffer = (list, size, normalized = false) => new T.BufferAttribute(list, size, normalized)
 const IDENTITY = new T.Matrix4()
@@ -173,6 +173,27 @@ function readHead(raw) {
 // 凹處的明暗和曲率。
 function shading({ ao, bend }) { const a = unpack(ao), b = unpack(bend), s = new Uint8Array(a.length * 2); a.forEach((v, i) => { s[i * 2] = v; s[i * 2 + 1] = b[i] }); return buffer(s, 2, true) }
 
+// 電腦球員的眼球：球員照片和眼睛是一起調好的，不跟著玩家角色的 eyeMaterial 變。
+function eyeMaterial(body, iris) {
+  const [ex, ey] = body.eye
+  const m = new T.MeshPhysicalMaterial({ map: texture('eye.webp'), vertexColors: true, roughness: iris ? .12 : .2, clearcoat: 1, clearcoatRoughness: .04 })
+  if (!iris) m.color.setRGB(.86, .82, .8) // 虹膜的顏色由每位球員自己的資料決定
+  m.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vEye;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvEye=(vec2(abs(position.x),position.y)-vec2(${ex.toFixed(5)},${ey.toFixed(5)}))*1000./${body.scale.toFixed(4)};`)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vEye;').replace('#include <opaque_fragment>', `
+      float lid=vEye.y-.105*vEye.x+.024*vEye.x*vEye.x;
+      float shadow=smoothstep(-1.9,5.1,lid),corner=smoothstep(6.2,15.,abs(vEye.x));
+      vec3 v=normalize(vViewPosition),n=normalize(normal);
+      float glint=pow(max(dot(n,normalize(v+vec3(-.38,.54,.8))),0.),60.),second=pow(max(dot(n,normalize(v+vec3(.61,.48,.63))),0.),130.);
+      outgoingLight*=1.-shadow*.58-corner*.2;
+      outgoingLight+=vec3(.95,.93,.9)*(glint*.16+second*.3)*(1.-shadow*.5);
+      #include <opaque_fragment>`)
+  }
+  m.customProgramCacheKey = () => 'human-eye' + iris + body.g
+  m.userData.ibl = 0
+  return m
+}
+
 let head = null
 const people = new Map()
 const loadHead = () => head ??= Promise.all([file('face/head.json'), photo('face/pores.webp', false), texture('eye.webp').ready]).then(([raw, pores]) => { pores.wrapT = T.RepeatWrapping; return { ...readHead(raw), pores } }).catch(error => { head = null; throw error })
@@ -201,7 +222,7 @@ function readFace(shared, own, map, fine, name) {
   }
   const center = raw.eye.map((v, c) => (v - from[c]) * size + to[c])
   // 眼球上的眼皮陰影跟著帽簷往下移一點。
-  const body = { eye: [center[0], center[1] - .0024], scale: raw.scale * size, g: name }, white = dryEye(eyeMaterial({ e: 0 }, body, false)), color = dryEye(eyeMaterial({ e: 0 }, body, true))
+  const body = { eye: [center[0], center[1] - .0024], scale: raw.scale * size, g: name }, white = dryEye(eyeMaterial(body, false)), color = dryEye(eyeMaterial(body, true))
   white.color.multiplyScalar(1.75); color.color.set(own.iris).multiplyScalar(1.5)
   return {
     own, map, fine, shared, tone: new T.Color(...own.mean), white, color, sclera: ball('sclera'), iris: gazing(ball('iris'), center), lash: lashes(own.lash, own.shut, to),

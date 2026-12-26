@@ -1,7 +1,7 @@
 // 真人骨架：各球類的球員由幾段硬骨頭組成，這裡把它們的姿勢轉成真人的 53 根骨頭。
 // 脊椎分三節彎、手臂帶動鎖骨、手肘和膝蓋用兩段反向運動學、手指會握棒或放鬆。
 import * as T from 'three'
-import { ease, clamp } from './fit.js?v=7'
+import { ease, clamp } from './fit.js?v=8'
 
 const { max, min, sqrt, acos, PI } = Math
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), M = () => new T.Matrix4()
@@ -12,6 +12,8 @@ const FINGERS = ['index', 'middle', 'ring', 'pinky']
 // 每根手指三節彎多少（弧度），拇指另外列。
 export const HANDS = {
   relaxed: { index: [.24, .34, .2], middle: [.34, .44, .24], ring: [.42, .5, .28], pinky: [.48, .5, .3], thumb: [.12, .16, .12], spread: .4 },
+  // 全力跑時手輕輕握著。
+  loose: { index: [.62, .86, .42], middle: [.72, .94, .46], ring: [.8, .98, .48], pinky: [.86, .98, .5], thumb: [.3, .34, .26], spread: .1 },
   open: { index: [.02, .08, .05], middle: [.02, .08, .05], ring: [.04, .1, .06], pinky: [.05, .12, .08], thumb: [-.1, .02, .02], spread: 1 },
   grip: { index: [1.02, 1.12, .62], middle: [1.12, 1.2, .66], ring: [1.18, 1.22, .68], pinky: [1.22, 1.2, .66], thumb: [.42, .62, .5], spread: 0 },
   fist: { index: [1.3, 1.5, .8], middle: [1.36, 1.5, .8], ring: [1.4, 1.5, .8], pinky: [1.42, 1.46, .8], thumb: [.5, .8, .6], spread: 0 },

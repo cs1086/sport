@@ -1,20 +1,20 @@
-import { roster, cleanName } from './game/roster.js?v=sport11'
-import { unlock, play, setSound, setMatchMusic } from './game/sound.js?v=sport11'
-import { createGame } from './game/sim.js?v=sport11'
-import { $, icon, title, square, escape, toast } from './ui.js?v=sport11'
-import { staticSite, roomServer } from './pages.js?v=sport11'
-import { pagesChannel } from './peer.js?v=sport11'
+import { roster, cleanName } from './game/roster.js?v=sport12'
+import { unlock, play, setSound, setMatchMusic } from './game/sound.js?v=sport12'
+import { createGame } from './game/sim.js?v=sport12'
+import { $, icon, title, square, escape, toast } from './ui.js?v=sport12'
+import { staticSite, roomServer } from './pages.js?v=sport12'
+import { pagesChannel } from './peer.js?v=sport12'
 
 const main = $('main'), modal = $('dialog')
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
-const closet = document.querySelector('link[href*=home-link]') ? import('../closet/reward.js?v=8').catch(() => null) : Promise.resolve(null)
+const closet = document.querySelector('link[href*=home-link]') ? import('../closet/reward.js?v=9').catch(() => null) : Promise.resolve(null)
 let matchKey = '', matchOnline = false, shop = null, chip = null
 const guest = 'guest' in document.documentElement.dataset
 // 房間裡的其他玩家看得到的造型，沒登入的人多一個訪客標籤。
 const wear = () => ({look:shop?.look(), ...(guest ? {guest} : {})})
 // 商城買的造型穿上場：3D 紙娃娃和開賽前的上場亮相，載入失敗就用原本的球員。
 let wardrobe = null, openings = 0
-const dressing = closet.then(m => m && Promise.all(['avatar', 'entrance', 'opening'].map(name => import('../closet/' + name + '.js?v=7')))).then(parts => { if (parts) wardrobe = Object.assign({ face: shop?.face }, ...parts) }).catch(() => {})
+const dressing = closet.then(m => m && Promise.all(['avatar', 'entrance', 'opening'].map(name => import('../closet/' + name + '.js?v=8')))).then(parts => { if (parts) wardrobe = Object.assign({ face: shop?.face }, ...parts) }).catch(() => {})
 // 真人模組先在選單背景下載，按開始時就已經穿好。
 const fitting = () => dressing.then(() => shop && wardrobe?.prepare?.(shop.look())).catch(() => {})
 const entrance = () => {
@@ -196,7 +196,7 @@ function lobby(){
     <button class="cta dark" data-action="join">${icon('join')}加入房間${icon('arrow')}</button>
     <button class="practice" data-action="practice">${icon('cpu')}單人練習 <b>1 VS 1</b></button>
   </div>`)
-  import('./match.js?v=sport11').catch(()=>{})
+  import('./match.js?v=sport12').catch(()=>{})
 }
 function waitingRoom() {
   const {slots,index,host,code}=room, captain=host===index
@@ -343,7 +343,7 @@ async function begin(team,index,state,onlineGame) {
   matchKey='basketball-'+Date.now().toString(36)
   matchOnline=!!onlineGame
   try {
-    const [{playMatch}]=await Promise.all([import('./match.js?v=sport11'),Promise.race([dressing.then(()=>wardrobe?.prepareAll?.(team.filter(p=>p.look&&!p.bot).map(p=>p.look))),new Promise(done=>setTimeout(done,6000))])])
+    const [{playMatch}]=await Promise.all([import('./match.js?v=sport12'),Promise.race([dressing.then(()=>wardrobe?.prepareAll?.(team.filter(p=>p.look&&!p.bot).map(p=>p.look))),new Promise(done=>setTimeout(done,6000))])])
     if(pendingMatch!==ticket)return
     match=playMatch({team,index,state:ticket.state,network:onlineGame?input=>send('input',input):null,
       pause, end, keys, wardrobe, opening:onlineGame?null:entrance()})

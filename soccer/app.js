@@ -1,10 +1,10 @@
-import {config as c} from './config.js?v=11'
-import {lineup,cleanName} from './roster.js?v=11'
-import {pagesChannel} from './peer.js?v=11'
-import {createGame} from './sim.js?v=11'
-import {startMatch} from './match.js?v=11'
-import {play,unlock,setSound,setMatchMusic} from './sound.js?v=11'
-import {$,icon,escape,square,toast} from './ui.js?v=11'
+import {config as c} from './config.js?v=12'
+import {lineup,cleanName} from './roster.js?v=12'
+import {pagesChannel} from './peer.js?v=12'
+import {createGame} from './sim.js?v=12'
+import {startMatch} from './match.js?v=12'
+import {play,unlock,setSound,setMatchMusic} from './sound.js?v=12'
+import {$,icon,escape,square,toast} from './ui.js?v=12'
 
 const pages = document.documentElement.hasAttribute('data-pages')
 const modal = $('dialog')
@@ -14,11 +14,11 @@ const store = (key,value) => { try {localStorage.setItem(key,value)} catch {} }
 const read = key => { try {return localStorage.getItem(key)} catch {return null} }
 const code = new URL(location.href).searchParams.get('room')?.toUpperCase()
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，載入失敗時比賽照常進行。
-const closet = import('../closet/reward.js?v=8').catch(() => null)
+const closet = import('../closet/reward.js?v=9').catch(() => null)
 const guest = 'guest' in document.documentElement.dataset
 // 商城買的造型穿上場：3D 紙娃娃和開賽前的上場亮相，載入失敗就用原本的球員。
 let wardrobe = null, openings = 0
-const dressing = closet.then(m => m && Promise.all(['avatar','entrance','opening'].map(name => import('../closet/'+name+'.js?v=7')))).then(parts => { if (parts) wardrobe = Object.assign({}, ...parts) }).catch(() => {})
+const dressing = closet.then(m => m && Promise.all(['avatar','entrance','opening'].map(name => import('../closet/'+name+'.js?v=8')))).then(parts => { if (parts) wardrobe = Object.assign({}, ...parts) }).catch(() => {})
 // 真人模組先在選單背景下載，按開始時就已經穿好。
 const fitting = () => dressing.then(() => shop && wardrobe?.prepare?.(shop.look())).catch(() => {})
 function entrance(){
