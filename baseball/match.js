@@ -1,8 +1,8 @@
-import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport51';
-import {beginSwing,holdMitt,pictureTime,pitchMark,trackPitch,switchCamera,movement,reversed,stuck,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport51';
-import {barShown,barWaits,pressNow,resetBar,startBar} from './meter.js?v=sport51';
-import {CLUBS} from './career.mjs?v=sport51';
-import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport51';
+import {strikeoutAtPlate,strikeoutCloseup} from './officials.js?v=sport52';
+import {beginSwing,holdMitt,pictureTime,pitchMark,trackPitch,switchCamera,movement,reversed,stuck,walkSceneAge,rotateFieldCamera,resetFieldCamera,setFieldSpin} from './ballpark.js?v=sport52';
+import {barShown,barWaits,pressNow,resetBar,startBar} from './meter.js?v=sport52';
+import {CLUBS} from './career.mjs?v=sport52';
+import {DRILLS,INSIDE_LIMIT,paceText} from './drills.mjs?v=sport52';
 // A throw has a bar like a pitch: pick a bag, then the strength, then let go.
 // Whoever would rather leave it to the fielder can switch it off.
 export let twoStep=true;
@@ -14,10 +14,10 @@ export function setTwoStep(value){
 const aiming=()=>!!g?.throwMeter&&g.throwMeter.pressed==null;
 // A bag asked for just before the ball is there.
 let early=null;
-import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport51';
-import {insidePitch,limitAim,MITT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius,offTarget} from './game.mjs?v=sport51';
-import {createAim} from './aim.js?v=sport51';
-import {updateAudio,resetAudio} from './audio.js?v=sport51';
+import {ARM_SLOTS,handSign} from './delivery.mjs?v=sport52';
+import {insidePitch,limitAim,MITT,PITCHES,pitchSpeed,fieldRuling,bag,batRadius,offTarget} from './game.mjs?v=sport52';
+import {createAim} from './aim.js?v=sport52';
+import {updateAudio,resetAudio} from './audio.js?v=sport52';
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
 const visible=(s,v)=>{
   const el=$(s),hidden=!v;

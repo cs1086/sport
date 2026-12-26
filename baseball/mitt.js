@@ -2,8 +2,8 @@
 // them sees only the mitt from behind, in the middle of the ring that says how
 // far it reaches.
 import * as T from 'three';
-import {catchersMitt,forearm} from './leather.js?v=sport51';
-import {leather} from './players.js?v=sport51';
+import {catchersMitt,forearm} from './leather.js?v=sport52';
+import {leather} from './players.js?v=sport52';
 
 const DEPTH=1.02;                // metres behind the front of the plate
 const HAND=30;                   // how fast the hand goes after the ring

@@ -1,13 +1,13 @@
 // The simulation uses seconds and metres. +y points from the plate to centre.
-import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport51'
+import { WALL, BASE_OFFSET, GRAVITY, PHYSICS_STEP, fieldHeight, deadenBall, glanceBall, strikeBall, trajectory, stayInside } from './physics.mjs?v=sport52'
 export { fieldHeight }
-import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport51'
-import {OUTFIELD, MARK, PEAK, STEPS, CHEST, CARRY, GETAWAY, QUICKEST, TURNING, barTime, pressBar, forceOf, coast, drift, hopped, footwork, aimZone, strainOf, judge, hurried, luckOf, landing, catchable} from './throwing.mjs?v=sport51'
+import {ARM_SLOTS, handSign, isHand, releaseFor} from './delivery.mjs?v=sport52'
+import {OUTFIELD, MARK, PEAK, STEPS, CHEST, CARRY, GETAWAY, QUICKEST, TURNING, barTime, pressBar, forceOf, coast, drift, hopped, footwork, aimZone, strainOf, judge, hurried, luckOf, landing, catchable} from './throwing.mjs?v=sport52'
 
-import {computerBuild, effortOf, ratingsFor, spinFor} from './abilities.mjs?v=sport51'
-import {BETA, ACTIVE_SEASON, GAME_LEVEL} from './economy.mjs?v=sport51'
-import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, inUniform } from './career.mjs?v=sport51'
-import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,sweepOf,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport51'
+import {computerBuild, effortOf, ratingsFor, spinFor} from './abilities.mjs?v=sport52'
+import {BETA, ACTIVE_SEASON, GAME_LEVEL} from './economy.mjs?v=sport52'
+import { cleanBuild, CLUBS, stanceOf, POSITIONS, battingOrder, teamTraits, emptyStats, lengthOf, inUniform } from './career.mjs?v=sport52'
+import {INSIDE_LIMIT,METER_WINDUP,METER_QUICK,sweepOf,meterZone,createDrill,drillState,releaseAt,recordDrill} from './drills.mjs?v=sport52'
 export const POS = POSITIONS
 export const START = {
   P: [0, 18.44], C: [0, -2], '1B': [17, 22], '2B': [10, 32],

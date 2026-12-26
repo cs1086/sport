@@ -1,5 +1,5 @@
-import { createBooth } from './booth.js?v=sport51'
-import { surfaceOf } from './venues.mjs?v=sport51'
+import { createBooth } from './booth.js?v=sport52'
+import { surfaceOf } from './venues.mjs?v=sport52'
 
 // The game mixer is unlocked from a user gesture. Incoming network frames
 // never start or resume a device on their own.
@@ -87,7 +87,7 @@ function mix() {
   }
   booth?.sync(audible(), previous, commentary, fans, plateVoice)
   if (playing() && music && audible() && !score && !loading) {
-    loading=import('./score.js?v=sport51').then(({matchScore})=>{
+    loading=import('./score.js?v=sport52').then(({matchScore})=>{
       score=matchScore(context,musicBus,'baseball')
       mix()
     }).catch(()=>{loading=null})

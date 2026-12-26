@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {grade} from './broadcast.js?v=sport51'
+import {grade} from './broadcast.js?v=sport52'
 
 // A second lens on the same scene, drawn into a corner of the same canvas.
 // It has a texture of its own, so that it can be drawn less often than the

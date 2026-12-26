@@ -1,32 +1,32 @@
 import * as T from 'three';
-import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport51';
-import {makeCrew,strikeoutCloseup} from './officials.js?v=sport51';
-import {CLUBS,jerseyFor} from './career.mjs?v=sport51';
-import {drawBar,shiftBar} from './meter.js?v=sport51';
-import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport51';
-import {stayInside} from './physics.mjs?v=sport51';
-import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport51';
-import {createBroadcast} from './broadcast.js?v=sport51';
-import {createInset} from './inset.js?v=sport51';
-import {createBudget,createChase,createRunnerView,touches,VIEW_KEY} from './runner-view.js?v=sport51';
-import {createLights} from './lighting.js?v=sport51';
-import {createGrounds} from './grounds.js?v=sport51';
-import {BATTER_DEPTH,battingLoad,clubKit,evasivePose,stealPlant,makePlayer,dropAt,SETTLED,loadPlayerMaps,playerLook,setAnisotropy,swingBeaten,swingContact,swingFinish,swingPhase,swingSettle,THROW_RELEASE} from './players.js?v=sport51';
-import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport51';
-import {createCast,entrancePose} from './walkup.js?v=sport51';
-import {createClubhouse} from './clubhouse.js?v=sport51';
-import {createMover} from './stride.js?v=sport51';
-import {diveAge,diveAt,diveLead,downClock,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport51';
-import {arrival,meeting} from './glovework.js?v=sport51';
-import {createMitt} from './mitt.js?v=sport51';
-import {AWAY,LOW,lowered} from './scoop.js?v=sport51';
-import {createLane} from './basepath.js?v=sport51';
-import {newLead,takeLead} from './leadoff.js?v=sport51';
-import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport51';
-import {strollAt,tumble,walkOff} from './swagger.js?v=sport51';
-import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport51';
-import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport51';
-import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, MITT, offTarget, pitchFlight, deflectedPitch, RELEASE_DISTANCE, seeming, SWING_POINT} from './game.mjs?v=sport51';
+import {PITCH_RELEASE,handSign} from './delivery.mjs?v=sport52';
+import {makeCrew,strikeoutCloseup} from './officials.js?v=sport52';
+import {CLUBS,jerseyFor} from './career.mjs?v=sport52';
+import {drawBar,shiftBar} from './meter.js?v=sport52';
+import {isVenue,onClay,setCurrentVenue,VENUE_KEY} from './venues.mjs?v=sport52';
+import {stayInside} from './physics.mjs?v=sport52';
+import {matchBall,seamMotion,celebration,fieldParticles,frameFoul} from './baseball.js?v=sport52';
+import {createBroadcast} from './broadcast.js?v=sport52';
+import {createInset} from './inset.js?v=sport52';
+import {createBudget,createChase,createRunnerView,touches,VIEW_KEY} from './runner-view.js?v=sport52';
+import {createLights} from './lighting.js?v=sport52';
+import {createGrounds} from './grounds.js?v=sport52';
+import {BATTER_DEPTH,battingLoad,clubKit,evasivePose,stealPlant,makePlayer,dropAt,SETTLED,loadPlayerMaps,playerLook,setAnisotropy,swingBeaten,swingContact,swingFinish,swingPhase,swingSettle,THROW_RELEASE} from './players.js?v=sport52';
+import {OUT,progressAt,throwClock,throwStage} from './footwork.js?v=sport52';
+import {createCast,entrancePose} from './walkup.js?v=sport52';
+import {createClubhouse} from './clubhouse.js?v=sport52';
+import {createMover} from './stride.js?v=sport52';
+import {diveAge,diveAt,diveLead,downClock,GETUP,LAND,SHOWN,travelled,UPRIGHT} from './dive.js?v=sport52';
+import {arrival,meeting} from './glovework.js?v=sport52';
+import {createMitt} from './mitt.js?v=sport52';
+import {AWAY,LOW,lowered} from './scoop.js?v=sport52';
+import {createLane} from './basepath.js?v=sport52';
+import {newLead,takeLead} from './leadoff.js?v=sport52';
+import {FINALE, finale, homerScene, inFinale, inHomer, inRun, runScene, waiting} from './celebrate.js?v=sport52';
+import {strollAt,tumble,walkOff} from './swagger.js?v=sport52';
+import {createCutin,inTheWay,markOf,runOut,shotOf,turnWith} from './cutin.js?v=sport52';
+import {AIR,airborne,catchAt,dodgeAt,leapAt,tagAt} from './outs.js?v=sport52';
+import {activeEntrance, bag, FIELD_SPEED, fieldHeight, fieldRuling, liveBallAt, MITT, offTarget, pitchFlight, deflectedPitch, RELEASE_DISTANCE, seeming, SWING_POINT} from './game.mjs?v=sport52';
 
 const $=s=>document.querySelector(s);
 const vec=(...args)=>new T.Vector3(...args);
@@ -70,7 +70,6 @@ export function dressPlayers({module,me,guests}){
   if(me!==undefined)mine=me;
   if(guests)others=guests;
   refreshCard();
-  module?.printed().then(refreshCard);
   if(module)setTimeout(rehearse,900);
 }
 // The computer's players and the umpires, once their shared model has loaded.
@@ -331,20 +330,52 @@ function sit(model,...pose){
   for(let i=0;i<24;i++)model.avatar.update(5+i/60,1/60,{height:460});
   studio.settle();
 }
+// The career preview borrows this renderer. Never reveal its canvas until a
+// complete lobby frame for the latest position and outfit has replaced it.
+let personal=false,profileLoaded=false,cardRequest=0,cardTimeout;
+function cardState(state){
+  const box=$('#portrait'),status=box.querySelector('[role=status]');
+  if(state==='loading'&&cardTimeout)return;
+  clearTimeout(cardTimeout);
+  box.dataset.sitter=state;
+  status.hidden=state==='avatar'||state==='club';
+  status.textContent=state==='error'?'球員資料載入失敗':'球員資料載入中…';
+  const retry=box.querySelector('button');
+  retry.hidden=state!=='error';
+  cardTimeout=state==='loading'?setTimeout(()=>{retry.hidden=false},30000):null;
+}
+export function watchPortrait(enabled){
+  personal=enabled;
+  $('#portrait button').onclick=()=>location.reload();
+  cardState('loading');
+}
+export function portraitFailed(){cardState('error')}
+export function profileReady(){profileLoaded=true;refreshCard()}
 function updateCard(){
-  if(!cardRenderer)return;
+  if(!cardRenderer||personal&&(!profileLoaded||!wardrobe||!mine?.look))return;
   cardDue=false;
+  const request=++cardRequest;
+  drawCard(request).catch(()=>{if(request===cardRequest)portraitFailed()});
+}
+async function drawCard(request){
+  const box=$('#portrait');
+  if(box.dataset.sitter!=='error')cardState('loading');
+  if(personal){
+    await wardrobe.prepare(mine.look);
+    if(request!==cardRequest)return;
+    if(!wardrobe.isReady(mine.look))throw Error('Avatar unavailable');
+  }
   if(portraitModel)portrait.remove(portraitModel.root);
   portraitModel=sitter(side,selected);
   portrait.add(portraitModel.root);
   sit(portraitModel,'portrait',0,0);
-  const box=$('#portrait');
-  box.dataset.sitter=portraitModel.avatar?'avatar':'club';   // for tests
-  // The card is a still. Draw it again once the player's own face is on.
-  const shown=portraitModel,coming=shown.avatar?.coming;
-  if(coming)coming.then(()=>{if(portraitModel===shown)refreshCard()});
+  if(personal){
+    // Creating the outfit starts its print jobs, even on cached bodies.
+    await Promise.all([wardrobe.printed(),portraitModel.avatar.coming]);
+    if(request!==cardRequest)return;
+  }
   const w=box.clientWidth,h=box.clientHeight;
-  if(!w||!h)return;
+  if(!w||!h){cardDue=true;return}
   cardRenderer.setSize(w,h,false);
   const span=.344*Math.max(1,.79*h/w);
   Object.assign(faceCam,{left:-span*w/h,right:span*w/h,top:span,bottom:-span});
@@ -352,6 +383,7 @@ function updateCard(){
   faceCam.lookAt(0,1.537,0);
   faceCam.updateProjectionMatrix();
   cardRenderer.render(portrait,faceCam);
+  cardState(personal?'avatar':'club');
 }
 const pendingPortraits=new WeakMap();
 export function careerPortrait(target,team,pos,number,name,stance){

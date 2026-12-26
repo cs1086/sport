@@ -3,9 +3,9 @@
 // The rules judge the presses, by the time the player's own bar showed. In a
 // room it runs from their own first press: the trip over the network must not
 // turn a good release into a late one, and neither must a slow picture.
-import {MARK, MARK_AT, PEAK, aimZone, needle, pressBar} from './throwing.mjs?v=sport51';
-import {meterZone, sweepOf} from './drills.mjs?v=sport51';
-import {pitchSpeed} from './game.mjs?v=sport51';
+import {MARK, MARK_AT, PEAK, aimZone, needle, pressBar} from './throwing.mjs?v=sport52';
+import {meterZone, sweepOf} from './drills.mjs?v=sport52';
+import {pitchSpeed} from './game.mjs?v=sport52';
 
 const cue=document.querySelector('#releaseCue');
 const tag=cue.querySelector('.meter-tag'),sub=cue.querySelector('.meter-sub'),mark=cue.querySelector('.meter-mark');

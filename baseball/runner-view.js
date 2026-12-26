@@ -3,7 +3,7 @@
 // here draws, and nothing in here is sent to anybody.
 //
 // Field metres: x to the right, y towards centre field. Seconds throughout.
-import {stayInside} from './physics.mjs?v=sport51'
+import {stayInside} from './physics.mjs?v=sport52'
 
 const {min,max,abs,hypot,exp,floor,ceil,cos,sin,atan,atan2}=Math
 const clamp=(v,a,b)=>max(a,min(b,v))

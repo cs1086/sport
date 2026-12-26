@@ -7,7 +7,7 @@
 // Metres in the skeleton's frame for somebody who leads with the left leg: y up,
 // z towards the bag, x to the side of that leg. The root goes along with the
 // rules and ends on the middle of the bag. The body falls behind it on the way.
-import {spline} from './stride.js?v=sport51'
+import {spline} from './stride.js?v=sport52'
 
 const smooth=(v,a,b)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)}
 const table=(at,tracks)=>Object.entries(tracks).map(([name,values])=>[name,spline(at,values)])

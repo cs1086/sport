@@ -56,11 +56,12 @@ async function round(look) {
 const alone = job => navigator.locks ? navigator.locks.request('sport.save', job) : job()
 let running = null
 export function sync(look = true) {
-  return running ??= alone(() => round(look)).then(() => report('saved'), error => {
+  return running ??= alone(() => round(look)).then(() => { report('saved'); return true }, error => {
     // 換頁時會先請玩家重新登入，正在玩的這一場不受影響。
     if (error.kind === 'expired') dropTicket()
     next = Date.now() + 30000
     report(['expired', 'old'].includes(error.kind) ? error.kind : 'waiting')
+    return false
   }).finally(() => { running = null })
 }
 
@@ -90,6 +91,9 @@ export async function change(index) {
   await Promise.race([sync(false), wait(3000)])
 }
 
+// Pages that display a saved character need the actual first sync result,
+// even when the game has already started on local progress.
+export let initial = Promise.resolve(true)
 function start() {
   setInterval(() => {
     if (document.hidden || running || Date.now() < next) return
@@ -102,7 +106,8 @@ function start() {
   // 別的分頁登出或換了帳號，這一頁也要跟著換。
   addEventListener('storage', event => { if (event.key === SAVE && !mine()) location.reload() })
   addEventListener('pageshow', event => { if (event.persisted) mine() ? sync() : location.reload() })
-  return Promise.race([sync(), wait(2500)])
+  initial = sync()
+  return Promise.race([initial, wait(2500)])
 }
 // 登入紀錄和進度對不起來（例如資料只清掉一半），重新登入就會接回來。
 function again() {
@@ -111,4 +116,4 @@ function again() {
   return new Promise(() => {})
 }
 // 遊戲等這個完成才開始。網路太慢就先用這台裝置上的進度，晚一點再合在一起。
-export const ready = !me ? Promise.resolve() : mine() ? start() : again()
+export const ready = !me ? initial : mine() ? start() : again()

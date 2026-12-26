@@ -1,21 +1,21 @@
-import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,POINTS_FOR_SALE,spendable} from './economy.mjs?v=sport51';
-import * as field from './ballpark.js?v=sport51';
-import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport51';
-import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport51';
-import { isVenue, venue, VENUES } from './venues.mjs?v=sport51';
-import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport51';
-import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport51';
-import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport51';
-import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport51';
-import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport51';
-import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport51';
-import {leaderboard} from './rankings.js?v=sport51';
-import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport51';
-import { receiveFrames, streamVersion } from './stream.js?v=sport51';
-import { installReplay } from './replay.js?v=sport51';
-import { createHighlights } from './highlights.js?v=sport51';
-import { gameSlots } from './season-game.mjs?v=sport51';
-import { localGameSocket } from './local-game.js?v=sport51';
+import {GAME_LEVEL,PITCH_PRICE,BREAKING_PRICE,POINT_PRICE,POINTS_FOR_SALE,spendable} from './economy.mjs?v=sport52';
+import * as field from './ballpark.js?v=sport52';
+import {cancelInput,installGame, paint,reset,twoStep,setTwoStep} from './match.js?v=sport52';
+import {unlockAudio,setSound,setMusic,setStadium,setAnnouncer,meetAnnouncer,playSound} from './audio.js?v=sport52';
+import { isVenue, venue, VENUES } from './venues.mjs?v=sport52';
+import { ANNOUNCERS, ANNOUNCER_KEY, isAnnouncer } from './announcers.js?v=sport52';
+import { bindVenue, markVenue, preloadPictures, venueSheet } from './venue-ui.js?v=sport52';
+import { DRILLS, DRILL_KEY, dailyTrack, drillBest, readChallenge } from './drills.mjs?v=sport52';
+import { drillMenu,bindDrills,trainingBook,drillReport,bindChallenge } from './practice-ui.js?v=sport52';
+import { completionCoins, playerBuild, careerStore, completeGame, completionXP, datestring, CLUBS, cleanName, SAVE_KEY, CHECKPOINT } from './career.mjs?v=sport52';
+import { careerPanel, safe, download, symbol } from './career-ui.js?v=sport52';
+import {leaderboard} from './rankings.js?v=sport52';
+import { boxscore, gameLineups, pitchList, finalReport, scoreCard } from './recap.js?v=sport52';
+import { receiveFrames, streamVersion } from './stream.js?v=sport52';
+import { installReplay } from './replay.js?v=sport52';
+import { createHighlights } from './highlights.js?v=sport52';
+import { gameSlots } from './season-game.mjs?v=sport52';
+import { localGameSocket } from './local-game.js?v=sport52';
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const icons={
  tools:'M4 12h.08M12 12h.08M20 12h.08 M4 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2 M20 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2',
@@ -84,6 +84,11 @@ $('#tempo').onclick=()=>setTempo(!pace);
 // 賽後貓幣與角色小卡來自大廳共用的商城模組，只有從貓哥體育開啟時才載入。
 const platform=!!document.querySelector('link[href*=home-link]');
 const closet=platform?import('../closet/reward.js?v=9').catch(()=>null):Promise.resolve(null);
+// The login gate lets the game start after 2.5s. The portrait must still
+// wait for the original sync, including a delayed change of wardrobe.
+const syncLink=document.querySelector('link[rel="modulepreload"][href*="/login/sync.js"]');
+const profile=syncLink?import(syncLink.href).then(m=>m.initial).catch(()=>false):Promise.resolve(true);
+field.watchPortrait(platform);
 let shop=null;
 const myLook=()=>shop?.look();
 // 商城買的造型穿上場：3D 紙娃娃和上場動畫，載入前先用原本的球員。
@@ -101,16 +106,23 @@ const soon=(work,ms)=>Promise.race([work,new Promise(done=>setTimeout(done,ms))]
 // as soon as the outfit is on its way.
 let outfit=null;
 const asked=Promise.all([closet,wardrobe]).then(([m,parts])=>{
-  if(!m||!parts)return;
+  if(!m||!parts){
+    if(platform)field.portraitFailed();
+    return;
+  }
   const [avatar,entrance,goods]=parts;
   staging=entrance;
   stage=entrance.createStage(()=>send({type:'input',act:'skip'}));
   field.dressPlayers({module:{createAvatar:avatar.createAvatar,prepare:avatar.prepare,isReady:avatar.isReady,kit:avatar.kit,printed:avatar.printed,stage:avatar.stage,shot:entrance.shot,themes:goods.THEMES}});
   dressUp();
   m.subscribe(dressUp);
+  profile.then(ok=>{
+    if(!ok&&!storage?.getItem('sport.closet'))return field.portraitFailed();
+    field.profileReady();
+  }).catch(field.portraitFailed);
   outfit=avatar.prepare(m.look()).catch(()=>{});
   outfit.then(()=>import('../closet/squad.js?v=8')).then(field.dressClubs).catch(()=>{});
-});
+}).catch(field.portraitFailed);
 // A walk-up shows off the outfit, so the first match waits for it. `warming`
 // is null once there is nothing to wait for, also after a failed download.
 let warming=asked.then(()=>outfit).finally(()=>{warming=null});
@@ -674,7 +686,7 @@ async function enter(type,code,custom){
     pending(CONNECTING);
     try{
       await import('./peerjs.min.js');
-      const {peerGameSocket}=await import('./peer-game.js?v=sport51');
+      const {peerGameSocket}=await import('./peer-game.js?v=sport52');
       peer=peerGameSocket();
       ws=peer;
       const active=peer;

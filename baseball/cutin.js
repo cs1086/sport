@@ -12,11 +12,11 @@
 // it, slowing down before and pulling up after.
 //
 // Field metres: x to the right, y towards centre field.
-import {bag,fieldRuling,FIELD_SPEED,liveBallAt} from './game.mjs?v=sport51'
-import {stayInside} from './physics.mjs?v=sport51'
-import {moment} from './replay.js?v=sport51'
-import {AIR,FULL,airborne,catchAt,smooth,wayOf} from './outs.js?v=sport51'
-import {diveAt,diveLead,travelled,UPRIGHT} from './dive.js?v=sport51'
+import {bag,fieldRuling,FIELD_SPEED,liveBallAt} from './game.mjs?v=sport52'
+import {stayInside} from './physics.mjs?v=sport52'
+import {moment} from './replay.js?v=sport52'
+import {AIR,FULL,airborne,catchAt,smooth,wayOf} from './outs.js?v=sport52'
+import {diveAt,diveLead,travelled,UPRIGHT} from './dive.js?v=sport52'
 
 const {min,max,abs,hypot,floor,sin,cos,atan2,sqrt,sign,exp}=Math
 // Seconds shown ahead of the out, and how old a call may be to go back for it.

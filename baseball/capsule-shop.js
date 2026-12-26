@@ -1,7 +1,7 @@
-import {prizes,prizeEstimate,DRAW_PRICE,DRINK_PRICE,TICKETS,missingPitches} from './capsule.mjs?v=sport51'
-import {MAX_BOUGHT,POINTS_FOR_SALE,progress,spendable} from './economy.mjs?v=sport51'
-import {PITCHES} from './game.mjs?v=sport51'
-import {wallet,shopTabs,money} from './training.js?v=sport51'
+import {prizes,prizeEstimate,DRAW_PRICE,DRINK_PRICE,TICKETS,missingPitches} from './capsule.mjs?v=sport52'
+import {MAX_BOUGHT,POINTS_FOR_SALE,progress,spendable} from './economy.mjs?v=sport52'
+import {PITCHES} from './game.mjs?v=sport52'
+import {wallet,shopTabs,money} from './training.js?v=sport52'
 
 const colors=['#55d8d6','#ffb63d','#ed6653','#368cde']
 const balls=[[73,100,1,-20],[104,104,0,31],[137,104,2,-14],[170,104,1,21],[201,100,3,-33],
